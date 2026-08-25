@@ -5,10 +5,11 @@ import {
   ShieldUserIcon,
 } from "@hugeicons/core-free-icons";
 import { router } from "expo-router";
-import { Alert, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { deleteAccount } from "@/api/community";
 import { Icon } from "@/components/icon";
+import { AppText as Text } from "@/components/app-text";
 import { palette, radius, spacing, type } from "@/theme";
 
 const web = process.env.EXPO_PUBLIC_WEB_URL || "https://speakup.forum";

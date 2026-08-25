@@ -1,5 +1,5 @@
 import { fetch } from "expo/fetch";
-import { supabase } from "@/lib/supabase";
+import { assertSupabaseConfigured, supabase } from "@/lib/supabase";
 
 export type CommunityMedia = {
   id: string;
@@ -61,6 +61,7 @@ const POST_SELECT =
   "id,author_id,topic,body,quote,is_anonymous,profiles!posts_author_id_fkey(display_name),post_likes(user_id),comments(id,body,created_at,is_anonymous,profiles!comments_author_id_fkey(display_name),comment_likes(user_id)),post_media(id,kind,public_url,mime_type)";
 
 export async function ensureCommunityUser() {
+  assertSupabaseConfigured();
   const { data } = await supabase.auth.getUser();
   if (data.user) return data.user;
   const { data: signed, error } = await supabase.auth.signInAnonymously({
@@ -105,6 +106,7 @@ function mapPost(row: PostRow, userId: string | undefined, saved: Set<string>): 
 }
 
 export async function loadFeed(search = "") {
+  assertSupabaseConfigured();
   const { data: auth } = await supabase.auth.getUser();
   let query = supabase
     .from("posts")
@@ -129,6 +131,7 @@ export async function loadFeed(search = "") {
 }
 
 export async function loadPost(id: string) {
+  assertSupabaseConfigured();
   const { data: auth } = await supabase.auth.getUser();
   const [{ data, error }, { data: savedRow }] = await Promise.all([
     supabase.from("posts").select(POST_SELECT).eq("id", id).single(),

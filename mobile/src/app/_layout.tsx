@@ -21,8 +21,13 @@ Notifications.setNotificationHandler({
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [loaded] = useFonts({
+    // Metro resolves bundled font assets through static require calls.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     Flexing: require("@/assets/fonts/flexing-regular.ttf"),
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     "Flexing-Bold": require("@/assets/fonts/flexing-bold.ttf"),
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    GoogleSansFlex: require("@/assets/fonts/google-sans-flex.ttf"),
   });
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();

@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { AppText as Text } from "@/components/app-text";
 import { StreakLantern } from "@/components/streak-lantern";
 import { palette, spacing, type } from "@/theme";
 export function ScreenHeading({

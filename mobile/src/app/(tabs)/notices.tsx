@@ -1,8 +1,9 @@
 import { Comment01Icon, FavouriteIcon, Notification01Icon } from "@hugeicons/core-free-icons";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { loadNotices } from "@/api/community";
 import { Icon } from "@/components/icon";
+import { AppText as Text } from "@/components/app-text";
 import { ScreenHeading } from "@/components/screen-heading";
 import { palette, radius, spacing, type } from "@/theme";
 

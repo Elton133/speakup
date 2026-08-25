@@ -1,10 +1,11 @@
 import { Notification01Icon, Settings02Icon, ShieldUserIcon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, type Href } from "expo-router";
 import { loadProfile, updateDisplayName } from "@/api/community";
 import { Icon } from "@/components/icon";
+import { AppText as Text } from "@/components/app-text";
 import { ScreenHeading } from "@/components/screen-heading";
 import { registerForPushNotificationsAsync } from "@/services/notifications";
 import { signInWithGoogle } from "@/services/auth";
@@ -87,6 +88,7 @@ export default function ProfileScreen() {
             autoFocus
             placeholder="Display name"
             style={{
+              fontFamily: "GoogleSansFlex",
               flex: 1,
               backgroundColor: palette.white,
               borderRadius: radius.full,

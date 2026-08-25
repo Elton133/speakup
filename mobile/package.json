@@ -50,6 +50,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
+    "icons:native-tabs": "node ./scripts/generate-native-tab-icons.mjs",
     "lint": "expo lint"
   },
   "private": true

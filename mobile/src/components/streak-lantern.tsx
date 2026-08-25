@@ -1,6 +1,9 @@
 import { Image } from "expo-image";
-import { Text, View } from "react-native";
+/* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles static image requires. */
+import { View } from "react-native";
+import { AppText as Text } from "@/components/app-text";
 import { palette, radius, spacing, type } from "@/theme";
+
 export function StreakLantern({ days = 0 }: { days?: number }) {
   const active = days > 0;
   return (
@@ -16,6 +19,8 @@ export function StreakLantern({ days = 0 }: { days?: number }) {
           boxShadow: active ? "0 0 20px rgba(240,164,58,.55)" : "none",
         }}
       >
+        {/* Metro requires a static asset require for bundled images. */}
+        {/* eslint-disable-next-line jsx-a11y/alt-text */}
         <Image
           source={require("@/assets/brand/hand-lantern-mark.png")}
           style={{ width: 38, height: 38, opacity: active ? 1 : 0.32 }}

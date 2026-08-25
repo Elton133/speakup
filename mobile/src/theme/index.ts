@@ -13,6 +13,8 @@ export const radius = { sm: 10, md: 16, lg: 24, full: 999 } as const;
 export const type = {
   display: { fontFamily: "Flexing", fontSize: 42, lineHeight: 44 },
   title: { fontFamily: "Flexing-Bold", fontSize: 28, lineHeight: 31 },
-  body: { fontSize: 16, lineHeight: 24 },
-  caption: { fontSize: 12, lineHeight: 16 },
+  body: { fontFamily: "GoogleSansFlex", fontSize: 16, lineHeight: 24 },
+  caption: { fontFamily: "GoogleSansFlex", fontSize: 12, lineHeight: 16 },
+  label: { fontFamily: "GoogleSansFlex", fontSize: 16, lineHeight: 20 },
+  input: { fontFamily: "GoogleSansFlex", fontSize: 16, lineHeight: 22 },
 } as const;

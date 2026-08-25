@@ -29,24 +29,24 @@ export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: "system-ui",
+    sans: "GoogleSansFlex",
     /** iOS `UIFontDescriptorSystemDesignSerif` */
     serif: "ui-serif",
     /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: "ui-rounded",
+    rounded: "GoogleSansFlex",
     /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: "ui-monospace",
   },
   default: {
-    sans: "normal",
+    sans: "GoogleSansFlex",
     serif: "serif",
-    rounded: "normal",
+    rounded: "GoogleSansFlex",
     mono: "monospace",
   },
   web: {
-    sans: "var(--font-display)",
+    sans: "GoogleSansFlex",
     serif: "var(--font-serif)",
-    rounded: "var(--font-rounded)",
+    rounded: "GoogleSansFlex",
     mono: "var(--font-mono)",
   },
 });

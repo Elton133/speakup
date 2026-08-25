@@ -1,9 +1,10 @@
 import { Search01Icon } from "@hugeicons/core-free-icons";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, TextInput, View } from "react-native";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { loadFeed } from "@/api/community";
 import { AdaptiveGlass } from "@/components/adaptive-glass";
+import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { ScreenHeading } from "@/components/screen-heading";
 import { PostCard } from "@/components/post-card";
@@ -44,7 +45,7 @@ export default function ExploreScreen() {
           onChangeText={setSearch}
           placeholder="Search thoughts, scripture, topics"
           placeholderTextColor={palette.grey}
-          style={{ flex: 1, minHeight: 52, color: palette.ink, fontSize: 16 }}
+          style={[type.input, { flex: 1, minHeight: 52, color: palette.ink }]}
         />
       </AdaptiveGlass>
       {search.trim().length >= 2 &&

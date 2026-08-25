@@ -8,16 +8,9 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from "react-native";
 import { addComment, loadPost } from "@/api/community";
+import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { palette, radius, spacing, type } from "@/theme";
 

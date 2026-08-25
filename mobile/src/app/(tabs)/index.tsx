@@ -1,10 +1,11 @@
-import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { loadFeed } from "@/api/community";
 import { PostCard } from "@/components/post-card";
+import { AppText as Text } from "@/components/app-text";
 import { ScreenHeading } from "@/components/screen-heading";
 import { useLightProgress } from "@/hooks/use-light-progress";
-import { palette, spacing } from "@/theme";
+import { palette, spacing, type } from "@/theme";
 
 export default function FeedScreen() {
   const progress = useLightProgress();
@@ -38,6 +39,11 @@ export default function FeedScreen() {
             <Text selectable style={{ color: palette.ink, fontWeight: "800" }}>
               {feed.error ? "The live feed could not be reached." : "The feed is quiet."}
             </Text>
+            {feed.error instanceof Error ? (
+              <Text selectable style={[type.caption, { color: palette.grey, textAlign: "center" }]}>
+                {feed.error.message}
+              </Text>
+            ) : null}
             <Pressable onPress={() => feed.refetch()}>
               <Text style={{ color: palette.grey }}>Try again</Text>
             </Pressable>

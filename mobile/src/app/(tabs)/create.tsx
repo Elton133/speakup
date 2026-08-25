@@ -10,7 +10,8 @@ import {
 } from "expo-audio";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
+import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { ScreenHeading } from "@/components/screen-heading";
 import { createPost, uploadPostMedia } from "@/api/community";
