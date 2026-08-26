@@ -1,4 +1,9 @@
-import { Notification01Icon, Settings02Icon, ShieldUserIcon } from "@hugeicons/core-free-icons";
+import {
+  LoginCircle01Icon,
+  Notification01Icon,
+  Settings02Icon,
+  ShieldUserIcon,
+} from "@hugeicons/core-free-icons";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +19,7 @@ import { palette, radius, spacing, type } from "@/theme";
 
 export default function ProfileScreen() {
   const [enabling, setEnabling] = useState(false);
+  const [loggingIn, setLoggingIn] = useState(false);
   const progress = useLightProgress();
   const profile = useQuery({ queryKey: ["profile"], queryFn: loadProfile });
   const [editingName, setEditingName] = useState(false);
@@ -45,9 +51,9 @@ export default function ProfileScreen() {
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: palette.paper }}
       contentContainerStyle={{
-        padding: spacing.md,
-        paddingTop: spacing.xl,
-        paddingBottom: 120,
+        paddingHorizontal: spacing.lg,
+        paddingTop: spacing.xxl,
+        paddingBottom: 140,
         gap: spacing.lg,
       }}
     >
@@ -56,6 +62,40 @@ export default function ProfileScreen() {
         title={`${profile.data?.displayName || "Guest seeker"}.`}
         streak={progress.currentStreak}
       />
+      {profile.data?.user.is_anonymous && (
+        <Pressable
+          disabled={loggingIn}
+          onPress={async () => {
+            setLoggingIn(true);
+            try {
+              await signInWithGoogle();
+              await queryClient.invalidateQueries();
+            } catch (error) {
+              Alert.alert(
+                "Google sign-in",
+                error instanceof Error ? error.message : "Could not sign in.",
+              );
+            } finally {
+              setLoggingIn(false);
+            }
+          }}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: spacing.sm,
+            minHeight: 56,
+            borderRadius: radius.full,
+            backgroundColor: palette.ink,
+            opacity: pressed || loggingIn ? 0.75 : 1,
+          })}
+        >
+          <Icon icon={LoginCircle01Icon} color={palette.white} />
+          <Text style={{ color: palette.white, fontWeight: "800" }}>
+            {loggingIn ? "Connecting…" : "Log in with Google"}
+          </Text>
+        </Pressable>
+      )}
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
         {[
           [String(profile.data?.thoughts || 0), "Thoughts"],
@@ -115,24 +155,6 @@ export default function ProfileScreen() {
         subtitle="Responses, likes, community calls"
         onPress={enableNotifications}
       />
-      {profile.data?.user.is_anonymous && (
-        <ProfileAction
-          icon={ShieldUserIcon}
-          title="Continue with Google"
-          subtitle="Keep your thoughts and unlock a named identity"
-          onPress={async () => {
-            try {
-              await signInWithGoogle();
-              await queryClient.invalidateQueries();
-            } catch (error) {
-              Alert.alert(
-                "Google sign-in",
-                error instanceof Error ? error.message : "Could not sign in.",
-              );
-            }
-          }}
-        />
-      )}
       <ProfileAction
         icon={ShieldUserIcon}
         title="Private identity"

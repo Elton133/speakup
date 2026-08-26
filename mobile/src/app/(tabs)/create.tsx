@@ -9,19 +9,105 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import * as Haptics from "expo-haptics";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { ScreenHeading } from "@/components/screen-heading";
 import { createPost, uploadPostMedia } from "@/api/community";
+import { resolveMention, type ScriptureMatch } from "@/lib/bible";
 import { palette, radius, spacing, type } from "@/theme";
+
+function getMentionQuery(text: string) {
+  const at = text.lastIndexOf("@");
+  if (at === -1) return null;
+  const tail = text.slice(at + 1);
+  if (tail.includes("\n") || tail.split(" ").length > 4) return null;
+  return tail;
+}
+
+function insertMention(text: string, reference: string) {
+  const at = text.lastIndexOf("@");
+  if (at === -1) return text;
+  return `${text.slice(0, at)}@${reference} `;
+}
+
+function MentionSuggestions({
+  matches,
+  invalidVerse,
+  query,
+  onSelect,
+}: {
+  matches: ScriptureMatch[];
+  invalidVerse: boolean;
+  query: string;
+  onSelect: (match: ScriptureMatch) => void;
+}) {
+  if (invalidVerse) {
+    return (
+      <View
+        style={{
+          borderWidth: 1,
+          borderColor: palette.danger,
+          borderRadius: radius.md,
+          borderCurve: "continuous",
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.sm,
+        }}
+      >
+        <Text style={{ color: palette.danger, fontWeight: "700" }}>
+          @{query} doesn’t exist — check the verse number.
+        </Text>
+      </View>
+    );
+  }
+  if (!matches.length) return null;
+  return (
+    <View
+      style={{
+        backgroundColor: palette.white,
+        borderRadius: radius.md,
+        borderCurve: "continuous",
+        overflow: "hidden",
+      }}
+    >
+      {matches.map((match, index) => (
+        <Pressable
+          key={match.id}
+          onPress={() => onSelect(match)}
+          style={({ pressed }) => ({
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            backgroundColor: pressed ? palette.paper : "transparent",
+            borderTopWidth: index === 0 ? 0 : 1,
+            borderTopColor: "#E2DFD7",
+          })}
+        >
+          <Text style={{ fontWeight: "800", color: palette.ink }}>{match.reference}</Text>
+          <Text numberOfLines={1} style={[type.caption, { color: palette.grey }]}>
+            {match.snippet}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
 
 export default function CreateScreen() {
   const [thought, setThought] = useState("");
   const [context, setContext] = useState("");
   const [topic, setTopic] = useState("Reflection");
   const [anonymous, setAnonymous] = useState(false);
+  const thoughtMentionQuery = getMentionQuery(thought);
+  const thoughtMention = useMemo(
+    () => (thoughtMentionQuery ? resolveMention(thoughtMentionQuery) : { matches: [], invalidVerse: false }),
+    [thoughtMentionQuery],
+  );
+  const contextMentionQuery = getMentionQuery(context);
+  const contextMention = useMemo(
+    () => (contextMentionQuery ? resolveMention(contextMentionQuery) : { matches: [], invalidVerse: false }),
+    [contextMentionQuery],
+  );
   const [media, setMedia] = useState<{
     uri: string;
     fileName?: string | null;
@@ -134,7 +220,7 @@ export default function CreateScreen() {
         <TextInput
           value={context}
           onChangeText={setContext}
-          placeholder="Add context, a question, or scripture…"
+          placeholder="Add context, a question, or type @ to reference scripture…"
           placeholderTextColor="#A8A49B"
           multiline
           maxLength={1200}
@@ -149,6 +235,18 @@ export default function CreateScreen() {
           ]}
         />
       </View>
+      <MentionSuggestions
+        matches={thoughtMention.matches}
+        invalidVerse={thoughtMention.invalidVerse}
+        query={thoughtMentionQuery || ""}
+        onSelect={(match) => setThought(insertMention(thought, match.reference))}
+      />
+      <MentionSuggestions
+        matches={contextMention.matches}
+        invalidVerse={contextMention.invalidVerse}
+        query={contextMentionQuery || ""}
+        onSelect={(match) => setContext(insertMention(context, match.reference))}
+      />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
         <MediaButton
           label={media?.mimeType?.startsWith("video/") ? "Video ready" : "Video"}
