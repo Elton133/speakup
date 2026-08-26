@@ -13,7 +13,9 @@ export function ScreenHeading({
 }) {
   return (
     <View style={{ gap: spacing.md }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+      <View
+        style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}
+      >
         <Text
           selectable
           style={[type.caption, { color: palette.grey, fontWeight: "800", letterSpacing: 1.5 }]}

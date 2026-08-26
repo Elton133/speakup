@@ -17,19 +17,17 @@ export default function FeedScreen() {
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: palette.paper }}
       contentContainerStyle={{
-        padding: spacing.md,
-        paddingTop: spacing.xl,
-        paddingBottom: 120,
-        gap: spacing.md,
+        paddingHorizontal: spacing.lg,
+        paddingTop: spacing.xxl,
+        paddingBottom: 140,
+        gap: spacing.xl,
       }}
       ListHeaderComponent={
-        <View style={{ paddingBottom: spacing.lg }}>
-          <ScreenHeading
-            eyebrow="Truth, unscripted"
-            title={"What is coming\nto light?"}
-            streak={progress.currentStreak}
-          />
-        </View>
+        <ScreenHeading
+          eyebrow="Truth, unscripted"
+          title={"What is coming\nto light?"}
+          streak={progress.currentStreak}
+        />
       }
       ListEmptyComponent={
         feed.isLoading ? (

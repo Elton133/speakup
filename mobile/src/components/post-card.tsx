@@ -86,10 +86,10 @@ export function PostCard({ post }: { post: CommunityPost }) {
             backgroundColor: palette.white,
             borderRadius: radius.lg,
             borderCurve: "continuous",
-            padding: spacing.lg,
-            gap: spacing.md,
+            padding: spacing.xl,
+            gap: spacing.lg,
             opacity: pressed ? 0.88 : 1,
-            boxShadow: "0 8px 26px rgba(11,11,11,.07)",
+            boxShadow: "0 4px 16px rgba(11,11,11,.05)",
           })}
         >
           <View
@@ -108,14 +108,9 @@ export function PostCard({ post }: { post: CommunityPost }) {
               >
                 <Text style={{ color: palette.white, fontWeight: "800" }}>{post.author[0]}</Text>
               </View>
-              <View>
-                <Text selectable style={{ fontWeight: "800", color: palette.ink }}>
-                  {post.author}
-                </Text>
-                <Text selectable style={[type.caption, { color: palette.grey }]}>
-                  {post.topic}
-                </Text>
-              </View>
+              <Text selectable style={{ fontWeight: "800", color: palette.ink }}>
+                {post.author}
+              </Text>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
               <View
@@ -162,7 +157,14 @@ export function PostCard({ post }: { post: CommunityPost }) {
             <MediaAttachment media={media} key={media.id} />
           ))}
           <View style={{ height: 1, backgroundColor: "#E2DFD7" }} />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.lg }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.lg,
+              paddingTop: spacing.xs,
+            }}
+          >
             <Pressable
               accessibilityLabel={liked ? "Unlike" : "Like"}
               onPress={(event) => {

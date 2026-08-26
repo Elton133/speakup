@@ -6,6 +6,7 @@ import { useColorScheme } from "react-native";
 import { useFonts } from "expo-font";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
+import { GoogleSignInBanner } from "@/components/google-signin-banner";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -48,8 +49,10 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="post/[id]" options={{ presentation: "card" }} />
+          <Stack.Screen name="scripture/[book]/[chapter]" options={{ presentation: "card" }} />
           <Stack.Screen name="safety" options={{ presentation: "card" }} />
         </Stack>
+        <GoogleSignInBanner />
       </ThemeProvider>
     </QueryClientProvider>
   );
