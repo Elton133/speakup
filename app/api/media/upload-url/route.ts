@@ -17,12 +17,20 @@ const ALLOWED_TYPES = new Set([
   "audio/wav",
   "audio/webm",
   "audio/ogg",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  "image/avif",
 ]);
 
 function safeExtension(fileName: string, mimeType: string) {
   const fromName = fileName.toLowerCase().match(/\.([a-z0-9]{2,5})$/)?.[1];
   if (fromName) return fromName;
-  return mimeType.startsWith("video/") ? "mp4" : "webm";
+  if (mimeType.startsWith("video/")) return "mp4";
+  if (mimeType.startsWith("audio/")) return "webm";
+  return mimeType.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
 }
 
 export async function POST(request: Request) {
@@ -58,18 +66,21 @@ export async function POST(request: Request) {
     ? "video"
     : mimeType.startsWith("audio/")
       ? "audio"
-      : null;
-  const maxSize = kind === "video" ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
+      : mimeType.startsWith("image/")
+        ? "image"
+        : null;
+  const maxSize =
+    kind === "video" ? 100 * 1024 * 1024 : kind === "audio" ? 25 * 1024 * 1024 : 15 * 1024 * 1024;
 
   if (!kind || !ALLOWED_TYPES.has(mimeType))
     return NextResponse.json(
-      { error: "Use an MP4/WebM video or MP3/M4A/WAV/WebM audio file." },
+      { error: "Use a supported image, MP4/WebM video, or MP3/M4A/WAV/WebM audio file." },
       { status: 415 },
     );
   if (!Number.isFinite(size) || size <= 0 || size > maxSize)
     return NextResponse.json(
       {
-        error: `${kind === "video" ? "Videos" : "Audio files"} must be under ${kind === "video" ? "100 MB" : "25 MB"}.`,
+        error: `${kind === "video" ? "Videos" : kind === "audio" ? "Audio files" : "Images"} must be under ${kind === "video" ? "100 MB" : kind === "audio" ? "25 MB" : "15 MB"}.`,
       },
       { status: 413 },
     );

@@ -16,31 +16,82 @@ export type ScriptureMatch = {
 let verses: ScriptureVerse[] | null = null;
 let paragraphs: Map<string, ScriptureVerse[]> | null = null;
 let books: string[] | null = null;
+let chapterCounts: Map<string, number> | null = null;
+let warming: Promise<void> | null = null;
 
+/** True once the dataset is parsed and indexed, so callers can skip the spinner. */
+export function isScriptureReady() {
+  return verses !== null;
+}
+
+/**
+ * Parse and index the KJV.
+ *
+ * This is unavoidably blocking — a 7MB `JSON.parse` plus ~31k rows — so it must
+ * never be called straight from render. Go through `warmScripture()` first and
+ * show a loading state; that lets React paint before the thread is tied up.
+ */
 function load() {
-  if (verses && paragraphs && books) return { verses, paragraphs, books };
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- deferred so the 7MB dataset only parses on first search.
+  if (verses && paragraphs && books && chapterCounts)
+    return { verses, paragraphs, books, chapterCounts };
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- deferred so the 7MB dataset only parses on first use.
   const raw: RawVerse[] = require("@/assets/bible/kjv.json");
-  verses = raw.map((v) => ({
-    book: v.book,
-    chapter: Number(v.chapter),
-    verse: Number(v.verse),
-    text: v.text.trim(),
-  }));
-  paragraphs = new Map();
-  books = [];
+  const allVerses: ScriptureVerse[] = new Array(raw.length);
+  const allParagraphs = new Map<string, ScriptureVerse[]>();
+  const allBooks: string[] = [];
+  const counts = new Map<string, number>();
   const seenBooks = new Set<string>();
-  for (const v of verses) {
-    const key = `${v.book} ${v.chapter}`;
-    const group = paragraphs.get(key);
+  for (let i = 0; i < raw.length; i++) {
+    const r = raw[i];
+    const chapter = Number(r.chapter);
+    const v: ScriptureVerse = {
+      book: r.book,
+      chapter,
+      verse: Number(r.verse),
+      text: r.text.trim(),
+    };
+    allVerses[i] = v;
+    const key = `${r.book} ${chapter}`;
+    const group = allParagraphs.get(key);
     if (group) group.push(v);
-    else paragraphs.set(key, [v]);
-    if (!seenBooks.has(v.book)) {
-      seenBooks.add(v.book);
-      books.push(v.book);
+    else allParagraphs.set(key, [v]);
+    if (!seenBooks.has(r.book)) {
+      seenBooks.add(r.book);
+      allBooks.push(r.book);
     }
+    // Chapter counts are indexed here rather than scanned per call.
+    if ((counts.get(r.book) || 0) < chapter) counts.set(r.book, chapter);
   }
-  return { verses, paragraphs, books };
+  verses = allVerses;
+  paragraphs = allParagraphs;
+  books = allBooks;
+  chapterCounts = counts;
+  return { verses, paragraphs, books, chapterCounts };
+}
+
+/**
+ * Warm the dataset off the current frame. Awaiting this before touching any
+ * lookup gives React a chance to render a loading state first, so a tap on a
+ * chapter never lands on a frozen screen with no feedback.
+ */
+export function warmScripture(): Promise<void> {
+  if (isScriptureReady()) return Promise.resolve();
+  if (!warming) {
+    warming = new Promise<void>((resolve) => {
+      const run = () => {
+        try {
+          load();
+        } finally {
+          resolve();
+        }
+      };
+      const idle = (globalThis as { requestIdleCallback?: (cb: () => void) => void })
+        .requestIdleCallback;
+      if (idle) idle(run);
+      else setTimeout(run, 0);
+    });
+  }
+  return warming;
 }
 
 function excerpt(text: string, query: string, radius = 60) {
@@ -62,10 +113,8 @@ export function getChapter(book: string, chapter: number) {
 }
 
 export function getChapterCount(book: string) {
-  const { verses: allVerses } = load();
-  let max = 0;
-  for (const v of allVerses) if (v.book === book && v.chapter > max) max = v.chapter;
-  return max;
+  // O(1): the max chapter per book is indexed during load().
+  return load().chapterCounts.get(book) || 0;
 }
 
 function findBook(query: string) {

@@ -37,4 +37,10 @@ The client stores an Expo push token in the existing `push_subscriptions` table.
 - Live publishing with Cloudflare R2 video/audio uploads
 - React Query caching, refresh and mutation state
 
-Apply `supabase/migrations/202608170010_light_progress.sql`, add `speakup://**` to the Supabase Auth redirect allow list, and enable manual identity linking in Supabase Auth settings before testing anonymous-to-Google conversion.
+Apply `supabase/migrations/202608170010_light_progress.sql`, add
+`speakup://auth/callback` to the Supabase Auth redirect allow list, and enable manual identity
+linking in Supabase Auth settings before testing anonymous-to-Google conversion. Keep
+`https://speakup.forum/auth/callback` in the same allow list for the web application.
+
+The stable custom-scheme callback requires a development or production build. Expo Go generates
+an `exp://` URL tied to the current Metro host and should not be used to verify production OAuth.

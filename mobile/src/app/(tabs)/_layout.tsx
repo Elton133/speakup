@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- NativeTabs requires static image sources. */
 import { NativeTabs } from "expo-router/unstable-native-tabs";
-import { DynamicColorIOS, Platform } from "react-native";
-
-const tint =
-  Platform.OS === "ios" ? DynamicColorIOS({ light: "#0B0B0B", dark: "#FFFFFF" }) : "#0B0B0B";
+import { useColors } from "@/theme";
 
 export default function TabsLayout() {
+  // Resolved from the stored preference rather than DynamicColorIOS, so a manual
+  // Light/Dark override still tints the tab bar when it disagrees with the OS.
+  const c = useColors();
   return (
-    <NativeTabs tintColor={tint} minimizeBehavior="onScrollDown">
+    <NativeTabs tintColor={c.ink} minimizeBehavior="onScrollDown">
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon
           src={require("@/assets/images/native-tabs/home.png")}

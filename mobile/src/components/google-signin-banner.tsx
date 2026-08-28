@@ -6,9 +6,10 @@ import { loadProfile } from "@/api/community";
 import { signInWithGoogle } from "@/services/auth";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
-import { palette, radius, spacing } from "@/theme";
+import { radius, spacing, useColors } from "@/theme";
 
 export function GoogleSignInBanner() {
+  const c = useColors();
   const [busy, setBusy] = useState(false);
   const profile = useQuery({ queryKey: ["profile"], queryFn: loadProfile });
   const queryClient = useQueryClient();
@@ -32,7 +33,10 @@ export function GoogleSignInBanner() {
             await signInWithGoogle();
             await queryClient.invalidateQueries();
           } catch (error) {
-            Alert.alert("Google sign-in", error instanceof Error ? error.message : "Could not sign in.");
+            Alert.alert(
+              "Google sign-in",
+              error instanceof Error ? error.message : "Could not sign in.",
+            );
           } finally {
             setBusy(false);
           }
@@ -41,7 +45,7 @@ export function GoogleSignInBanner() {
           flexDirection: "row",
           alignItems: "center",
           gap: spacing.sm,
-          backgroundColor: palette.ink,
+          backgroundColor: c.fill,
           borderRadius: radius.full,
           paddingVertical: spacing.sm,
           paddingHorizontal: spacing.lg,
@@ -49,8 +53,8 @@ export function GoogleSignInBanner() {
           boxShadow: "0 8px 20px rgba(11,11,11,.25)",
         })}
       >
-        <Icon icon={ShieldUserIcon} color={palette.white} />
-        <Text style={{ color: palette.white, fontWeight: "800" }}>
+        <Icon icon={ShieldUserIcon} color={c.onFill} />
+        <Text style={{ color: c.onFill, fontWeight: "800" }}>
           {busy ? "Connecting…" : "Continue with Google"}
         </Text>
       </Pressable>

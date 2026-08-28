@@ -1,182 +1,352 @@
-import { Search01Icon } from "@hugeicons/core-free-icons";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
-import { useEffect, useMemo, useState } from "react";
+/* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles static image assets. */
+import { ArrowUpRight01Icon, ArrowRight01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "expo-router";
-import { loadFeed, type CommunityPost } from "@/api/community";
-import { searchScripture, type ScriptureMatch } from "@/lib/bible";
-import { AdaptiveGlass } from "@/components/adaptive-glass";
+import { useMemo } from "react";
+import { Image } from "expo-image";
+import { Link, router } from "expo-router";
+import { Pressable, ScrollView, View } from "react-native";
+import { loadFeed } from "@/api/community";
+import { verseForToday } from "@/data/daily-light";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
-import { ScreenHeading } from "@/components/screen-heading";
-import { palette, radius, spacing, type } from "@/theme";
+import { ScreenBackground } from "@/components/screen-background";
+import { radius, spacing, type, useColors } from "@/theme";
 
-function truncate(text: string, max: number) {
-  const trimmed = text.trim().replace(/\s+/g, " ");
-  return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max).trim()}…`;
-}
+const FALLBACK_TOPICS = ["Scripture", "Faith & culture", "Questions", "Beyond the walls"];
 
-function SectionLabel({ children }: { children: string }) {
+const SCRIPTURE_SHORTCUTS = [
+  { book: "Psalms", chapter: 23, description: "Comfort and guidance" },
+  { book: "John", chapter: 3, description: "The love of God" },
+  { book: "Romans", chapter: 8, description: "Life in the Spirit" },
+  { book: "Proverbs", chapter: 3, description: "Trust over understanding" },
+  { book: "Isaiah", chapter: 40, description: "Strength renewed" },
+] as const;
+
+function SectionHeader({ title, detail }: { title: string; detail?: string }) {
+  const c = useColors();
   return (
-    <Text style={[type.caption, { color: palette.grey, fontWeight: "800", letterSpacing: 1.3 }]}>
-      {children}
-    </Text>
-  );
-}
-
-function SearchPostRow({ post }: { post: CommunityPost }) {
-  return (
-    <Link href={{ pathname: "/post/[id]", params: { id: post.id } }} asChild>
-      <Pressable
-        style={({ pressed }) => ({
-          backgroundColor: palette.white,
-          borderRadius: radius.lg,
-          borderCurve: "continuous",
-          padding: spacing.md,
-          gap: spacing.xs,
-          opacity: pressed ? 0.85 : 1,
-        })}
-      >
-        <View
-          style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
-        >
-          <Text style={{ fontWeight: "800", color: palette.ink }}>{post.author}</Text>
-          <Text style={[type.caption, { color: palette.grey }]}>{post.topic}</Text>
-        </View>
-        <Text selectable style={[type.body, { color: palette.charcoal }]}>
-          {truncate(post.quote || post.body, 140)}
+    <View style={{ gap: spacing.xs }}>
+      <Text selectable style={{ color: c.ink, fontSize: 21, lineHeight: 26, fontWeight: "600" }}>
+        {title}
+      </Text>
+      {detail ? (
+        <Text selectable style={[type.caption, { color: c.grey, fontSize: 13, lineHeight: 18 }]}>
+          {detail}
         </Text>
-      </Pressable>
-    </Link>
-  );
-}
-
-function ScriptureResultRow({ match }: { match: ScriptureMatch }) {
-  return (
-    <Link
-      href={{
-        pathname: "/scripture/[book]/[chapter]",
-        params: {
-          book: encodeURIComponent(match.book),
-          chapter: String(match.chapter),
-          ...(match.verse ? { verse: String(match.verse) } : {}),
-        },
-      }}
-      asChild
-    >
-      <Pressable
-        style={({ pressed }) => ({
-          borderWidth: 1,
-          borderColor: "#D7D4CC",
-          borderRadius: radius.lg,
-          borderCurve: "continuous",
-          padding: spacing.sm,
-          gap: 2,
-          opacity: pressed ? 0.7 : 1,
-        })}
-      >
-        <Text style={[type.caption, { fontWeight: "800", color: palette.charcoal }]}>
-          {match.reference}
-        </Text>
-        <Text selectable numberOfLines={2} style={[type.caption, { color: palette.grey }]}>
-          {match.snippet}
-        </Text>
-      </Pressable>
-    </Link>
+      ) : null}
+    </View>
   );
 }
 
 export default function ExploreScreen() {
-  const [search, setSearch] = useState("");
-  const [debounced, setDebounced] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(search), 250);
-    return () => clearTimeout(timer);
-  }, [search]);
-  const isSearching = debounced.trim().length >= 2;
-  const results = useQuery({
-    queryKey: ["community-search", debounced],
-    queryFn: () => loadFeed(debounced),
-    enabled: isSearching,
-  });
-  const scriptureMatches = useMemo(
-    () => (isSearching ? searchScripture(debounced, 3) : []),
-    [debounced, isSearching],
-  );
+  const c = useColors();
+  const verse = useMemo(() => verseForToday(), []);
+  const feed = useQuery({ queryKey: ["community-feed"], queryFn: () => loadFeed() });
+  const topics = Object.entries(
+    (feed.data || []).reduce<Record<string, number>>((counts, post) => {
+      counts[post.topic] = (counts[post.topic] || 0) + 1;
+      return counts;
+    }, {}),
+  )
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4);
+  const topicRows = topics.length ? topics : FALLBACK_TOPICS.map((topic) => [topic, 0] as const);
+
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      style={{ backgroundColor: palette.paper }}
-      contentContainerStyle={{
-        padding: spacing.md,
-        paddingTop: spacing.xl,
-        paddingBottom: 120,
-        gap: spacing.lg,
-      }}
-    >
-      <ScreenHeading eyebrow="Explore" title="Dig deeper." />
-      <AdaptiveGlass
-        style={{
-          borderRadius: radius.full,
-          overflow: "hidden",
-          flexDirection: "row",
-          alignItems: "center",
+    <ScreenBackground>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={{ backgroundColor: "transparent" }}
+        contentContainerStyle={{
           paddingHorizontal: spacing.md,
-          gap: spacing.sm,
+          paddingTop: spacing.lg,
+          paddingBottom: 130,
+          gap: 36,
         }}
       >
-        <Icon icon={Search01Icon} color={palette.grey} />
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search thoughts, scripture, topics"
-          placeholderTextColor={palette.grey}
-          style={[type.input, { flex: 1, minHeight: 52, color: palette.ink }]}
-        />
-      </AdaptiveGlass>
-      {isSearching && results.data && results.data.length > 0 && (
-        <View style={{ gap: spacing.sm }}>
-          <SectionLabel>POSTS</SectionLabel>
-          {results.data.map((post) => (
-            <SearchPostRow post={post} key={post.id} />
-          ))}
+        <View style={{ gap: 2 }}>
+          <Text
+            selectable
+            style={{ color: c.ink, fontSize: 34, lineHeight: 40, fontWeight: "600" }}
+          >
+            Explore
+          </Text>
+          <Text selectable style={[type.body, { color: c.grey }]}>
+            Scripture, questions, and ideas worth sitting with.
+          </Text>
         </View>
-      )}
-      {isSearching && !results.isLoading && results.data?.length === 0 && scriptureMatches.length === 0 && (
-        <Text style={[type.body, { color: palette.grey }]}>Nothing found for “{debounced}”.</Text>
-      )}
-      {isSearching && scriptureMatches.length > 0 && (
-        <View style={{ gap: spacing.sm }}>
-          <SectionLabel>SUGGESTED SCRIPTURE</SectionLabel>
-          {scriptureMatches.map((match) => (
-            <ScriptureResultRow match={match} key={match.id} />
-          ))}
-        </View>
-      )}
-      <SectionLabel>TRENDING IN THE LIGHT</SectionLabel>
-      {["Beyond the walls", "Scripture", "Faith & culture", "Questions"].map((topic, index) => (
-        <View
-          key={topic}
-          style={{
+
+        <Pressable
+          accessibilityRole="search"
+          accessibilityLabel="Open search"
+          onPress={() => router.push("/search")}
+          style={({ pressed }) => ({
+            minHeight: 58,
+            paddingLeft: spacing.md,
+            paddingRight: spacing.sm,
             flexDirection: "row",
             alignItems: "center",
             gap: spacing.md,
-            paddingVertical: spacing.md,
-            borderBottomWidth: 1,
-            borderBottomColor: "#D7D4CC",
-          }}
+            borderRadius: radius.full,
+            backgroundColor: pressed ? c.stoneSoft : c.white,
+            borderWidth: 1,
+            borderColor: c.line,
+            boxShadow: "0 2px 10px rgba(32,27,20,.045)",
+          })}
         >
-          <Text style={[type.title, { color: "#B9B5AC" }]}>0{index + 1}</Text>
-          <View>
-            <Text selectable style={{ color: palette.ink, fontSize: 18, fontWeight: "800" }}>
-              {topic}
-            </Text>
-            <Text selectable style={[type.caption, { color: palette.grey }]}>
-              Explore live conversations
-            </Text>
+          <Text style={{ flex: 1, color: c.grey, fontSize: 15 }}>
+            Search thoughts, topics, Scripture
+          </Text>
+          <View
+            style={{
+              minHeight: 42,
+              paddingHorizontal: spacing.md,
+              borderRadius: radius.full,
+              backgroundColor: c.fill,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.sm,
+            }}
+          >
+            <Text style={{ color: c.onFill, fontSize: 13, fontWeight: "700" }}>Search</Text>
+            <Icon icon={Search01Icon} size={16} color={c.onFill} />
+          </View>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: "/search", params: { q: "light" } })}
+          style={({ pressed }) => ({
+            minHeight: 192,
+            borderRadius: radius.lg,
+            borderCurve: "continuous",
+            padding: spacing.lg,
+            overflow: "hidden",
+            backgroundColor: c.fill,
+            opacity: pressed ? 0.88 : 1,
+          })}
+        >
+          <View style={{ width: "62%", flex: 1, justifyContent: "space-between", zIndex: 1 }}>
+            <View
+              style={{
+                alignSelf: "flex-start",
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: radius.full,
+                backgroundColor: "rgba(255,255,255,.12)",
+              }}
+            >
+              <Text style={[type.caption, { color: c.emberSoft, fontWeight: "700" }]}>
+                FEATURED
+              </Text>
+            </View>
+            <View style={{ gap: spacing.sm }}>
+              <Text
+                selectable
+                style={{
+                  fontFamily: "Flexing",
+                  color: c.onFill,
+                  fontSize: 28,
+                  lineHeight: 30,
+                }}
+              >
+                Follow the light.
+              </Text>
+              <Text selectable style={[type.caption, { color: c.onFill, opacity: 0.72 }]}>
+                Discover conversations about courage, calling, and truth.
+              </Text>
+              <Icon icon={ArrowUpRight01Icon} color={c.onFill} size={18} />
+            </View>
+          </View>
+          <Image
+            alt=""
+            source={require("@/assets/illustrations/explore-truth-3d.png")}
+            contentFit="contain"
+            style={{ position: "absolute", width: 190, height: 170, right: -30, bottom: -8 }}
+          />
+        </Pressable>
+
+        <View style={{ gap: spacing.md }}>
+          <SectionHeader title="Conversations" detail="What the community is thinking through" />
+          <View
+            style={{
+              borderTopWidth: 1,
+              borderBottomWidth: 1,
+              borderColor: c.line,
+            }}
+          >
+            {topicRows.map(([topic, count], index) => (
+              <Pressable
+                key={topic}
+                onPress={() => router.push({ pathname: "/search", params: { q: topic } })}
+                style={({ pressed }) => ({
+                  minHeight: 68,
+                  paddingVertical: spacing.md,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: spacing.md,
+                  backgroundColor: pressed ? c.surfaceMuted : "transparent",
+                  borderBottomWidth: index === topicRows.length - 1 ? 0 : 1,
+                  borderBottomColor: c.line,
+                })}
+              >
+                <Text
+                  style={{
+                    width: 24,
+                    color: c.signal,
+                    fontSize: 12,
+                    fontWeight: "700",
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  {String(index + 1).padStart(2, "0")}
+                </Text>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text
+                    selectable
+                    style={{ color: c.ink, fontSize: 17, lineHeight: 22, fontWeight: "600" }}
+                  >
+                    {topic}
+                  </Text>
+                  <Text style={[type.caption, { color: c.grey }]}>
+                    {count
+                      ? `${count} ${count === 1 ? "thought" : "thoughts"}`
+                      : "Explore the topic"}
+                  </Text>
+                </View>
+                <Icon icon={ArrowUpRight01Icon} size={17} color={c.grey} />
+              </Pressable>
+            ))}
           </View>
         </View>
-      ))}
-    </ScrollView>
+
+        <View style={{ gap: spacing.md }}>
+          <SectionHeader title="Open Scripture" detail="King James Version" />
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Read ${verse.book} chapter ${verse.chapter}`}
+            onPress={() =>
+              router.push({
+                pathname: "/scripture/[book]/[chapter]",
+                params: { book: verse.book, chapter: String(verse.chapter) },
+              })
+            }
+            style={({ pressed }) => ({
+              padding: spacing.lg,
+              gap: spacing.md,
+              borderRadius: radius.lg,
+              borderCurve: "continuous",
+              overflow: "hidden",
+              backgroundColor: c.cardWarm,
+              borderWidth: 1,
+              borderColor: c.line,
+              opacity: pressed ? 0.9 : 1,
+            })}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+              <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: c.ember }} />
+              <Text
+                style={[type.caption, { color: c.grey, fontWeight: "700", letterSpacing: 1.2 }]}
+              >
+                TODAY&apos;S LIGHT
+              </Text>
+            </View>
+            <Text
+              selectable
+              style={{
+                fontFamily: "Flexing",
+                color: c.ink,
+                fontSize: 25,
+                lineHeight: 33,
+                letterSpacing: -0.2,
+              }}
+            >
+              {verse.text}
+            </Text>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: spacing.sm,
+              }}
+            >
+              <Text style={[type.caption, { color: c.charcoal, fontWeight: "700" }]}>
+                {verse.book} {verse.chapter}:{verse.verse}
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text style={[type.caption, { color: c.grey }]}>Read the chapter</Text>
+                <Icon icon={ArrowRight01Icon} size={15} color={c.grey} />
+              </View>
+            </View>
+          </Pressable>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: spacing.sm, paddingRight: spacing.md }}
+          >
+            {SCRIPTURE_SHORTCUTS.map(({ book, chapter, description }) => (
+              <Link
+                key={`${book} ${chapter}`}
+                href={{
+                  pathname: "/scripture/[book]/[chapter]",
+                  params: { book, chapter: String(chapter) },
+                }}
+                asChild
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  style={({ pressed }) => ({
+                    minWidth: 150,
+                    minHeight: 84,
+                    padding: spacing.md,
+                    justifyContent: "space-between",
+                    gap: spacing.md,
+                    borderRadius: radius.md,
+                    borderCurve: "continuous",
+                    backgroundColor: pressed ? c.surfaceMuted : c.white,
+                    borderWidth: 1,
+                    borderColor: c.line,
+                  })}
+                >
+                  <Text
+                    style={{
+                      fontFamily: "Flexing",
+                      color: c.ink,
+                      fontSize: 19,
+                      lineHeight: 22,
+                    }}
+                  >
+                    {book} {chapter}
+                  </Text>
+                  <Text style={[type.caption, { color: c.grey }]}>{description}</Text>
+                </Pressable>
+              </Link>
+            ))}
+          </ScrollView>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/search")}
+            style={({ pressed }) => ({
+              minHeight: 46,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: spacing.sm,
+              borderRadius: radius.full,
+              opacity: pressed ? 0.55 : 1,
+            })}
+          >
+            <Text style={{ color: c.ink, fontSize: 13, fontWeight: "600" }}>
+              Search all Scripture
+            </Text>
+            <Icon icon={ArrowUpRight01Icon} size={15} color={c.ink} />
+          </Pressable>
+        </View>
+      </ScrollView>
+    </ScreenBackground>
   );
 }

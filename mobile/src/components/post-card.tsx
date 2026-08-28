@@ -5,29 +5,29 @@ import {
   MoreHorizontalIcon,
   Share08Icon,
 } from "@hugeicons/core-free-icons";
-import * as Haptics from "expo-haptics";
-import { useAudioPlayer } from "expo-audio";
-import { Link } from "expo-router";
-import { useVideoPlayer, VideoView } from "expo-video";
-import { useState } from "react";
-import { Alert, Pressable, Share, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
-import { Icon } from "@/components/icon";
-import { AppText as Text } from "@/components/app-text";
-import type { CommunityMedia, CommunityPost } from "@/api/community";
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import { useState } from "react";
+import { Alert, Pressable, View } from "react-native";
+import type { CommunityPost } from "@/api/community";
 import { blockMember, reportPost, toggleLike, toggleSaved } from "@/api/community";
-import { palette, radius, spacing, type } from "@/theme";
+import { AppText as Text } from "@/components/app-text";
+import { Icon } from "@/components/icon";
+import { ShareCardSurface, useShareCard } from "@/components/share-card";
+import { radius, spacing, type, useColors, useTheme } from "@/theme";
 
 export function PostCard({ post }: { post: CommunityPost }) {
+  const c = useColors();
+  const { cardRef, shareCard } = useShareCard(post);
+  const { shadows } = useTheme();
   const [liked, setLiked] = useState(post.liked);
   const [saved, setSaved] = useState(Boolean(post.saved));
   const [hidden, setHidden] = useState(false);
   const queryClient = useQueryClient();
-  const action = (callback: () => void) => {
-    Haptics.selectionAsync();
-    callback();
-  };
+
   if (hidden) return null;
+
   const sendReport = (reason: "spam" | "harassment" | "misinformation" | "other") =>
     reportPost(post.id, reason)
       .then(() => Alert.alert("Report received", "Our moderation team will review this post."))
@@ -37,10 +37,11 @@ export function PostCard({ post }: { post: CommunityPost }) {
           error instanceof Error ? error.message : "Please try again.",
         ),
       );
+
   function openOptions() {
     if (post.ownedByMe) {
-      Alert.alert("Post options", undefined, [
-        { text: "Hide from this view", onPress: () => setHidden(true) },
+      Alert.alert("Your post", "Open the conversation to manage this thought.", [
+        { text: "Open", onPress: openConversation },
         { text: "Cancel", style: "cancel" },
       ]);
       return;
@@ -78,177 +79,190 @@ export function PostCard({ post }: { post: CommunityPost }) {
       { text: "Cancel", style: "cancel" },
     ]);
   }
+
+  function openConversation() {
+    router.push({ pathname: "/post/[id]", params: { id: post.id } });
+  }
+
+  function handleLike() {
+    const next = !liked;
+    Haptics.selectionAsync();
+    setLiked(next);
+    toggleLike(post.id, next).catch(() => setLiked(!next));
+  }
+
+  function handleSave() {
+    const next = !saved;
+    Haptics.selectionAsync();
+    setSaved(next);
+    toggleSaved(post.id, next).catch(() => setSaved(!next));
+  }
+
   return (
-    <Link href={{ pathname: "/post/[id]", params: { id: post.id } }} asChild>
-      <Link.Trigger>
-        <Pressable
-          style={({ pressed }) => ({
-            backgroundColor: palette.white,
-            borderRadius: radius.lg,
-            borderCurve: "continuous",
-            padding: spacing.xl,
-            gap: spacing.lg,
-            opacity: pressed ? 0.88 : 1,
-            boxShadow: "0 4px 16px rgba(11,11,11,.05)",
-          })}
+    <View
+      style={{
+        position: "relative",
+        borderWidth: 1,
+        borderColor: c.line,
+        borderRadius: radius.lg,
+        borderCurve: "continuous",
+        backgroundColor: c.white,
+        boxShadow: shadows.card,
+      }}
+    >
+      <Pressable
+        onPress={() => router.push({ pathname: "/post/[id]", params: { id: post.id } })}
+        style={({ pressed }) => ({
+          borderRadius: radius.lg,
+          borderCurve: "continuous",
+          backgroundColor: "transparent",
+          overflow: "hidden",
+          opacity: pressed ? 0.88 : 1,
+          transform: [{ scale: pressed ? 0.992 : 1 }],
+          transitionProperty: "transform, opacity",
+          transitionDuration: "120ms",
+          transitionTimingFunction: "cubic-bezier(0.23, 1, 0.32, 1)",
+        })}
+      >
+        <FeedPost
+          post={post}
+          liked={liked}
+          saved={saved}
+          onLike={handleLike}
+          onComment={openConversation}
+          onShare={shareCard}
+          onSave={handleSave}
+          onMore={openOptions}
+        />
+      </Pressable>
+      <ShareCardSurface cardRef={cardRef} post={post} />
+    </View>
+  );
+}
+
+type FeedPostProps = {
+  post: CommunityPost;
+  liked: boolean;
+  saved: boolean;
+  onLike: () => void;
+  onComment: () => void;
+  onShare: () => void;
+  onSave: () => void;
+  onMore: () => void;
+};
+
+function FeedPost({
+  post,
+  liked,
+  saved,
+  onLike,
+  onComment,
+  onShare,
+  onSave,
+  onMore,
+}: FeedPostProps) {
+  const c = useColors();
+  return (
+    <View style={{ padding: spacing.lg, gap: spacing.md }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={[type.caption, { color: c.signal, fontWeight: "700", letterSpacing: 1 }]}>
+          {post.topic.toUpperCase()}
+        </Text>
+        <FeedAction icon={MoreHorizontalIcon} label="More options" onPress={onMore} iconOnly />
+      </View>
+      {post.quote ? (
+        <Text
+          selectable
+          numberOfLines={6}
+          style={{ fontFamily: "Flexing", color: c.ink, fontSize: 32, lineHeight: 38 }}
         >
-          <View
-            style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-              <View
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: radius.full,
-                  backgroundColor: palette.ink,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={{ color: palette.white, fontWeight: "800" }}>{post.author[0]}</Text>
-              </View>
-              <Text selectable style={{ fontWeight: "800", color: palette.ink }}>
-                {post.author}
-              </Text>
-            </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-              <View
-                style={{
-                  paddingHorizontal: spacing.sm,
-                  paddingVertical: spacing.xs,
-                  borderWidth: 1,
-                  borderColor: "#D6D3CB",
-                  borderRadius: radius.full,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 9,
-                    fontWeight: "800",
-                    color: palette.charcoal,
-                    textTransform: "uppercase",
-                  }}
-                >
-                  {post.topic}
-                </Text>
-              </View>
-              <Pressable
-                accessibilityLabel="Post options"
-                onPress={(event) => {
-                  event.stopPropagation();
-                  openOptions();
-                }}
-                style={{ padding: spacing.xs }}
-              >
-                <Icon icon={MoreHorizontalIcon} color={palette.grey} />
-              </Pressable>
-            </View>
-          </View>
-          {post.quote && (
-            <Text selectable style={[type.title, { color: palette.ink }]}>
-              {post.quote}
-            </Text>
-          )}
-          <Text selectable style={[type.body, { color: palette.charcoal }]}>
-            {post.body}
+          {post.quote}
+        </Text>
+      ) : null}
+      <Text
+        selectable
+        numberOfLines={post.quote ? 7 : 10}
+        style={[type.body, { color: c.charcoal, fontSize: 17, lineHeight: 27 }]}
+      >
+        {post.body}
+      </Text>
+      <View style={{ height: 1, backgroundColor: c.line }} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text selectable numberOfLines={1} style={{ color: c.ink, fontWeight: "600" }}>
+            {post.anonymous ? "Anonymous" : post.author}
           </Text>
-          {post.media.map((media) => (
-            <MediaAttachment media={media} key={media.id} />
-          ))}
-          <View style={{ height: 1, backgroundColor: "#E2DFD7" }} />
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.lg,
-              paddingTop: spacing.xs,
-            }}
-          >
-            <Pressable
-              accessibilityLabel={liked ? "Unlike" : "Like"}
-              onPress={(event) => {
-                event.stopPropagation();
-                const next = !liked;
-                action(() => setLiked(next));
-                toggleLike(post.id, next).catch(() => setLiked(!next));
-              }}
-              style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}
-            >
-              <Icon icon={FavouriteIcon} color={liked ? palette.ember : palette.grey} />
-              <Text style={{ color: palette.grey, fontVariant: ["tabular-nums"] }}>
-                {post.likes + (liked ? 1 : 0)}
-              </Text>
-            </Pressable>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}>
-              <Icon icon={Comment01Icon} color={palette.grey} />
-              <Text style={{ color: palette.grey }}>{post.comments}</Text>
-            </View>
-            <Pressable
-              accessibilityLabel="Share post"
-              onPress={(event) => {
-                event.stopPropagation();
-                Share.share({
-                  message: `${post.quote || post.body}\n\nhttps://speakup.forum/community/post/${post.id}`,
-                });
-              }}
-            >
-              <Icon icon={Share08Icon} color={palette.grey} />
-            </Pressable>
-            <Pressable
-              accessibilityLabel={saved ? "Remove saved post" : "Save post"}
-              onPress={(event) => {
-                event.stopPropagation();
-                const next = !saved;
-                action(() => setSaved(next));
-                toggleSaved(post.id, next).catch(() => setSaved(!next));
-              }}
-              style={{ marginLeft: "auto" }}
-            >
-              <Icon icon={Bookmark02Icon} color={saved ? palette.ink : palette.grey} />
-            </Pressable>
-          </View>
-        </Pressable>
-      </Link.Trigger>
-      <Link.Preview />
-    </Link>
+          <Text style={[type.caption, { color: c.grey }]}>SpeakUp community member</Text>
+        </View>
+        <View style={{ flexDirection: "row", gap: 4 }}>
+          <FeedAction
+            icon={FavouriteIcon}
+            label={String(post.likes + Number(liked) - Number(post.liked))}
+            active={liked}
+            onPress={onLike}
+            iconOnly
+          />
+          <FeedAction
+            icon={Comment01Icon}
+            label={String(post.comments)}
+            onPress={onComment}
+            iconOnly
+          />
+          <FeedAction icon={Share08Icon} label="Share" onPress={onShare} iconOnly />
+          <FeedAction icon={Bookmark02Icon} label="Save" active={saved} onPress={onSave} iconOnly />
+        </View>
+      </View>
+    </View>
   );
 }
 
-function MediaAttachment({ media }: { media: CommunityMedia }) {
-  if (media.kind === "video") return <VideoAttachment url={media.url} />;
-  return <AudioAttachment url={media.url} />;
-}
-
-function VideoAttachment({ url }: { url: string }) {
-  const player = useVideoPlayer(url);
-  return (
-    <VideoView
-      player={player}
-      nativeControls
-      allowsPictureInPicture
-      contentFit="contain"
-      style={{ width: "100%", height: 260, borderRadius: radius.md, backgroundColor: palette.ink }}
-    />
-  );
-}
-
-function AudioAttachment({ url }: { url: string }) {
-  const player = useAudioPlayer(url);
-  const [playing, setPlaying] = useState(false);
+function FeedAction({
+  icon,
+  label,
+  active,
+  iconOnly,
+  onPress,
+}: {
+  icon: Parameters<typeof Icon>[0]["icon"];
+  label: string;
+  active?: boolean;
+  iconOnly?: boolean;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  const color = active ? c.signal : c.charcoal;
   return (
     <Pressable
-      accessibilityLabel={playing ? "Pause audio" : "Play audio"}
-      onPress={() => {
-        if (playing) player.pause();
-        else player.play();
-        setPlaying(!playing);
+      accessibilityLabel={label}
+      hitSlop={6}
+      onPress={(event) => {
+        event.stopPropagation();
+        onPress();
       }}
-      style={{ padding: spacing.md, borderRadius: radius.full, backgroundColor: palette.paper }}
+      style={({ pressed }) => ({
+        flex: iconOnly ? 0 : 1,
+        minWidth: 40,
+        minHeight: 40,
+        paddingHorizontal: 10,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 5,
+        borderRadius: radius.full,
+        backgroundColor: active ? "rgba(242,0,60,.09)" : "transparent",
+        opacity: pressed ? 0.65 : 1,
+        transform: [{ scale: pressed ? 0.94 : 1 }],
+        transitionProperty: "transform, opacity, background-color",
+        transitionDuration: "120ms",
+        transitionTimingFunction: "cubic-bezier(0.23, 1, 0.32, 1)",
+      })}
     >
-      <Text style={{ color: palette.ink, fontWeight: "800" }}>
-        {playing ? "Pause audio reflection" : "Play audio reflection"}
-      </Text>
+      <Icon icon={icon} size={18} color={color} />
+      {!iconOnly ? (
+        <Text style={{ color, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+          {label}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
