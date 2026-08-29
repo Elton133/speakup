@@ -19,6 +19,7 @@ import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from "react-native";
 import {
   addComment,
+  reportComment,
   loadPost,
   toggleCommentLike,
   toggleLike,
@@ -39,11 +40,10 @@ import {
   type ReplyNode,
 } from "@/lib/conversation";
 import { relativeTime } from "@/lib/relative-time";
-import { radius, spacing, type, useColors, useTheme } from "@/theme";
+import { radius, spacing, type, useColors } from "@/theme";
 
 export default function PostScreen() {
   const c = useColors();
-  const { shadows } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [reply, setReply] = useState("");
   const [liked, setLiked] = useState<boolean | null>(null);
@@ -494,6 +494,16 @@ function Reply({
   onLike: (comment: CommunityComment) => void;
 }) {
   const c = useColors();
+  function report() {
+    if (comment.ownedByMe) return;
+    Alert.alert("Report this response?", "Choose the closest reason.", [
+      { text: "Harassment", onPress: () => reportComment(comment.id, "harassment") },
+      { text: "Misinformation", onPress: () => reportComment(comment.id, "misinformation") },
+      { text: "Danger or harm", onPress: () => reportComment(comment.id, "danger") },
+      { text: "Other", onPress: () => reportComment(comment.id, "other") },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  }
   return (
     <View style={{ paddingVertical: spacing.sm, gap: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -542,6 +552,17 @@ function Reply({
             {comment.likes}
           </Text>
         </Pressable>
+        {!comment.ownedByMe ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Report this response"
+            hitSlop={8}
+            onPress={report}
+            style={{ minHeight: 32, justifyContent: "center" }}
+          >
+            <Text style={[type.caption, { color: c.grey }]}>Report</Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Reply to ${comment.author}`}

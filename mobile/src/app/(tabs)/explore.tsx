@@ -113,6 +113,26 @@ export default function ExploreScreen() {
           </View>
         </Pressable>
 
+        <View style={{ gap: spacing.md }}>
+          <SectionHeader title="Choose your next step" detail="Formation for the mind, faith made useful in the world" />
+          <View style={{ flexDirection: "row", gap: spacing.sm }}>
+            <Pressable onPress={() => router.push("/discovery")} style={({ pressed }) => ({ flex: 1, minHeight: 150, padding: spacing.md, justifyContent: "space-between", borderRadius: radius.lg, backgroundColor: c.cardWarm, borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.72 : 1 })}>
+              <Text style={[type.caption, { color: c.signal, fontWeight: "800" }]}>DISCOVER</Text>
+              <View style={{ gap: 6 }}>
+                <Text selectable style={{ color: c.ink, fontFamily: "Flexing", fontSize: 23, lineHeight: 25 }}>Go deeper.</Text>
+                <Text style={[type.caption, { color: c.grey }]}>Read, question, practise.</Text>
+              </View>
+            </Pressable>
+            <Pressable onPress={() => router.push("/beyond-walls")} style={({ pressed }) => ({ flex: 1, minHeight: 150, padding: spacing.md, justifyContent: "space-between", borderRadius: radius.lg, backgroundColor: c.white, borderWidth: 1, borderColor: c.line, opacity: pressed ? 0.72 : 1 })}>
+              <Text style={[type.caption, { color: c.signal, fontWeight: "800" }]}>SERVE</Text>
+              <View style={{ gap: 6 }}>
+                <Text selectable style={{ color: c.ink, fontFamily: "Flexing", fontSize: 23, lineHeight: 25 }}>Beyond walls.</Text>
+                <Text style={[type.caption, { color: c.grey }]}>Turn conviction into action.</Text>
+              </View>
+            </Pressable>
+          </View>
+        </View>
+
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push({ pathname: "/search", params: { q: "light" } })}

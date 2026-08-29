@@ -24,6 +24,22 @@ const TITLES = {
   community: "SpeakUp",
 } as const;
 
+/**
+ * Community announcements arrive from the admin route as a single string,
+ * `"${title}: ${message}"` (see app/api/admin/notifications/route.ts), because
+ * `notifications` has no title column. Split it back apart so an announcement
+ * reads as one, and fall back to the whole string if the shape ever changes.
+ */
+function splitAnnouncement(notice: Notice) {
+  if (notice.kind !== "community") return { heading: TITLES[notice.kind], body: notice.message };
+  const at = notice.message.indexOf(": ");
+  if (at <= 0 || at > 80) return { heading: TITLES.community, body: notice.message };
+  return {
+    heading: notice.message.slice(0, at),
+    body: notice.message.slice(at + 2),
+  };
+}
+
 export default function NoticesScreen() {
   const c = useColors();
   const { shadows } = useTheme();
@@ -208,8 +224,20 @@ export default function NoticesScreen() {
                       numberOfLines={1}
                       style={{ color: c.ink, fontWeight: unreadRow ? "800" : "600" }}
                     >
-                      {TITLES[item.kind]}
+                      {splitAnnouncement(item).heading}
                     </Text>
+                    {item.kind === "community" ? (
+                      <Text
+                        style={{
+                          color: c.grey,
+                          fontSize: 10,
+                          fontWeight: "700",
+                          letterSpacing: 0.5,
+                        }}
+                      >
+                        SPEAKUP
+                      </Text>
+                    ) : null}
                     {unreadRow ? (
                       <View
                         style={{
@@ -226,7 +254,7 @@ export default function NoticesScreen() {
                   </Text>
                 </View>
                 <Text selectable style={[type.body, { color: c.charcoal }]}>
-                  {item.message}
+                  {splitAnnouncement(item).body}
                 </Text>
               </View>
             </Pressable>

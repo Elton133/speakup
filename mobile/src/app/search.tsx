@@ -5,11 +5,11 @@ import {
   Clock01Icon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
-import { loadFeed, type CommunityPost } from "@/api/community";
+import { searchCommunityFeed, searchPeople, type CommunityPost } from "@/api/community";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { ScreenBackground } from "@/components/screen-background";
@@ -18,7 +18,8 @@ import { radius, spacing, type, useColors, useTheme } from "@/theme";
 
 const RECENT_SEARCHES_KEY = "speakup.recent-searches";
 const SUGGESTED_SEARCHES = ["Light", "Purpose", "Faith and culture", "Prayer"];
-type SearchScope = "All" | "Thoughts" | "Scripture" | "Topics";
+type SearchScope = "All" | "Thoughts" | "Scripture" | "Topics" | "People";
+type ThoughtOrder = "Relevant" | "Recent" | "Most lit";
 
 function truncate(text: string, max: number) {
   const normalized = text.trim().replace(/\s+/g, " ");
@@ -154,6 +155,7 @@ export default function SearchScreen() {
   const [query, setQuery] = useState(initialQuery);
   const [debounced, setDebounced] = useState(initialQuery);
   const [scope, setScope] = useState<SearchScope>("All");
+  const [thoughtOrder, setThoughtOrder] = useState<ThoughtOrder>("Relevant");
   const [recent, setRecent] = useState<string[]>([]);
 
   useEffect(() => {
@@ -167,10 +169,18 @@ export default function SearchScreen() {
   }, [query]);
 
   const active = debounced.length >= 2;
-  const posts = useQuery({
+  const posts = useInfiniteQuery({
     queryKey: ["community-search", debounced],
-    queryFn: () => loadFeed(debounced),
-    enabled: active && scope !== "Scripture",
+    queryFn: ({ pageParam }) => searchCommunityFeed(debounced, pageParam, 20),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) => (lastPage.length === 20 ? pages.length * 20 : undefined),
+    enabled: active && scope !== "Scripture" && scope !== "People",
+  });
+  const postResults = useMemo(() => posts.data?.pages.flat() || [], [posts.data]);
+  const people = useQuery({
+    queryKey: ["people-search", debounced],
+    queryFn: () => searchPeople(debounced),
+    enabled: active && (scope === "All" || scope === "People"),
   });
   // Same reason as the reader: never run the 7MB parse straight from render.
   const wantsScripture = active && scope !== "Thoughts" && scope !== "Topics";
@@ -193,11 +203,33 @@ export default function SearchScreen() {
   const scriptureLoading = wantsScripture && !scriptureReady;
   const topics = useMemo(
     () =>
-      [...new Set((posts.data || []).map((post) => post.topic))].filter((topic) =>
+      [...new Set(postResults.map((post) => post.topic))].filter((topic) =>
         topic.toLowerCase().includes(debounced.toLowerCase()),
       ),
-    [debounced, posts.data],
+    [debounced, postResults],
   );
+  const orderedPosts = useMemo(() => {
+    const values = [...postResults];
+    if (thoughtOrder === "Recent")
+      return values.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (thoughtOrder === "Most lit")
+      return values.sort((a, b) => b.likes + b.comments * 2 - (a.likes + a.comments * 2));
+    const words = debounced.toLowerCase().split(/\s+/).filter(Boolean);
+    const score = (post: CommunityPost) => {
+      const topic = post.topic.toLowerCase();
+      const quote = (post.quote || "").toLowerCase();
+      const body = post.body.toLowerCase();
+      return words.reduce(
+        (total, word) =>
+          total +
+          (topic.includes(word) ? 5 : 0) +
+          (quote.includes(word) ? 3 : 0) +
+          (body.includes(word) ? 1 : 0),
+        0,
+      );
+    };
+    return values.sort((a, b) => score(b) - score(a));
+  }, [debounced, postResults, thoughtOrder]);
 
   function commitSearch(value = query) {
     const normalized = value.trim();
@@ -214,13 +246,15 @@ export default function SearchScreen() {
   const showPosts = scope === "All" || scope === "Thoughts";
   const showScripture = scope === "All" || scope === "Scripture";
   const showTopics = scope === "All" || scope === "Topics";
+  const showPeople = scope === "All" || scope === "People";
   const noResults =
     active &&
     !posts.isLoading &&
     !scriptureLoading &&
-    (!showPosts || !posts.data?.length) &&
+    (!showPosts || !postResults.length) &&
     (!showScripture || !scripture.length) &&
-    (!showTopics || !topics.length);
+    (!showTopics || !topics.length) &&
+    (!showPeople || !people.data?.length);
 
   return (
     <ScreenBackground>
@@ -284,7 +318,7 @@ export default function SearchScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 8 }}
         >
-          {(["All", "Thoughts", "Scripture", "Topics"] as SearchScope[]).map((item) => {
+          {(["All", "Thoughts", "Scripture", "Topics", "People"] as SearchScope[]).map((item) => {
             const selected = scope === item;
             return (
               <Pressable
@@ -319,6 +353,18 @@ export default function SearchScreen() {
           <View style={{ gap: spacing.xl }}>
             {recent.length ? (
               <ResultSection title="Recent">
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setRecent([]);
+                    AsyncStorage.removeItem(RECENT_SEARCHES_KEY).catch(() => undefined);
+                  }}
+                  style={{ alignSelf: "flex-end", minHeight: 36, justifyContent: "center" }}
+                >
+                  <Text style={{ color: c.signal, fontSize: 13, fontWeight: "700" }}>
+                    Clear history
+                  </Text>
+                </Pressable>
                 {recent.map((item) => (
                   <Pressable
                     key={item}
@@ -396,13 +442,107 @@ export default function SearchScreen() {
                 </View>
               </ResultSection>
             ) : null}
-            {showPosts && posts.data?.length ? (
+            {showPeople && people.data?.length ? (
+              <ResultSection title="People">
+                <View
+                  style={{
+                    borderRadius: radius.lg,
+                    overflow: "hidden",
+                    borderWidth: 1,
+                    borderColor: c.line,
+                  }}
+                >
+                  {people.data.map((person, index) => (
+                    <Pressable
+                      key={person.id}
+                      onPress={() =>
+                        router.push({ pathname: "/member/[id]", params: { id: person.id } })
+                      }
+                      style={{
+                        minHeight: 68,
+                        padding: spacing.md,
+                        gap: 3,
+                        backgroundColor: c.white,
+                        borderBottomWidth: index === people.data.length - 1 ? 0 : 1,
+                        borderBottomColor: c.line,
+                      }}
+                    >
+                      <Text selectable style={{ color: c.ink, fontWeight: "800" }}>
+                        {person.displayName}
+                      </Text>
+                      <Text selectable numberOfLines={2} style={[type.caption, { color: c.grey }]}>
+                        {person.bio || "SpeakUp community member"}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </ResultSection>
+            ) : null}
+            {showPosts && postResults.length ? (
               <ResultSection title="Thoughts">
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8, paddingBottom: spacing.md }}
+                >
+                  {(["Relevant", "Recent", "Most lit"] as ThoughtOrder[]).map((order) => {
+                    const selected = thoughtOrder === order;
+                    return (
+                      <Pressable
+                        key={order}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected }}
+                        onPress={() => setThoughtOrder(order)}
+                        style={({ pressed }) => ({
+                          minHeight: 34,
+                          paddingHorizontal: 13,
+                          justifyContent: "center",
+                          borderRadius: radius.full,
+                          backgroundColor: selected
+                            ? c.cardWarm
+                            : pressed
+                              ? c.surfaceMuted
+                              : "transparent",
+                          borderWidth: 1,
+                          borderColor: selected ? c.ember : c.line,
+                        })}
+                      >
+                        <Text
+                          style={{
+                            color: selected ? c.ink : c.grey,
+                            fontSize: 12,
+                            fontWeight: "700",
+                          }}
+                        >
+                          {order}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
                 <View>
-                  {posts.data.map((post) => (
+                  {orderedPosts.map((post) => (
                     <PostResult post={post} key={post.id} />
                   ))}
                 </View>
+                {posts.hasNextPage ? (
+                  <Pressable
+                    disabled={posts.isFetchingNextPage}
+                    onPress={() => posts.fetchNextPage()}
+                    style={{
+                      minHeight: 48,
+                      borderRadius: radius.full,
+                      borderWidth: 1,
+                      borderColor: c.line,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text style={{ color: c.ink, fontWeight: "700" }}>
+                      {posts.isFetchingNextPage ? "Finding more…" : "Load more thoughts"}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </ResultSection>
             ) : null}
             {showScripture && scripture.length ? (

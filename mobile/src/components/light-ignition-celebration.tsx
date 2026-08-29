@@ -20,9 +20,11 @@ const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 export function LightIgnitionCelebration({
   visible,
   onFinished,
+  moment = "daily",
 }: {
   visible: boolean;
   onFinished: () => void;
+  moment?: "daily" | "onboarding";
 }) {
   const reducedMotion = useReducedMotion();
   const backdrop = useSharedValue(0);
@@ -107,6 +109,7 @@ export function LightIgnitionCelebration({
         <Animated.View style={[styles.glow, glowStyle]} />
         {!reducedMotion ? (
           <Animated.View style={[styles.match, matchStyle]}>
+            <Animated.View style={[styles.matchFlame, sparkStyle]} />
             <View style={styles.matchHead} />
             <View style={styles.matchStem} />
           </Animated.View>
@@ -123,12 +126,16 @@ export function LightIgnitionCelebration({
       </View>
 
       <Animated.View style={[styles.copy, messageStyle]}>
-        <Text style={styles.eyebrow}>TODAY’S LIGHT</Text>
+        <Text style={styles.eyebrow}>
+          {moment === "onboarding" ? "MATTHEW 5:16" : "TODAY’S LIGHT"}
+        </Text>
         <Text selectable style={styles.title}>
-          Carry it into the world.
+          {moment === "onboarding" ? "Now, let your light shine." : "Carry it into the world."}
         </Text>
         <Text selectable style={styles.body}>
-          What you received becomes light when you live it.
+          {moment === "onboarding"
+            ? "Speak the truth. Stand on Scripture. Carry the love of Christ beyond the walls."
+            : "What you received becomes light when you live it."}
         </Text>
       </Animated.View>
     </Animated.View>
@@ -181,6 +188,17 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     backgroundColor: "#7A251A",
     boxShadow: "0 0 12px rgba(242, 99, 38, 0.8)",
+  },
+  matchFlame: {
+    position: "absolute",
+    zIndex: 2,
+    left: -3,
+    top: -13,
+    width: 23,
+    height: 23,
+    borderRadius: 12,
+    backgroundColor: "#FFD45C",
+    boxShadow: "0 0 24px rgba(255, 155, 35, 0.95)",
   },
   matchStem: {
     flex: 1,

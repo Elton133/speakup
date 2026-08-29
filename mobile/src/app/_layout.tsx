@@ -7,6 +7,7 @@ import { useFonts } from "expo-font";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 import { GoogleSignInBanner } from "@/components/google-signin-banner";
+import { Onboarding, useOnboarded } from "@/components/onboarding";
 import { ThemePreferenceProvider, useTheme } from "@/theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -54,6 +55,13 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { colors: c, scheme } = useTheme();
+  const { onboarded, complete } = useOnboarded();
+
+  // null = the stored flag has not been read yet; render nothing so the splash
+  // stays up rather than flashing the app and then the intro.
+  if (onboarded === null) return null;
+  if (!onboarded) return <Onboarding onDone={complete} />;
+
   return (
     <ThemeProvider value={scheme === "dark" ? DarkTheme : DefaultTheme}>
       {/* Follows the resolved theme, not the OS, so a manual override keeps the
@@ -96,6 +104,17 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen
+          name="notification-settings"
+          options={{
+            headerShown: true,
+            title: "Notifications",
+            headerBackTitle: "You",
+            headerShadowVisible: false,
+            headerStyle: { backgroundColor: c.canvas },
+            headerTintColor: c.ink,
+          }}
+        />
+        <Stack.Screen
           name="saved"
           options={{
             headerShown: true,
@@ -119,6 +138,14 @@ function RootNavigator() {
           }}
         />
         <Stack.Screen name="safety" options={{ presentation: "card" }} />
+        <Stack.Screen name="blocked-members" options={{ presentation: "card" }} />
+        <Stack.Screen name="muted-topics" options={{ presentation: "card" }} />
+        <Stack.Screen name="account-standing" options={{ presentation: "card" }} />
+        <Stack.Screen name="member/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="discovery" options={{ presentation: "card" }} />
+        <Stack.Screen name="beyond-walls" options={{ presentation: "card" }} />
+        <Stack.Screen name="outreach" options={{ presentation: "card" }} />
+        <Stack.Screen name="outreach/[id]" options={{ presentation: "card" }} />
       </Stack>
       <GoogleSignInBanner />
     </ThemeProvider>

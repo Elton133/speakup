@@ -5,6 +5,17 @@ import { Platform } from "react-native";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { ensureCommunityUser } from "@/api/community";
 
+export async function unregisterPushNotificationsAsync() {
+  if (!isSupabaseConfigured) return;
+  const user = await ensureCommunityUser();
+  const { error } = await supabase
+    .from("push_subscriptions")
+    .delete()
+    .eq("user_id", user.id)
+    .contains("subscription", { platform: Platform.OS });
+  if (error) throw error;
+}
+
 export async function registerForPushNotificationsAsync() {
   if (!Device.isDevice)
     throw new Error("Use a physical device to register for push notifications.");

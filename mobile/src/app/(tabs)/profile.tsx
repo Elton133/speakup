@@ -14,20 +14,23 @@ import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, type Href } from "expo-router";
 import { Image } from "expo-image";
-import { loadLightJourney, loadProfile, updateDisplayName } from "@/api/community";
+import {
+  loadLightJourney,
+  loadProfile,
+  updateDiscoverability,
+  updateDisplayName,
+} from "@/api/community";
 import { Icon } from "@/components/icon";
 import { AppText as Text } from "@/components/app-text";
 import { LightHistory } from "@/components/light-history";
 import { ScreenBackground } from "@/components/screen-background";
 import { ScreenHeading } from "@/components/screen-heading";
-import { registerForPushNotificationsAsync } from "@/services/notifications";
 import { signInWithGoogle } from "@/services/auth";
 import { useLightProgress } from "@/hooks/use-light-progress";
 import { radius, spacing, type, useColors, useThemeMode, type ThemeMode } from "@/theme";
 
 export default function ProfileScreen() {
   const c = useColors();
-  const [enabling, setEnabling] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
   const progress = useLightProgress();
   const profile = useQuery({ queryKey: ["profile"], queryFn: loadProfile });
@@ -42,21 +45,16 @@ export default function ProfileScreen() {
       await queryClient.invalidateQueries({ queryKey: ["profile"] });
     },
   });
-  const milestone = [7, 30, 100, 365].find((days) => days > progress.longestStreak) || 365;
-  async function enableNotifications() {
-    setEnabling(true);
-    try {
-      await registerForPushNotificationsAsync();
-      Alert.alert("Notices are on", "SpeakUp can now notify this device when conversations move.");
-    } catch (error) {
+  const discoverability = useMutation({
+    mutationFn: updateDiscoverability,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["profile"] }),
+    onError: (error) =>
       Alert.alert(
-        "Notifications not ready",
+        "Could not update profile",
         error instanceof Error ? error.message : "Please try again.",
-      );
-    } finally {
-      setEnabling(false);
-    }
-  }
+      ),
+  });
+  const milestone = [7, 30, 100, 365].find((days) => days > progress.longestStreak) || 365;
   return (
     <ScreenBackground>
       <ScrollView
@@ -216,9 +214,9 @@ export default function ProfileScreen() {
         />
         <ProfileAction
           icon={Notification01Icon}
-          title={enabling ? "Setting up notices…" : "Enable notifications"}
-          subtitle="Responses, likes, community calls"
-          onPress={enableNotifications}
+          title="Notification preferences"
+          subtitle="Responses, lights, community calls"
+          onPress={() => router.push("/notification-settings" as Href)}
         />
         <ProfileAction
           icon={ShieldUserIcon}
@@ -227,6 +225,35 @@ export default function ProfileScreen() {
           onPress={() => {
             setName(profile.data?.displayName || "");
             setEditingName(true);
+          }}
+        />
+        <ProfileAction
+          icon={ShieldUserIcon}
+          title={
+            profile.data?.isDiscoverable
+              ? "Discoverable profile is on"
+              : "Discoverable profile is off"
+          }
+          subtitle={
+            profile.data?.isDiscoverable
+              ? "People can find your public name and bio"
+              : "You stay out of people search"
+          }
+          onPress={() => {
+            const next = !profile.data?.isDiscoverable;
+            Alert.alert(
+              next ? "Become discoverable?" : "Leave people search?",
+              next
+                ? "Your public display name and bio will appear in SpeakUp people search. Anonymous posts remain anonymous."
+                : "Your profile will no longer appear in new people searches.",
+              [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: next ? "Allow discovery" : "Turn off",
+                  onPress: () => discoverability.mutate(next),
+                },
+              ],
+            );
           }}
         />
         <AppearanceControl />

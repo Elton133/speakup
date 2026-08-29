@@ -19,6 +19,7 @@ export type CommunityComment = {
   parentId: string | null;
   /** True when the person who wrote the thought is the one replying. */
   byAuthor: boolean;
+  ownedByMe: boolean;
 };
 export type CommunityPost = {
   id: string;
@@ -107,6 +108,7 @@ function mapPost(row: PostRow, userId: string | undefined, saved: Set<string>): 
         liked: Boolean(userId && comment.comment_likes.some((like) => like.user_id === userId)),
         parentId: comment.parent_comment_id,
         byAuthor: comment.author_id === row.author_id,
+        ownedByMe: comment.author_id === userId,
       }))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     media: (row.post_media || []).map((media) => ({
@@ -128,18 +130,86 @@ export async function loadFeed(search = "") {
     .limit(30);
   const term = search.trim().replace(/[,()%_\\*]/g, " ");
   if (term) query = query.or(`body.ilike.%${term}%,quote.ilike.%${term}%,topic.ilike.%${term}%`);
-  const [{ data, error }, { data: savedRows }, { data: blockedRows }] = await Promise.all([
+  const [
+    { data, error },
+    { data: savedRows },
+    { data: blockedRows },
+    { data: hiddenRows },
+    { data: mutedRows },
+  ] = await Promise.all([
     query,
     auth.user ? supabase.from("saved_posts").select("post_id") : Promise.resolve({ data: [] }),
     auth.user
       ? supabase.from("blocked_members").select("blocked_id").eq("blocker_id", auth.user.id)
       : Promise.resolve({ data: [] }),
+    auth.user
+      ? supabase.from("hidden_posts").select("post_id").eq("user_id", auth.user.id)
+      : Promise.resolve({ data: [] }),
+    auth.user
+      ? supabase.from("muted_topics").select("topic").eq("user_id", auth.user.id)
+      : Promise.resolve({ data: [] }),
   ]);
   if (error) throw error;
   const saved = new Set((savedRows || []).map((row) => row.post_id as string));
   const blocked = new Set((blockedRows || []).map((row) => row.blocked_id as string));
+  const hidden = new Set((hiddenRows || []).map((row) => row.post_id as string));
+  const muted = new Set((mutedRows || []).map((row) => String(row.topic).toLowerCase()));
   return ((data || []) as unknown as PostRow[])
-    .filter((row) => !blocked.has(row.author_id))
+    .filter(
+      (row) =>
+        !blocked.has(row.author_id) && !hidden.has(row.id) && !muted.has(row.topic.toLowerCase()),
+    )
+    .map((row) => mapPost(row, auth.user?.id, saved));
+}
+
+export async function searchCommunityFeed(search: string, offset = 0, limit = 20) {
+  assertSupabaseConfigured();
+  const term = search.trim();
+  if (!term) return [];
+  const { data: ranked, error: rankError } = await supabase.rpc("search_speakup", {
+    search_term: term,
+    result_limit: limit,
+    result_offset: offset,
+  });
+  if (rankError) throw rankError;
+  const ids = (ranked || []).map((row: { id: string }) => row.id);
+  if (!ids.length) return [];
+  const { data: auth } = await supabase.auth.getUser();
+  const [
+    { data, error },
+    { data: savedRows },
+    { data: blockedRows },
+    { data: hiddenRows },
+    { data: mutedRows },
+  ] = await Promise.all([
+    supabase.from("posts").select(POST_SELECT).in("id", ids),
+    auth.user
+      ? supabase.from("saved_posts").select("post_id").eq("user_id", auth.user.id)
+      : Promise.resolve({ data: [] }),
+    auth.user
+      ? supabase.from("blocked_members").select("blocked_id").eq("blocker_id", auth.user.id)
+      : Promise.resolve({ data: [] }),
+    auth.user
+      ? supabase.from("hidden_posts").select("post_id").eq("user_id", auth.user.id)
+      : Promise.resolve({ data: [] }),
+    auth.user
+      ? supabase.from("muted_topics").select("topic").eq("user_id", auth.user.id)
+      : Promise.resolve({ data: [] }),
+  ]);
+  if (error) throw error;
+  const saved = new Set((savedRows || []).map((row) => row.post_id as string));
+  const blocked = new Set((blockedRows || []).map((row) => row.blocked_id as string));
+  const hidden = new Set((hiddenRows || []).map((row) => row.post_id as string));
+  const muted = new Set((mutedRows || []).map((row) => String(row.topic).toLowerCase()));
+  const order = new Map<string, number>(
+    ids.map((id: string, index: number) => [id, index] as [string, number]),
+  );
+  return ((data || []) as unknown as PostRow[])
+    .filter(
+      (row) =>
+        !blocked.has(row.author_id) && !hidden.has(row.id) && !muted.has(row.topic.toLowerCase()),
+    )
+    .sort((a, b) => (order.get(a.id) || 0) - (order.get(b.id) || 0))
     .map((row) => mapPost(row, auth.user?.id, saved));
 }
 
@@ -178,6 +248,7 @@ export async function toggleLike(postId: string, liked: boolean) {
     ? await query.insert({ post_id: postId, user_id: user.id })
     : await query.delete().eq("post_id", postId).eq("user_id", user.id);
   if (error) throw error;
+  if (liked) dispatchInteractionPush(postId, "like");
 }
 
 export async function toggleSaved(postId: string, saved: boolean) {
@@ -199,6 +270,20 @@ export async function addComment(postId: string, body: string, parentId?: string
     parent_comment_id: parentId ?? null,
   });
   if (error) throw error;
+  dispatchInteractionPush(postId, "comment");
+}
+
+function dispatchInteractionPush(postId: string, kind: "like" | "comment") {
+  supabase.auth.getSession().then(({ data }) => {
+    const token = data.session?.access_token;
+    if (!token) return;
+    const baseUrl = process.env.EXPO_PUBLIC_WEB_URL || "https://speakup.forum";
+    fetch(`${baseUrl}/api/push/interaction`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ postId, kind }),
+    }).catch(() => undefined);
+  });
 }
 
 /** `comment_likes` was already populated and read; this makes it writable. */
@@ -322,10 +407,58 @@ export async function markNoticesRead(ids: string[]) {
   if (error) throw error;
 }
 
+export type NotificationPreferences = {
+  likes: boolean;
+  comments: boolean;
+  community: boolean;
+  pushEnabled: boolean;
+};
+
+const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  likes: true,
+  comments: true,
+  community: true,
+  pushEnabled: false,
+};
+
+export async function loadNotificationPreferences(): Promise<NotificationPreferences> {
+  const user = await ensureCommunityUser();
+  const { data, error } = await supabase
+    .from("notification_preferences")
+    .select("likes,comments,community,push_enabled")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return DEFAULT_NOTIFICATION_PREFERENCES;
+  return {
+    likes: data.likes,
+    comments: data.comments,
+    community: data.community,
+    pushEnabled: data.push_enabled,
+  };
+}
+
+export async function updateNotificationPreferences(preferences: NotificationPreferences) {
+  const user = await ensureCommunityUser();
+  const { error } = await supabase.from("notification_preferences").upsert({
+    user_id: user.id,
+    likes: preferences.likes,
+    comments: preferences.comments,
+    community: preferences.community,
+    push_enabled: preferences.pushEnabled,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+}
+
 export async function loadProfile() {
   const user = await ensureCommunityUser();
   const [{ data: profile }, { count: thoughts }, { count: saved }] = await Promise.all([
-    supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("display_name,bio,is_discoverable")
+      .eq("id", user.id)
+      .maybeSingle(),
     supabase.from("posts").select("id", { count: "exact", head: true }).eq("author_id", user.id),
     supabase
       .from("saved_posts")
@@ -335,6 +468,8 @@ export async function loadProfile() {
   return {
     user,
     displayName: profile?.display_name || user.user_metadata.display_name || "Guest seeker",
+    bio: profile?.bio || null,
+    isDiscoverable: profile?.is_discoverable || false,
     thoughts: thoughts || 0,
     saved: saved || 0,
   };
@@ -483,6 +618,19 @@ export async function reportPost(
   if (error) throw error;
 }
 
+export async function reportComment(
+  commentId: string,
+  reason: "spam" | "harassment" | "misinformation" | "hate" | "sexual" | "danger" | "other",
+) {
+  const user = await ensureCommunityUser();
+  const { error } = await supabase.from("content_reports").insert({
+    reporter_id: user.id,
+    comment_id: commentId,
+    reason,
+  });
+  if (error) throw error;
+}
+
 export async function blockMember(memberId: string) {
   const user = await ensureCommunityUser();
   if (user.id === memberId) throw new Error("You cannot block your own account.");
@@ -490,6 +638,214 @@ export async function blockMember(memberId: string) {
     .from("blocked_members")
     .upsert({ blocker_id: user.id, blocked_id: memberId });
   if (error) throw error;
+}
+
+export async function hidePost(postId: string) {
+  const user = await ensureCommunityUser();
+  const { data: post, error: lookupError } = await supabase
+    .from("posts")
+    .select("author_id")
+    .eq("id", postId)
+    .single();
+  if (lookupError) throw lookupError;
+  if (post.author_id === user.id) throw new Error("Your own thought cannot be hidden from you.");
+  const { error } = await supabase
+    .from("hidden_posts")
+    .upsert({ user_id: user.id, post_id: postId });
+  if (error) throw error;
+}
+
+export type BlockedMember = { id: string; displayName: string; blockedAt: string };
+
+export async function loadBlockedMembers(): Promise<BlockedMember[]> {
+  const user = await ensureCommunityUser();
+  const { data, error } = await supabase
+    .from("blocked_members")
+    .select("blocked_id,created_at,profiles!blocked_members_blocked_id_fkey(display_name)")
+    .eq("blocker_id", user.id)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data || []).map((row) => ({
+    id: row.blocked_id as string,
+    displayName:
+      (row.profiles as unknown as { display_name?: string } | null)?.display_name ||
+      "SpeakUp member",
+    blockedAt: row.created_at as string,
+  }));
+}
+
+export async function unblockMember(memberId: string) {
+  const user = await ensureCommunityUser();
+  const { error } = await supabase
+    .from("blocked_members")
+    .delete()
+    .eq("blocker_id", user.id)
+    .eq("blocked_id", memberId);
+  if (error) throw error;
+}
+
+export type OutreachEvent = {
+  id: string;
+  title: string;
+  summary: string;
+  partnerName: string;
+  publicLocation: string;
+  startsAt: string | null;
+  capacity: number;
+  status: "confirmed" | "completed";
+  needs: string[];
+  safeguardingNote: string;
+  volunteerStatus: "requested" | "confirmed" | "waitlisted" | "attended" | "declined" | null;
+  volunteerCount: number;
+};
+
+export async function loadOutreachEvents(): Promise<OutreachEvent[]> {
+  const { data: auth } = await supabase.auth.getUser();
+  const { data, error } = await supabase
+    .from("outreach_events")
+    .select(
+      "id,title,summary,partner_name,public_location,starts_at,capacity,volunteer_count,status,needs,safeguarding_note,outreach_volunteers(user_id,status)",
+    )
+    .in("status", ["confirmed", "completed"])
+    .order("starts_at", { ascending: true });
+  if (error) throw error;
+  return (data || []).map((row) => {
+    const volunteers = (row.outreach_volunteers || []) as Array<{
+      user_id: string;
+      status: OutreachEvent["volunteerStatus"];
+    }>;
+    return {
+      id: row.id,
+      title: row.title,
+      summary: row.summary,
+      partnerName: row.partner_name,
+      publicLocation: row.public_location,
+      startsAt: row.starts_at,
+      capacity: row.capacity,
+      status: row.status as OutreachEvent["status"],
+      needs: Array.isArray(row.needs) ? (row.needs as string[]) : [],
+      safeguardingNote: row.safeguarding_note,
+      volunteerStatus: volunteers.find((item) => item.user_id === auth.user?.id)?.status || null,
+      volunteerCount: row.volunteer_count || 0,
+    };
+  });
+}
+
+export async function requestOutreachPlace(input: {
+  eventId: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+}) {
+  const user = await ensureCommunityUser();
+  const { error } = await supabase.from("outreach_volunteers").insert({
+    event_id: input.eventId,
+    user_id: user.id,
+    emergency_contact_name: input.emergencyContactName.trim(),
+    emergency_contact_phone: input.emergencyContactPhone.trim(),
+    safeguarding_acknowledged_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+}
+
+export async function withdrawOutreachRequest(eventId: string) {
+  const user = await ensureCommunityUser();
+  const { error } = await supabase
+    .from("outreach_volunteers")
+    .delete()
+    .eq("event_id", eventId)
+    .eq("user_id", user.id);
+  if (error) throw error;
+}
+
+export async function muteTopic(topic: string) {
+  const user = await ensureCommunityUser();
+  const { error } = await supabase.from("muted_topics").upsert({ user_id: user.id, topic });
+  if (error) throw error;
+}
+
+export async function loadMutedTopics(): Promise<string[]> {
+  const user = await ensureCommunityUser();
+  const { data, error } = await supabase
+    .from("muted_topics")
+    .select("topic")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data || []).map((row) => row.topic as string);
+}
+
+export async function unmuteTopic(topic: string) {
+  const user = await ensureCommunityUser();
+  const { error } = await supabase
+    .from("muted_topics")
+    .delete()
+    .eq("user_id", user.id)
+    .eq("topic", topic);
+  if (error) throw error;
+}
+
+export async function updateDiscoverability(isDiscoverable: boolean) {
+  const user = await ensureCommunityUser();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ is_discoverable: isDiscoverable, updated_at: new Date().toISOString() })
+    .eq("id", user.id);
+  if (error) throw error;
+}
+
+export type DiscoverableProfile = { id: string; displayName: string; bio: string | null };
+
+export async function searchPeople(term: string): Promise<DiscoverableProfile[]> {
+  const { data, error } = await supabase.rpc("search_discoverable_profiles", {
+    search_term: term,
+    result_limit: 12,
+  });
+  if (error) throw error;
+  return (data || []).map((row: { id: string; display_name: string; bio: string | null }) => ({
+    id: row.id,
+    displayName: row.display_name,
+    bio: row.bio,
+  }));
+}
+
+export async function loadPublicProfile(memberId: string) {
+  const [{ data: profile, error }, posts] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id,display_name,bio,is_discoverable")
+      .eq("id", memberId)
+      .eq("is_discoverable", true)
+      .maybeSingle(),
+    loadFeed(),
+  ]);
+  if (error) throw error;
+  if (!profile) throw new Error("This profile is private or unavailable.");
+  return {
+    id: profile.id as string,
+    displayName: profile.display_name as string,
+    bio: profile.bio as string | null,
+    posts: posts.filter((post) => post.authorId === memberId && !post.anonymous),
+  };
+}
+
+export async function loadAccountStanding() {
+  const user = await ensureCommunityUser();
+  const [{ data: profile, error: profileError }, { data: actions, error: actionError }] =
+    await Promise.all([
+      supabase.from("profiles").select("account_status").eq("id", user.id).single(),
+      supabase
+        .from("moderation_actions")
+        .select("id,action,created_at")
+        .eq("target_user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(30),
+    ]);
+  if (profileError) throw profileError;
+  if (actionError) throw actionError;
+  return {
+    status: profile.account_status as "active" | "warned" | "suspended",
+    actions: (actions || []) as Array<{ id: string; action: string; created_at: string }>,
+  };
 }
 
 export async function deleteAccount() {

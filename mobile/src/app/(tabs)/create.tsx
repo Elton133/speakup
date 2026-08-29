@@ -281,6 +281,7 @@ function DraftPreview({
   const supporting = context.trim();
   const draft: CommunityPost = {
     id: "speakup-draft-preview",
+    createdAt: new Date().toISOString(),
     author: anonymous ? "Anonymous" : "You",
     authorId: "draft",
     topic,

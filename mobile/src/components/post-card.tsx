@@ -11,7 +11,14 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import type { CommunityPost } from "@/api/community";
-import { blockMember, reportPost, toggleLike, toggleSaved } from "@/api/community";
+import {
+  blockMember,
+  hidePost,
+  muteTopic,
+  reportPost,
+  toggleLike,
+  toggleSaved,
+} from "@/api/community";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { ShareCardSurface, useShareCard } from "@/components/share-card";
@@ -75,7 +82,36 @@ export function PostCard({ post }: { post: CommunityPost }) {
               ),
             ),
       },
-      { text: "Hide this post", onPress: () => setHidden(true) },
+      {
+        text: "Hide this post",
+        onPress: () =>
+          hidePost(post.id)
+            .then(() => {
+              setHidden(true);
+              queryClient.invalidateQueries({ queryKey: ["community-feed"] });
+            })
+            .catch((error) =>
+              Alert.alert(
+                "Could not hide post",
+                error instanceof Error ? error.message : "Please try again.",
+              ),
+            ),
+      },
+      {
+        text: `Mute ${post.topic}`,
+        onPress: () =>
+          muteTopic(post.topic)
+            .then(() => {
+              queryClient.invalidateQueries({ queryKey: ["community-feed"] });
+              Alert.alert("Topic muted", `${post.topic} will no longer appear in your feed.`);
+            })
+            .catch((error) =>
+              Alert.alert(
+                "Could not mute topic",
+                error instanceof Error ? error.message : "Please try again.",
+              ),
+            ),
+      },
       { text: "Cancel", style: "cancel" },
     ]);
   }

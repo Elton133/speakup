@@ -29,8 +29,20 @@ export async function POST(request: Request) {
   if (!projectUrl || !serviceKey)
     return NextResponse.json({ error: "Server notifications are not configured" }, { status: 503 });
   const admin = createAdminClient(projectUrl, serviceKey, { auth: { persistSession: false } });
-  const { data: profiles, error: profileError } = await admin.from("profiles").select("id");
+  const [{ data: profiles, error: profileError }, { data: preferenceRows }] = await Promise.all([
+    admin.from("profiles").select("id"),
+    admin.from("notification_preferences").select("user_id,community,push_enabled"),
+  ]);
   if (profileError) return NextResponse.json({ error: profileError.message }, { status: 500 });
+  const preferences = new Map(
+    (preferenceRows || []).map((row) => [
+      row.user_id as string,
+      { community: row.community as boolean, pushEnabled: row.push_enabled as boolean },
+    ]),
+  );
+  const noticeRecipients = (profiles || []).filter(
+    (profile) => preferences.get(profile.id)?.community !== false,
+  );
 
   const { error: announcementError } = await admin.from("announcements").insert({
     author_id: auth.user.id,
@@ -40,9 +52,9 @@ export async function POST(request: Request) {
   });
   if (announcementError)
     return NextResponse.json({ error: announcementError.message }, { status: 500 });
-  if (profiles?.length) {
+  if (noticeRecipients.length) {
     const { error } = await admin.from("notifications").insert(
-      profiles.map((profile) => ({
+      noticeRecipients.map((profile) => ({
         recipient_id: profile.id,
         actor_id: auth.user!.id,
         kind: "community",
@@ -58,8 +70,13 @@ export async function POST(request: Request) {
   let pushed = 0;
   const { data: allSubscriptions } = await admin
     .from("push_subscriptions")
-    .select("id,endpoint,subscription");
-  const expoSubscriptions = (allSubscriptions || []).filter(
+    .select("id,user_id,endpoint,subscription");
+  const pushSubscriptions = (allSubscriptions || []).filter(
+    (row) =>
+      preferences.get(row.user_id as string)?.community !== false &&
+      preferences.get(row.user_id as string)?.pushEnabled === true,
+  );
+  const expoSubscriptions = pushSubscriptions.filter(
     (row) => (row.subscription as { transport?: string })?.transport === "expo",
   );
   if (expoSubscriptions.length) {
@@ -81,7 +98,7 @@ export async function POST(request: Request) {
   }
   if (publicKey && privateKey && subject) {
     webpush.setVapidDetails(subject, publicKey, privateKey);
-    const subscriptions = (allSubscriptions || []).filter(
+    const subscriptions = pushSubscriptions.filter(
       (row) => (row.subscription as { transport?: string })?.transport !== "expo",
     );
     const results = await Promise.allSettled(
@@ -106,5 +123,5 @@ export async function POST(request: Request) {
     );
     void results;
   }
-  return NextResponse.json({ ok: true, recipients: profiles?.length || 0, pushed });
+  return NextResponse.json({ ok: true, recipients: noticeRecipients.length, pushed });
 }

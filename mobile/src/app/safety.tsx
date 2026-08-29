@@ -83,6 +83,21 @@ export default function SafetyScreen() {
         onPress={() => Linking.openURL(`${web}/terms`)}
       />
       <SafetyLink
+        title="Blocked members"
+        subtitle="Review and unblock people you have blocked"
+        onPress={() => router.push("/blocked-members")}
+      />
+      <SafetyLink
+        title="Muted topics"
+        subtitle="Review topics removed from your feed"
+        onPress={() => router.push("/muted-topics")}
+      />
+      <SafetyLink
+        title="Account standing"
+        subtitle="Warnings, restrictions and moderation history"
+        onPress={() => router.push("/account-standing")}
+      />
+      <SafetyLink
         title="Community guidelines"
         subtitle="What belongs here and how moderation works"
         onPress={() => Linking.openURL(`${web}/community-guidelines`)}
