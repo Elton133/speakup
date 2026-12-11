@@ -1,0 +1,398 @@
+import { Router } from "express";
+import { Types, trusted } from "mongoose";
+import { z } from "zod";
+import rateLimit from "../../lib/rate-limit.ts";
+import { handler } from "../../lib/async-handler.ts";
+import { requireAuth } from "../../middleware/auth.ts";
+import { badRequest, forbidden, notFound } from "../../lib/errors.ts";
+import { screen } from "../../lib/safety.ts";
+import { notify } from "../../lib/notify.ts";
+import { emitTo, registerRoomCheck } from "../../lib/realtime.ts";
+import { FollowModel } from "../../models/follow.ts";
+import { isBlockedEitherWay } from "../../models/block.ts";
+import { UserModel, isMinor, publicUser } from "../../models/user.ts";
+import { CIRCLE_MAX, CircleMemberModel, CircleMessageModel, CircleModel, type CircleDoc } from "../../models/circle.ts";
+import { registerTarget } from "../reports/targets.ts";
+
+/**
+ * Circles: small private groups with a chat.
+ *
+ *   GET    /circles                         → { circles, invites }
+ *   POST   /circles { name, description?, memberIds }  → { circle }   (invites go out)
+ *   GET    /circles/:id                     → { circle }      (members only)
+ *   PATCH  /circles/:id { name?, description? }        → { circle }   (owner)
+ *   DELETE /circles/:id                     → 204             (owner)
+ *   POST   /circles/:id/invites { userIds } → { invited }     (owner)
+ *   POST   /circles/:id/accept              → { circle }
+ *   POST   /circles/:id/decline             → 204
+ *   DELETE /circles/:id/membership          → 204             (leave)
+ *   DELETE /circles/:id/members/:userId     → 204             (owner removes)
+ *   GET    /circles/:id/messages?cursor=    → { messages, nextCursor }
+ *   POST   /circles/:id/messages { body }   → { message }
+ *
+ * Who can be invited (checked for every invite):
+ *   - a mutual follow — you follow each other;
+ *   - neither has blocked the other;
+ *   - an adult can never add an under-18. Teens can circle with teens they
+ *     mutually follow. (Kids accounts never reach this router: kids guard.)
+ * Live updates go to the `circle:<id>` room, members only.
+ */
+export const circlesRouter = Router();
+
+function oid(value: unknown, label = "id") {
+  if (typeof value !== "string" || !Types.ObjectId.isValid(value)) throw badRequest(`Invalid ${label}.`);
+  return new Types.ObjectId(value);
+}
+
+async function liveCircle(id: Types.ObjectId) {
+  const circle = await CircleModel.findOne({ _id: id, deletedAt: null });
+  if (!circle) throw notFound("That circle doesn't exist.");
+  return circle;
+}
+
+async function membership(circleId: Types.ObjectId, userId: string) {
+  return CircleMemberModel.findOne({ circleId, userId }).lean();
+}
+
+/** Members only, everywhere: a circle you're not in doesn't exist for you. */
+async function requireMember(circleId: Types.ObjectId, userId: string) {
+  const m = await membership(circleId, userId);
+  if (!m || m.status !== "active") throw notFound("That circle doesn't exist.");
+  return m;
+}
+
+/** Throws with a plain reason when `inviter` may not add `inviteeId`. */
+async function assertCanInvite(inviterId: string, inviteeId: string) {
+  if (inviterId === inviteeId) throw badRequest("You're already in your circle.");
+  const [inviter, invitee] = await Promise.all([
+    UserModel.findById(inviterId).select("birthYear").lean(),
+    UserModel.findOne({ _id: inviteeId, deletedAt: null }).select("birthYear").lean(),
+  ]);
+  if (!invitee) throw badRequest("Someone you picked isn't on Forooms any more.");
+  if (await isBlockedEitherWay(inviterId, inviteeId)) throw badRequest("You can't add someone you've blocked or who blocked you.");
+  if (isMinor(invitee) && inviter && !isMinor(inviter)) {
+    throw badRequest("Circles can't mix adults with under-18s.");
+  }
+  const [a, b] = await Promise.all([
+    FollowModel.exists({ followerId: inviterId, followeeId: inviteeId }),
+    FollowModel.exists({ followerId: inviteeId, followeeId: inviterId }),
+  ]);
+  if (!a || !b) throw badRequest("You can only add people who follow you and whom you follow.");
+}
+
+async function serializeCircles(circles: CircleDoc[], viewerId: string, withMembers = false) {
+  if (!circles.length) return [];
+  const ids = circles.map((c) => c._id);
+  const [members, mine] = await Promise.all([
+    withMembers ? CircleMemberModel.find({ circleId: trusted({ $in: ids }) }).lean() : Promise.resolve([]),
+    CircleMemberModel.find({ circleId: trusted({ $in: ids }), userId: viewerId }).lean(),
+  ]);
+  const users = withMembers
+    ? await UserModel.find({ _id: trusted({ $in: members.map((m) => m.userId) }), deletedAt: null })
+    : [];
+  const userById = new Map(users.map((u) => [String(u._id), publicUser(u)]));
+  const myRow = new Map(mine.map((m) => [String(m.circleId), m]));
+  return circles.map((c) => {
+    const me = myRow.get(String(c._id));
+    return {
+      id: String(c._id),
+      name: c.name,
+      description: c.description,
+      color: c.color,
+      memberCount: c.memberCount,
+      lastMessageAt: c.lastMessageAt ? c.lastMessageAt.toISOString() : null,
+      viewerRole: me?.status === "active" ? me.role : null,
+      unread: Boolean(c.lastMessageAt && me?.status === "active" && (!me.lastReadAt || c.lastMessageAt > me.lastReadAt)),
+      ...(withMembers
+        ? {
+            members: members
+              .filter((m) => String(m.circleId) === String(c._id))
+              .map((m) => ({ ...userById.get(String(m.userId)), role: m.role, status: m.status }))
+              .filter((m) => m.id),
+          }
+        : {}),
+    };
+  });
+}
+
+/* --------------------------------------------------------------- lists ---- */
+
+circlesRouter.get(
+  "/",
+  requireAuth,
+  handler(async (req, res) => {
+    const rows = await CircleMemberModel.find({ userId: req.userId }).sort({ updatedAt: -1 }).limit(100).lean();
+    const circles = await CircleModel.find({ _id: trusted({ $in: rows.map((r) => r.circleId) }), deletedAt: null });
+    const active = new Set(rows.filter((r) => r.status === "active").map((r) => String(r.circleId)));
+    const sorted = circles.sort((a, b) => (b.lastMessageAt?.getTime() ?? b.createdAt.getTime()) - (a.lastMessageAt?.getTime() ?? a.createdAt.getTime()));
+    const serialized = await serializeCircles(sorted, req.userId!);
+    const inviters = rows.filter((r) => r.status === "invited");
+    const inviterUsers = await UserModel.find({ _id: trusted({ $in: inviters.map((r) => r.invitedBy).filter(Boolean) }) });
+    const inviterById = new Map(inviterUsers.map((u) => [String(u._id), publicUser(u)]));
+    res.json({
+      circles: serialized.filter((c) => active.has(c.id)),
+      invites: serialized
+        .filter((c) => !active.has(c.id))
+        .map((c) => {
+          const row = inviters.find((r) => String(r.circleId) === c.id);
+          return { ...c, invitedBy: row?.invitedBy ? (inviterById.get(String(row.invitedBy)) ?? null) : null };
+        }),
+    });
+  }),
+);
+
+/* -------------------------------------------------------------- create ---- */
+
+const createLimit = rateLimit({ windowMs: 24 * 3600_000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false });
+
+circlesRouter.post(
+  "/",
+  createLimit,
+  requireAuth,
+  handler(async (req, res) => {
+    const input = z
+      .object({
+        name: z.string().trim().min(1).max(40),
+        description: z.string().trim().max(160).default(""),
+        memberIds: z.array(z.string().refine((v) => Types.ObjectId.isValid(v))).max(CIRCLE_MAX - 1).default([]),
+      })
+      .parse(req.body);
+    const check = await screen(`${input.name}\n${input.description}`, { kind: "forum", authorId: req.userId!, youthAudience: true });
+    if (check.status === "held") throw badRequest("Try a different name or description.");
+    const memberIds = [...new Set(input.memberIds)];
+    for (const id of memberIds) await assertCanInvite(req.userId!, id);
+
+    const circle = await CircleModel.create({ name: input.name, description: input.description, ownerId: req.userId });
+    await CircleMemberModel.create({ circleId: circle._id, userId: req.userId, role: "owner", status: "active" });
+    await invite(circle, req.userId!, memberIds);
+    const [out] = await serializeCircles([circle], req.userId!, true);
+    res.status(201).json({ circle: out });
+  }),
+);
+
+async function invite(circle: CircleDoc, inviterId: string, userIds: string[]) {
+  const invited: string[] = [];
+  for (const userId of userIds) {
+    const existing = await CircleMemberModel.findOne({ circleId: circle._id, userId }).lean();
+    if (existing) continue;
+    await CircleMemberModel.create({ circleId: circle._id, userId, invitedBy: inviterId, status: "invited" });
+    void notify({ userId, type: "circle_invite", actorId: inviterId, channelId: circle._id, text: `You're invited to the circle “${circle.name}”` });
+    invited.push(userId);
+  }
+  return invited;
+}
+
+/**
+ * GET /circles/eligible → { people }: who you could add — mutual follows,
+ * minus blocks, minus under-18s when you're an adult. Same rules as invites.
+ */
+circlesRouter.get(
+  "/eligible",
+  requireAuth,
+  handler(async (req, res) => {
+    const me = await UserModel.findById(req.userId).select("birthYear").lean();
+    const iFollow = await FollowModel.find({ followerId: req.userId }).select("followeeId").lean();
+    const mutualRows = await FollowModel.find({
+      followerId: trusted({ $in: iFollow.map((f) => f.followeeId) }),
+      followeeId: new Types.ObjectId(req.userId),
+    })
+      .select("followerId")
+      .lean();
+    const users = await UserModel.find({ _id: trusted({ $in: mutualRows.map((m) => m.followerId) }), deletedAt: null }).limit(200);
+    const out = [];
+    for (const u of users) {
+      if (me && !isMinor(me) && isMinor(u)) continue;
+      if (await isBlockedEitherWay(req.userId!, String(u._id))) continue;
+      out.push(publicUser(u));
+    }
+    res.json({ people: out });
+  }),
+);
+
+/* ------------------------------------------------------------ one circle ---- */
+
+circlesRouter.get(
+  "/:id",
+  requireAuth,
+  handler(async (req, res) => {
+    const id = oid(req.params.id);
+    const m = await membership(id, req.userId!);
+    // Invitees may look at who's inside before accepting.
+    if (!m) throw notFound("That circle doesn't exist.");
+    const [out] = await serializeCircles([await liveCircle(id)], req.userId!, true);
+    res.json({ circle: out });
+  }),
+);
+
+circlesRouter.patch(
+  "/:id",
+  requireAuth,
+  handler(async (req, res) => {
+    const circle = await liveCircle(oid(req.params.id));
+    if (String(circle.ownerId) !== req.userId) throw forbidden("Only the person who started the circle can change it.");
+    const input = z.object({ name: z.string().trim().min(1).max(40).optional(), description: z.string().trim().max(160).optional() }).parse(req.body);
+    const check = await screen(`${input.name ?? ""}\n${input.description ?? ""}`, { kind: "forum", authorId: req.userId!, youthAudience: true });
+    if (check.status === "held") throw badRequest("Try a different name or description.");
+    Object.assign(circle, input);
+    await circle.save();
+    const [out] = await serializeCircles([circle], req.userId!, true);
+    res.json({ circle: out });
+  }),
+);
+
+circlesRouter.delete(
+  "/:id",
+  requireAuth,
+  handler(async (req, res) => {
+    const circle = await liveCircle(oid(req.params.id));
+    if (String(circle.ownerId) !== req.userId) throw forbidden("Only the person who started the circle can delete it.");
+    circle.deletedAt = new Date();
+    await circle.save();
+    await CircleMemberModel.deleteMany({ circleId: circle._id });
+    emitTo(`circle:${circle._id}`, "circle_deleted", { id: String(circle._id) });
+    res.status(204).end();
+  }),
+);
+
+circlesRouter.post(
+  "/:id/invites",
+  requireAuth,
+  handler(async (req, res) => {
+    const circle = await liveCircle(oid(req.params.id));
+    if (String(circle.ownerId) !== req.userId) throw forbidden("Only the person who started the circle can invite.");
+    const { userIds } = z.object({ userIds: z.array(z.string().refine((v) => Types.ObjectId.isValid(v))).min(1).max(CIRCLE_MAX) }).parse(req.body);
+    const current = await CircleMemberModel.countDocuments({ circleId: circle._id });
+    if (current + userIds.length > CIRCLE_MAX) throw badRequest(`A circle can have up to ${CIRCLE_MAX} people.`);
+    for (const id of userIds) await assertCanInvite(req.userId!, id);
+    res.json({ invited: await invite(circle, req.userId!, userIds) });
+  }),
+);
+
+circlesRouter.post(
+  "/:id/accept",
+  requireAuth,
+  handler(async (req, res) => {
+    const circle = await liveCircle(oid(req.params.id));
+    const updated = await CircleMemberModel.updateOne(
+      { circleId: circle._id, userId: req.userId, status: "invited" },
+      { $set: { status: "active", lastReadAt: new Date() } },
+    );
+    if (!updated.matchedCount) throw notFound("That invitation isn't open any more.");
+    await CircleModel.updateOne({ _id: circle._id }, { $inc: { memberCount: 1 } });
+    const [out] = await serializeCircles([await liveCircle(circle._id)], req.userId!, true);
+    res.json({ circle: out });
+  }),
+);
+
+circlesRouter.post(
+  "/:id/decline",
+  requireAuth,
+  handler(async (req, res) => {
+    await CircleMemberModel.deleteOne({ circleId: oid(req.params.id), userId: req.userId, status: "invited" });
+    res.status(204).end();
+  }),
+);
+
+circlesRouter.delete(
+  "/:id/membership",
+  requireAuth,
+  handler(async (req, res) => {
+    const circle = await liveCircle(oid(req.params.id));
+    if (String(circle.ownerId) === req.userId) throw badRequest("You started this circle. Delete it instead of leaving.");
+    const removed = await CircleMemberModel.deleteOne({ circleId: circle._id, userId: req.userId, status: "active" });
+    if (removed.deletedCount) await CircleModel.updateOne({ _id: circle._id }, { $inc: { memberCount: -1 } });
+    res.status(204).end();
+  }),
+);
+
+circlesRouter.delete(
+  "/:id/members/:userId",
+  requireAuth,
+  handler(async (req, res) => {
+    const circle = await liveCircle(oid(req.params.id));
+    if (String(circle.ownerId) !== req.userId) throw forbidden("Only the person who started the circle can remove people.");
+    const userId = oid(req.params.userId, "user id");
+    if (String(userId) === req.userId) throw badRequest("You can't remove yourself.");
+    const removed = await CircleMemberModel.findOneAndDelete({ circleId: circle._id, userId }).lean();
+    if (removed?.status === "active") await CircleModel.updateOne({ _id: circle._id }, { $inc: { memberCount: -1 } });
+    res.status(204).end();
+  }),
+);
+
+/* ------------------------------------------------------------ messages ---- */
+
+circlesRouter.get(
+  "/:id/messages",
+  requireAuth,
+  handler(async (req, res) => {
+    const id = oid(req.params.id);
+    await requireMember(id, req.userId!);
+    const { cursor } = z.object({ cursor: z.string().refine((v) => Types.ObjectId.isValid(v)).optional() }).parse(req.query);
+    const limit = 40;
+    const rows = await CircleMessageModel.find({
+      circleId: id,
+      deletedAt: null,
+      $or: [{ status: "live" }, { authorId: new Types.ObjectId(req.userId), status: "held" }],
+      ...(cursor ? { _id: trusted({ $lt: new Types.ObjectId(cursor) }) } : {}),
+    })
+      .sort({ _id: -1 })
+      .limit(limit + 1)
+      .lean();
+    const page = rows.slice(0, limit);
+    const users = await UserModel.find({ _id: trusted({ $in: page.map((m) => m.authorId) }) });
+    const byId = new Map(users.map((u) => [String(u._id), publicUser(u)]));
+    await CircleMemberModel.updateOne({ circleId: id, userId: req.userId }, { $set: { lastReadAt: new Date() } });
+    res.json({
+      messages: page
+        .map((m) => ({ id: String(m._id), circleId: String(id), author: byId.get(String(m.authorId)), body: m.body, createdAt: m.createdAt.toISOString(), held: m.status === "held" }))
+        .filter((m) => m.author),
+      nextCursor: rows.length > limit ? String(page.at(-1)?._id) : null,
+    });
+  }),
+);
+
+const messageLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false });
+
+circlesRouter.post(
+  "/:id/messages",
+  messageLimit,
+  requireAuth,
+  handler(async (req, res) => {
+    const id = oid(req.params.id);
+    const circle = await liveCircle(id);
+    await requireMember(id, req.userId!);
+    const { body } = z.object({ body: z.string().trim().min(1).max(2000) }).parse(req.body);
+    const check = await screen(body, { kind: "message", authorId: req.userId!, youthAudience: true });
+    const message = await CircleMessageModel.create({ circleId: id, authorId: req.userId, body, status: check.status });
+    await check.afterSave("circle_message", message._id);
+    const me = await UserModel.findById(req.userId);
+    const out = { id: String(message._id), circleId: String(id), author: publicUser(me!), body, createdAt: message.createdAt.toISOString(), held: check.status === "held" };
+    if (check.status === "live") {
+      await CircleModel.updateOne({ _id: id }, { $set: { lastMessageAt: new Date() } });
+      emitTo(`circle:${id}`, "circle_message", out);
+      // One grouped notification per circle for everyone else.
+      const others = await CircleMemberModel.find({ circleId: id, status: "active", userId: trusted({ $ne: new Types.ObjectId(req.userId) }) }).select("userId").lean();
+      for (const o of others) void notify({ userId: o.userId, type: "circle_message", actorId: req.userId, channelId: id, text: `New messages in “${circle.name}”` });
+    }
+    res.status(201).json({ message: out, moderation: { status: check.status, crisis: check.crisis } });
+  }),
+);
+
+/* -------------------------------------------- live room and moderation ---- */
+
+registerRoomCheck("circle:", async (userId, room) => {
+  const id = room.slice("circle:".length);
+  if (!Types.ObjectId.isValid(id)) return false;
+  return Boolean(await CircleMemberModel.exists({ circleId: id, userId, status: "active" }));
+});
+
+registerTarget("circle_message", {
+  snapshot: async (id) => {
+    const m = await CircleMessageModel.findOne({ _id: id }).select("authorId body").lean();
+    return m ? { authorId: m.authorId, text: m.body } : null;
+  },
+  setStatus: async (id, status) => {
+    const m = await CircleMessageModel.findOneAndUpdate({ _id: id }, { $set: { status } }).lean();
+    if (m && status !== "live") emitTo(`circle:${m.circleId}`, "circle_message_deleted", { id: String(id) });
+  },
+});

@@ -25,6 +25,7 @@ import { feedRouter } from "./modules/feed/routes.ts";
 import { safetyRouter } from "./modules/safety/routes.ts";
 import { outreachRouter } from "./modules/outreach/routes.ts";
 import { searchRouter } from "./modules/search/routes.ts";
+import { circlesRouter } from "./modules/circles/routes.ts";
 
 export function createApp() {
   const app = express();
@@ -83,6 +84,7 @@ export function createApp() {
   app.use("/reports", reportsRouter);
   app.use("/outreach", outreachRouter);
   app.use("/search", searchRouter);
+  app.use("/circles", circlesRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

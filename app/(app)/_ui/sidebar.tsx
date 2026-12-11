@@ -8,7 +8,7 @@ import { spring } from "./motion";
 import { useSession } from "../../lib/forooms-api";
 import { useNotifications } from "../../lib/queries";
 import { Avatar } from "./post-bits";
-import { BellIcon, CompassIcon, ForumIcon, HomeIcon, MenuIcon, PlusIcon, SearchIcon, UserIcon, UsersIcon } from "./icons";
+import { BellIcon, CircleIcon, CompassIcon, ForumIcon, HomeIcon, MenuIcon, PlusIcon, SearchIcon, UserIcon, UsersIcon } from "./icons";
 import { useAuthPrompt } from "./providers";
 
 /**
@@ -32,6 +32,7 @@ export function Sidebar() {
     { href: "/topics", label: "Topics", icon: CompassIcon },
     { href: "/following", label: "Following", icon: UsersIcon, auth: true },
     { href: "/forums", label: "Forums", icon: ForumIcon },
+    { href: "/circles", label: "Circles", icon: CircleIcon, auth: true },
     { href: "/create", label: "Post", icon: PlusIcon, auth: true },
     { href: "/activity", label: "Activity", icon: BellIcon, auth: true, badge: unread },
     { href: me ? `/@${me.handle}` : "/profile", label: "Profile", icon: UserIcon, auth: true },

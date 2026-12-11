@@ -23,6 +23,7 @@ import {
   SparklesIcon,
   Tick02Icon,
   UserIcon as HugeUserIcon,
+  UserGroup03Icon,
   UserMultipleIcon,
   ViewOffSlashIcon,
   VolumeHighIcon,
@@ -56,6 +57,7 @@ export const HomeIcon = make(Home03Icon);
 export const CompassIcon = make(DiscoverCircleIcon);
 export const UsersIcon = make(UserMultipleIcon);
 export const ForumIcon = make(Chatting01Icon);
+export const CircleIcon = make(UserGroup03Icon);
 export const PlusIcon = make(Add01Icon);
 export const BellIcon = make(Notification01Icon);
 export const UserIcon = make(HugeUserIcon);
