@@ -42,3 +42,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Secrets must never be committed, wherever they are saved. (Anything under
+# public/ is also served to the internet by the website.)
+*credentials*
+public/**/*.env
+*.pem
+*.p8

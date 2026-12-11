@@ -2,14 +2,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   createContext,
   useCallback,
-  useContext,
+  use,
   useEffect,
   useMemo,
   useState,
   type PropsWithChildren,
 } from "react";
-import { useColorScheme } from "react-native";
-import { darkTheme, lightTheme, type Theme, type ThemeColors } from "./tokens";
 
 export type ThemeMode = "light" | "dark" | "system";
 export const THEME_MODES: ThemeMode[] = ["light", "dark", "system"];
@@ -63,17 +61,20 @@ export function ThemePreferenceProvider({ children }: PropsWithChildren) {
 }
 
 export function useThemeMode() {
-  return useContext(Context);
+  return use(Context);
 }
 
-/** The stored preference wins; "system" defers to the OS setting. */
-export function useTheme(): Theme {
-  const { mode } = useContext(Context);
-  const system = useColorScheme();
-  const resolved = mode === "system" ? (system === "dark" ? "dark" : "light") : mode;
-  return resolved === "dark" ? darkTheme : lightTheme;
-}
+export type Scheme = "light" | "dark";
 
-export function useColors(): ThemeColors {
-  return useTheme().colors;
+/**
+ * The resolved scheme. The stored preference wins; "system" defers to the OS.
+ *
+ * This deliberately returns only the scheme, not a palette. Colours come from
+ * `useSocial()` in `theme/social.ts`, which is the app's single source of
+ * colour — the palette that used to live here is gone.
+ */
+export function useTheme(): { scheme: Scheme } {
+  // SpeakUp is dark-only. The stored preference and the OS setting are both
+  // ignored; the light palette stays in the codebase but is never selected.
+  return { scheme: "dark" };
 }

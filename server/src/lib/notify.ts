@@ -1,0 +1,185 @@
+import { Expo, type ExpoPushMessage } from "expo-server-sdk";
+import { Types, trusted } from "mongoose";
+import { env } from "../config/env.ts";
+import { NotificationModel, PushTokenModel, type NotificationType } from "../models/notification.ts";
+import { UserModel, isMinor } from "../models/user.ts";
+import { isBlockedEitherWay } from "../models/block.ts";
+import { emitTo } from "./realtime.ts";
+import { enqueue, registerJob } from "./jobs.ts";
+import { logger } from "./logger.ts";
+
+/**
+ * The one way anything tells a person something. Decides, in order:
+ *
+ *   1. Should it exist at all? Not for your own actions, not from someone
+ *      blocked either way, not for a kind you turned off.
+ *   2. Group or add? Likes, reactions and follows on the same thing fold into
+ *      one unread row instead of piling up.
+ *   3. Push or not? Only for kinds that merit interrupting someone, only the
+ *      first of a group (then at 5, 25, 100), and for under-18s only direct
+ *      replies, mentions and invites — never likes. No streak nagging, no
+ *      "you're missing out". The app should be worth opening, not hard to put
+ *      down.
+ *
+ * Never throws: a failed notification must not fail the action behind it.
+ */
+
+const GROUPED = new Set<NotificationType>(["like", "reaction", "follow"]);
+const PREF: Partial<Record<NotificationType, "likes" | "replies" | "follows" | "community" | "daily">> = {
+  like: "likes",
+  reaction: "likes",
+  reply: "replies",
+  mention: "replies",
+  follow: "follows",
+  forum_invite: "community",
+  forum_role: "community",
+  channel_update: "community",
+  daily: "daily",
+};
+/** Kinds that may push at all. */
+const PUSHABLE = new Set<NotificationType>(["like", "reply", "mention", "follow", "forum_invite", "forum_role", "channel_update", "daily", "moderation"]);
+/** For under-18s, only these. */
+const MINOR_PUSHABLE = new Set<NotificationType>(["reply", "mention", "forum_invite", "moderation"]);
+const MILESTONES = new Set([1, 5, 25, 100, 500]);
+
+export type NotifyInput = {
+  userId: string | Types.ObjectId;
+  type: NotificationType;
+  actorId?: string | Types.ObjectId | null;
+  postId?: string | Types.ObjectId | null;
+  forumId?: string | Types.ObjectId | null;
+  channelId?: string | Types.ObjectId | null;
+  /** Required for system/moderation; optional context otherwise (e.g. a reply's first line). */
+  text?: string;
+};
+
+export async function notify(input: NotifyInput): Promise<void> {
+  try {
+    const userId = String(input.userId);
+    const actorId = input.actorId ? String(input.actorId) : null;
+    if (actorId && actorId === userId) return;
+    if (actorId && (await isBlockedEitherWay(userId, actorId))) return;
+
+    const user = await UserModel.findOne({ _id: userId, deletedAt: null }).select("notify birthYear").lean();
+    if (!user) return;
+    const pref = PREF[input.type];
+    if (pref && user.notify?.[pref] === false) return;
+
+    const subjectKey = input.postId
+      ? `post:${input.postId}`
+      : input.channelId
+        ? `channel:${input.channelId}`
+        : input.forumId
+          ? `forum:${input.forumId}`
+          : null;
+
+    let row;
+    if (GROUPED.has(input.type)) {
+      row = await NotificationModel.findOneAndUpdate(
+        { userId, type: input.type, subjectKey, readAt: null },
+        {
+          $setOnInsert: { postId: input.postId ?? null, forumId: input.forumId ?? null },
+          ...(actorId ? { $push: { actorIds: { $each: [new Types.ObjectId(actorId)], $position: 0, $slice: 3 } } } : {}),
+          $inc: { actorCount: 1 },
+          $currentDate: { updatedAt: true },
+        },
+        { upsert: true, returnDocument: "after" },
+      );
+    } else {
+      row = await NotificationModel.create({
+        userId,
+        type: input.type,
+        subjectKey,
+        postId: input.postId ?? null,
+        forumId: input.forumId ?? null,
+        channelId: input.channelId ?? null,
+        actorIds: actorId ? [actorId] : [],
+        actorCount: actorId ? 1 : 0,
+        text: input.text ?? "",
+      });
+    }
+
+    emitTo(`user:${userId}`, "notification", { id: String(row._id), type: input.type });
+
+    const minor = isMinor(user);
+    const mayPush =
+      user.notify?.push !== false &&
+      PUSHABLE.has(input.type) &&
+      (!minor || MINOR_PUSHABLE.has(input.type)) &&
+      (!GROUPED.has(input.type) || MILESTONES.has(row.actorCount));
+    if (mayPush) await enqueue("push", { userId, notificationId: String(row._id) });
+  } catch (err) {
+    logger.warn({ err, type: input.type }, "notification not created");
+  }
+}
+
+/* ------------------------------------------------------------------ push ---- */
+
+const expo = new Expo(env.EXPO_ACCESS_TOKEN ? { accessToken: env.EXPO_ACCESS_TOKEN } : {});
+
+/** The words on the lock screen. Short, plain, never guilt. */
+export async function describe(n: { type: string; actorIds: Types.ObjectId[]; actorCount: number; text: string }) {
+  const actors = await UserModel.find({ _id: trusted({ $in: n.actorIds.slice(0, 1) }) })
+    .select("displayName")
+    .lean();
+  const who = actors[0]?.displayName ?? "Someone";
+  const others = n.actorCount > 1 ? ` and ${n.actorCount - 1} other${n.actorCount === 2 ? "" : "s"}` : "";
+  switch (n.type) {
+    case "like":
+      return `${who}${others} liked your post`;
+    case "reaction":
+      return `${who}${others} reacted to your post`;
+    case "follow":
+      return `${who}${others} followed you`;
+    case "reply":
+      return n.text ? `${who} replied: ${n.text}` : `${who} replied to you`;
+    case "mention":
+      return `${who} mentioned you`;
+    case "forum_invite":
+      return n.text || `${who} invited you to a forum`;
+    case "forum_role":
+      return n.text || "Your role in a forum changed";
+    case "channel_update":
+      return n.text || "A channel you follow posted an update";
+    default:
+      return n.text || "You have a new notification";
+  }
+}
+
+registerJob<{ userId: string; notificationId: string }>("push", async ({ userId, notificationId }) => {
+  const [tokens, n] = await Promise.all([
+    PushTokenModel.find({ userId }).lean(),
+    NotificationModel.findById(notificationId).lean(),
+  ]);
+  if (!n || tokens.length === 0) return;
+  const body = await describe(n);
+  const unread = await NotificationModel.countDocuments({ userId, readAt: null });
+
+  const messages: ExpoPushMessage[] = tokens
+    .filter((t) => Expo.isExpoPushToken(t.token))
+    .map((t) => ({
+      to: t.token,
+      body: body.slice(0, 180),
+      sound: "default",
+      badge: unread,
+      data: {
+        notificationId,
+        type: n.type,
+        postId: n.postId ? String(n.postId) : null,
+        forumId: n.forumId ? String(n.forumId) : null,
+        channelId: n.channelId ? String(n.channelId) : null,
+      },
+    }));
+
+  for (const chunk of expo.chunkPushNotifications(messages)) {
+    const tickets = await expo.sendPushNotificationsAsync(chunk);
+    // A device that uninstalled the app: stop sending to it.
+    await Promise.all(
+      tickets.map((ticket, i) =>
+        ticket.status === "error" && ticket.details?.error === "DeviceNotRegistered"
+          ? PushTokenModel.deleteOne({ token: (chunk[i]!.to as string) })
+          : null,
+      ),
+    );
+  }
+});

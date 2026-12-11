@@ -1,3 +1,4 @@
+/** The SpeakUp wordmark. "Up" carries the brand orange. */
 export function BrandLogo({
   inverse = false,
   compact = false,
@@ -9,16 +10,7 @@ export function BrandLogo({
     <span
       className={`brand-logo ${inverse ? "brand-logo--inverse" : ""} ${compact ? "brand-logo--compact" : ""}`}
     >
-      <span className="brand-logo__words">
-        <b>Speak</b>
-        <b>Up</b>
-      </span>
-      <img
-        className="brand-logo__asset"
-        src="/assets/brand/hand-lantern-mark.png"
-        alt=""
-        aria-hidden="true"
-      />
+      Speak<span className="brand-logo__up">Up</span>
     </span>
   );
 }

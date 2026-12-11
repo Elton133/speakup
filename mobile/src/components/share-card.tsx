@@ -1,31 +1,59 @@
 import * as Sharing from "expo-sharing";
-import { useMemo, useRef, useState, type RefObject } from "react";
-import { Alert, Share, View } from "react-native";
+
+import { useRef, useState, type RefObject } from "react";
+import { Share, View } from "react-native";
 import { captureRef } from "react-native-view-shot";
-import type { CommunityPost } from "@/api/community";
-import { createShareCardPages, ShareablePostCard } from "@/components/shareable-post-card";
+import {
+  SHARE_CARD_SIZE,
+  ShareablePostCard,
+  firstCardText,
+  type ShareablePost,
+  type ShareFormat,
+} from "@/components/shareable-post-card";
+import { errorText, useToast } from "@/components/toast";
 
 /**
- * Renders the share card off-screen so `captureRef` has something real to
+ * The public link that travels with a shared post.
+ *
+ * Nothing resolves at this address yet — confirm the domain and ship the web
+ * route before telling anyone to share. Set EXPO_PUBLIC_WEB_URL to point it
+ * somewhere real.
+ */
+const WEB_BASE = process.env.EXPO_PUBLIC_WEB_URL ?? "https://speakup.forum";
+export const postUrl = (id: string) => `${WEB_BASE}/post/${id}`;
+
+/**
+ * Renders the share cards off-screen so `captureRef` has something real to
  * rasterise. `collapsable={false}` is required — without it Android may flatten
  * the view out of the hierarchy and the capture comes back blank.
+ *
+ * Pass `storyRef` to also render the 9:16 Story version.
  */
 export function ShareCardSurface({
   cardRef,
+  storyRef,
   post,
 }: {
   cardRef: RefObject<View | null>;
-  post: CommunityPost;
+  storyRef?: RefObject<View | null>;
+  post: ShareablePost;
 }) {
-  const pages = useMemo(() => createShareCardPages(post), [post]);
+  const link = postUrl(post.id);
   return (
     <View
       pointerEvents="none"
-      ref={cardRef}
-      collapsable={false}
-      style={{ position: "absolute", left: -10000, top: 0, width: 360 }}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ position: "absolute", left: -10000, top: 0 }}
     >
-      <ShareablePostCard post={post} page={pages[0]} pageIndex={0} pageCount={pages.length} />
+      <View ref={cardRef} collapsable={false}>
+        <ShareablePostCard post={post} link={link} format="post" />
+      </View>
+      {storyRef ? (
+        <View ref={storyRef} collapsable={false}>
+          <ShareablePostCard post={post} link={link} format="story" />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -33,53 +61,59 @@ export function ShareCardSurface({
 /**
  * Shares a post as a rendered image, falling back to text when the platform
  * cannot produce one (web, or no share sheet available). Pair with
- * `<ShareCardSurface />` — without it mounted, `cardRef` is null and every share
+ * `<ShareCardSurface />` — without it mounted, the refs are null and every share
  * silently degrades to text, which is the bug this hook exists to prevent.
  */
-export function useShareCard(post?: CommunityPost) {
+export function useShareCard(post?: ShareablePost) {
+  const toast = useToast();
   const cardRef = useRef<View>(null);
-  const [exporting, setExporting] = useState(false);
+  const storyRef = useRef<View>(null);
+  const [exportingFormat, setExportingFormat] = useState<ShareFormat | null>(null);
 
   async function shareAsText() {
     if (!post) return;
     await Share.share({
-      message: `${post.quote || post.body}\n\nhttps://speakup.forum/community/post/${post.id}`,
+      message: `${post.quote || firstCardText(post.body)}\n\n${postUrl(post.id)}`,
     });
   }
 
-  async function shareCard() {
-    if (!post || exporting) return;
-    if (process.env.EXPO_OS === "web" || !cardRef.current) {
+  async function share(format: ShareFormat) {
+    if (!post || exportingFormat) return;
+    const ref = format === "story" ? storyRef : cardRef;
+    if (process.env.EXPO_OS === "web" || !ref.current) {
       await shareAsText();
       return;
     }
     try {
-      setExporting(true);
+      setExportingFormat(format);
       if (!(await Sharing.isAvailableAsync())) {
         await shareAsText();
         return;
       }
-      const uri = await captureRef(cardRef, {
+      const uri = await captureRef(ref, {
         format: "jpg",
-        quality: 0.88,
-        width: 1080,
-        height: 1350,
+        quality: 0.9,
+        ...SHARE_CARD_SIZE[format].pixels,
         result: "tmpfile",
       });
       await Sharing.shareAsync(uri, {
-        dialogTitle: "Share this SpeakUp card",
+        dialogTitle: format === "story" ? "Share to your Story" : "Share this SpeakUp card",
         mimeType: "image/jpeg",
         UTI: "public.jpeg",
       });
     } catch (error) {
-      Alert.alert(
-        "Could not export card",
-        error instanceof Error ? error.message : "Please try again.",
-      );
+      toast({ title: "Could not export card", detail: errorText(error), tone: "error" });
     } finally {
-      setExporting(false);
+      setExportingFormat(null);
     }
   }
 
-  return { cardRef, exporting, shareCard };
+  return {
+    cardRef,
+    storyRef,
+    exporting: exportingFormat !== null,
+    exportingFormat,
+    shareCard: () => share("post"),
+    shareStory: () => share("story"),
+  };
 }

@@ -1,0 +1,5 @@
+# The website (Next.js). mobile/ and server/ are separate projects with their
+# own pnpm-workspace.yaml, so pnpm never treats them as part of this one.
+allowBuilds:
+  # Native resolver used by ESLint; its install script just picks a prebuilt binary.
+  unrs-resolver: true

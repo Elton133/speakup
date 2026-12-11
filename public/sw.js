@@ -7,14 +7,14 @@ self.addEventListener("push", (event) => {
       icon: "/speakup-app-icon-192.png",
       badge: "/speakup-app-icon-192.png",
       tag: data.tag || "speakup-community",
-      data: { url: data.url || "/community?view=notices" },
+      data: { url: data.url || "/activity" },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || "/community", self.location.origin).href;
+  const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
       const existing = windows.find((client) => client.url.startsWith(self.location.origin));

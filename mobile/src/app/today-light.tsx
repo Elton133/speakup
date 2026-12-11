@@ -1,520 +1,328 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles static image assets. */
+import { Bookmark02Icon, CheckmarkCircle02Icon, SentIcon } from "@hugeicons/core-free-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import {
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
-  Bookmark02Icon,
-  CheckmarkCircle02Icon,
-  Share08Icon,
-} from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
-import { Image } from "expo-image";
-import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, Share, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import { useCallback, useState } from "react";
+import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
+import { AppTextInput } from "@/components/app-text-input";
 import { Icon } from "@/components/icon";
 import { LightIgnitionCelebration } from "@/components/light-ignition-celebration";
-import { ScreenBackground } from "@/components/screen-background";
-import { getTodayKey, getTodaysLight } from "@/data/daily-lights";
+import { PinHeader } from "@/components/pin-ui";
+import { useToast } from "@/components/toast";
+import { readLightStreak, useLightStreak } from "@/hooks/use-light-streak";
 import { todayLightCarryKey, todayLightCompletionKey } from "@/hooks/use-todays-light";
-import { radius, spacing, type, useColors, useTheme } from "@/theme";
+import { pin } from "@/theme/pin";
 
-const SAVED_KEY = "speakup.today-light.saved";
-const STEP_LABELS = ["RECEIVE", "REFLECT", "CONSIDER", "CARRY"] as const;
-type Step = 0 | 1 | 2 | 3;
-
-const STEP_ENTER = FadeIn.duration(220).reduceMotion(ReduceMotion.System);
-const STEP_EXIT = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
+const ORANGE = "#EC5800";
+const steps = ["Receive", "Reflect", "Carry"] as const;
 
 export default function TodayLightScreen() {
-  const c = useColors();
-  const { shadows } = useTheme();
-  const light = getTodaysLight();
-  const [step, setStep] = useState<Step>(0);
-  const [carry, setCarry] = useState("");
-  const [completed, setCompleted] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const [step, setStep] = useState(0);
+  const [reflection, setReflection] = useState("");
   const [saved, setSaved] = useState(false);
+  const [complete, setComplete] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
+  const stored = useLightStreak();
+  // Set once today is recorded, so the celebration shows the fresh count.
+  const [justEarned, setJustEarned] = useState<number | null>(null);
+  const streakDays = justEarned ?? stored.days;
+  const endCelebration = useCallback(() => setCelebrating(false), []);
 
-  useEffect(() => {
-    Promise.all([
-      AsyncStorage.getItem(todayLightCompletionKey()),
-      AsyncStorage.getItem(todayLightCarryKey()),
-      AsyncStorage.getItem(SAVED_KEY),
-    ]).then(([done, storedCarry, storedSaved]) => {
-      setCompleted(done === "true");
-      setCarry(storedCarry || "");
-      const ids = storedSaved ? (JSON.parse(storedSaved) as string[]) : [];
-      setSaved(ids.includes(light.id));
-    });
-  }, [light.id]);
-
-  async function complete() {
-    await Promise.all([
-      AsyncStorage.setItem(todayLightCompletionKey(), "true"),
-      AsyncStorage.setItem(todayLightCarryKey(), carry.trim()),
-    ]);
-    setCelebrating(true);
-  }
-
-  function advance() {
-    if (step === 3) {
-      complete();
-      return;
+  function next() {
+    if (step === 2) {
+      setComplete(true);
+      setCelebrating(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      // `use-todays-light` has defined these keys since it was written and
+      // nothing ever wrote them, so the completion state it reads was always
+      // false. Without this the celebration fires over nothing being recorded.
+      AsyncStorage.multiSet([
+        [todayLightCompletionKey(), "true"],
+        [todayLightCarryKey(), reflection.trim()],
+      ])
+        .then(readLightStreak)
+        .then((value) => setJustEarned(value.days))
+        .catch(() => setJustEarned(stored.doneToday ? stored.days : stored.days + 1));
+    } else {
+      setStep((value) => value + 1);
+      Haptics.selectionAsync();
     }
-    Haptics.selectionAsync();
-    setStep((current) => Math.min(3, current + 1) as Step);
   }
-
-  function goBack() {
-    Haptics.selectionAsync();
-    setStep((current) => Math.max(0, current - 1) as Step);
-  }
-
-  async function toggleSaved() {
-    const stored = await AsyncStorage.getItem(SAVED_KEY);
-    const ids = stored ? (JSON.parse(stored) as string[]) : [];
-    const next = saved ? ids.filter((id) => id !== light.id) : [...new Set([...ids, light.id])];
-    await AsyncStorage.setItem(SAVED_KEY, JSON.stringify(next));
-    setSaved(!saved);
-    Haptics.selectionAsync();
-  }
-
-  async function shareLight() {
-    await Share.share({
-      message: `${light.scripture}\n— ${light.reference}\n\n${light.reflection}\n\nCarry this: ${light.action}\n\nSpeakUp · Truth unscripted`,
-    });
-  }
-
-  const finishCelebration = useCallback(() => {
-    setCelebrating(false);
-    setCompleted(true);
-    setReviewing(false);
-  }, []);
-
-  const showCompletion = completed && !reviewing;
 
   return (
-    <ScreenBackground>
+    <View style={{ flex: 1, backgroundColor: pin.bg }}>
+      <PinHeader title="Today’s light" />
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        style={{ backgroundColor: "transparent" }}
+        keyboardDismissMode="interactive"
         contentContainerStyle={{
-          flexGrow: 1,
-          padding: spacing.md,
-          paddingBottom: spacing.xxl,
-          gap: spacing.lg,
+          paddingHorizontal: 20,
+          paddingBottom: insets.bottom + 40,
+          gap: 28,
         }}
       >
-        <View
-          style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
-        >
-          <View style={{ gap: spacing.xs }}>
-            <Text style={[type.caption, { color: c.signal, fontWeight: "700", letterSpacing: 1 }]}>
-              {showCompletion ? "LIGHT RECEIVED" : `STEP ${step + 1} OF 4`}
-            </Text>
-            <Text selectable style={[type.caption, { color: c.grey }]}>
-              {showCompletion ? getTodayKey() : "One minute. No rush."}
-            </Text>
-          </View>
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>
-            <IconAction
-              label={saved ? "Remove from saved" : "Save today’s light"}
-              icon={Bookmark02Icon}
-              active={saved}
-              onPress={toggleSaved}
-            />
-            <IconAction label="Share today’s light" icon={Share08Icon} onPress={shareLight} />
-          </View>
-        </View>
-
-        <View
-          style={{
-            minHeight: 264,
-            overflow: "hidden",
-            borderRadius: radius.lg,
-            borderCurve: "continuous",
-            backgroundColor: c.fill,
-            borderWidth: 1,
-            borderColor: c.line,
-            boxShadow: shadows.raised,
-          }}
-        >
-          <View
-            pointerEvents="none"
-            style={{
-              position: "absolute",
-              width: 220,
-              height: 220,
-              right: -8,
-              top: 12,
-              borderRadius: 110,
-              backgroundColor: showCompletion
-                ? "rgba(255, 168, 55, 0.2)"
-                : "rgba(255, 255, 255, 0.04)",
-              boxShadow: showCompletion ? "0 0 70px rgba(255, 145, 34, 0.4)" : "none",
-            }}
-          />
-          <View style={{ width: "54%", padding: spacing.lg, gap: spacing.sm, zIndex: 2 }}>
-            <Text style={[type.caption, { color: c.ember, fontWeight: "700", letterSpacing: 1 }]}>
-              TODAY’S LIGHT
-            </Text>
-            <Text
-              selectable
-              style={{
-                color: c.onFill,
-                fontFamily: "Flexing",
-                fontSize: 32,
-                lineHeight: 35,
+        {/* The verse */}
+        <View style={styles.verse}>
+          <Text style={styles.reference}>Matthew 5:16</Text>
+          <Text selectable maxFontSizeMultiplier={1.4} style={styles.verseText}>
+            “Let your light shine before others.”
+          </Text>
+          <Text style={styles.gloss}>
+            Not for applause. So that something good becomes visible and someone else remembers what
+            is possible.
+          </Text>
+          <View style={styles.verseActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={saved ? "Remove from saved" : "Save this light"}
+              hitSlop={8}
+              onPress={() => {
+                setSaved((value) => !value);
+                Haptics.selectionAsync();
               }}
             >
-              {showCompletion ? "Carry it into the world." : `${STEP_LABELS[step].toLowerCase()}.`}
-            </Text>
-            <Text selectable style={[type.caption, { color: c.grey }]}>
-              {light.reference} · KJV
-            </Text>
+              <Icon
+                icon={Bookmark02Icon}
+                size={24}
+                color={pin.text}
+                strokeWidth={1.6}
+                filled={saved}
+              />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Share this light"
+              hitSlop={8}
+              onPress={() =>
+                Share.share({
+                  message:
+                    "Let your light shine before others. — Matthew 5:16\n\nShared from SpeakUp",
+                })
+              }
+            >
+              <Icon icon={SentIcon} size={24} color={pin.text} strokeWidth={1.6} />
+            </Pressable>
           </View>
-          <Image
-            alt={showCompletion ? "A glowing lantern held high" : "A lantern waiting to be lit"}
-            source={require("@/assets/illustrations/light-streak-3d.png")}
-            contentFit="contain"
-            style={{
-              position: "absolute",
-              width: 172,
-              height: 266,
-              right: -2,
-              bottom: -8,
-              opacity: showCompletion ? 1 : 0.38 + step * 0.14,
-            }}
-          />
         </View>
 
-        {showCompletion ? (
-          <CompletionPanel
-            carry={carry}
-            onReturn={() => router.back()}
-            onReadAgain={() => {
-              setStep(0);
-              setReviewing(true);
-            }}
-          />
+        {complete ? (
+          <View style={styles.doneCard}>
+            <Icon icon={CheckmarkCircle02Icon} size={32} color={ORANGE} strokeWidth={1.6} />
+            <Text style={styles.doneTitle}>Carry it gently.</Text>
+            <StreakBadge days={streakDays} />
+            <Text style={[styles.body, { textAlign: "center" }]}>
+              {reflection || "Let one useful act make the light visible today."}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Done for today"
+              onPress={() =>
+                toast({
+                  title: "Light received",
+                  detail: "Your reflection is saved.",
+                  tone: "success",
+                })
+              }
+              style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.75 }]}
+            >
+              <Text style={styles.buttonLabel}>Done for today</Text>
+            </Pressable>
+          </View>
         ) : (
-          <>
-            <Progress step={step} />
-            <Animated.View key={step} entering={STEP_ENTER} exiting={STEP_EXIT}>
-              <StepPanel step={step} carry={carry} onCarryChange={setCarry} />
-            </Animated.View>
-
-            <View style={{ flexDirection: "row", gap: spacing.sm }}>
-              {step > 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Previous step"
-                  onPress={goBack}
-                  style={({ pressed }) => ({
-                    width: 56,
-                    minHeight: 56,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: radius.full,
-                    backgroundColor: c.white,
-                    borderWidth: 1,
-                    borderColor: c.line,
-                    opacity: pressed ? 0.65 : 1,
-                    transform: [{ scale: pressed ? 0.96 : 1 }],
-                  })}
-                >
-                  <Icon icon={ArrowLeft01Icon} size={20} color={c.ink} />
-                </Pressable>
-              ) : null}
-              <Pressable
-                accessibilityRole="button"
-                onPress={advance}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  minHeight: 56,
-                  paddingHorizontal: spacing.lg,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  borderRadius: radius.full,
-                  backgroundColor: c.fill,
-                  opacity: pressed ? 0.75 : 1,
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                })}
-              >
-                <Text style={{ color: c.onFill, fontSize: 15, fontWeight: "700" }}>
-                  {step === 3 ? "Light today’s lamp" : "Continue"}
-                </Text>
-                <Icon icon={ArrowRight01Icon} size={19} color={c.onFill} />
-              </Pressable>
+          <View style={{ gap: 16 }}>
+            <Text style={styles.streakHint}>
+              {stored.doneToday
+                ? `${stored.days}-day streak. You’re all set for today.`
+                : stored.days > 0
+                  ? `${stored.days}-day streak. Today adds one more.`
+                  : "Finish today to start a streak. One day is a good start."}
+            </Text>
+            <View style={styles.segments} accessibilityRole="tablist">
+              {steps.map((item, index) => {
+                const on = step === index;
+                return (
+                  <Pressable
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={item}
+                    key={item}
+                    onPress={() => setStep(index)}
+                    style={[styles.segment, on && { backgroundColor: pin.fill }]}
+                  >
+                    <Text style={[styles.segmentLabel, { color: on ? pin.text : pin.muted }]}>
+                      {item}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
-          </>
+
+            <View style={styles.stepCard}>
+              {step === 0 ? (
+                <>
+                  <Text style={styles.stepTitle}>Notice the invitation.</Text>
+                  <Text style={styles.body}>
+                    Your light is not a performance. It is the good you make visible in ordinary
+                    places.
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.stepTitle}>
+                    {step === 1 ? "What feels alive here?" : "What will you carry?"}
+                  </Text>
+                  <AppTextInput
+                    multiline
+                    autoCapitalize="sentences"
+                    accessibilityLabel="Your reflection"
+                    value={reflection}
+                    onChangeText={setReflection}
+                    placeholder={
+                      step === 1
+                        ? "A thought, tension or honest question…"
+                        : "One small action for today…"
+                    }
+                    placeholderTextColor={pin.muted}
+                    selectionColor={ORANGE}
+                    keyboardAppearance="dark"
+                    style={styles.input}
+                  />
+                </>
+              )}
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={step === 2 ? "Carry this light" : "Continue"}
+              onPress={next}
+              style={({ pressed }) => [styles.primary, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={styles.buttonLabel}>{step === 2 ? "Carry this light" : "Continue"}</Text>
+            </Pressable>
+          </View>
         )}
-
-        <Text selectable style={[type.caption, { color: c.grey, textAlign: "center" }]}>
-          SpeakUp · Truth unscripted
-        </Text>
       </ScrollView>
-      <LightIgnitionCelebration visible={celebrating} onFinished={finishCelebration} />
-    </ScreenBackground>
-  );
-}
-
-function Progress({ step }: { step: Step }) {
-  const c = useColors();
-  return (
-    <View
-      accessibilityLabel={`Step ${step + 1} of 4`}
-      style={{ flexDirection: "row", gap: spacing.sm }}
-    >
-      {STEP_LABELS.map((label, index) => (
-        <View key={label} style={{ flex: 1, gap: spacing.xs }}>
-          <View
-            style={{
-              height: 4,
-              borderRadius: radius.full,
-              backgroundColor: index <= step ? c.signal : c.line,
-            }}
-          />
-          <Text
-            numberOfLines={1}
-            style={[
-              type.caption,
-              { color: index === step ? c.ink : c.grey, fontSize: 10, textAlign: "center" },
-            ]}
-          >
-            {label}
-          </Text>
-        </View>
-      ))}
+      <LightIgnitionCelebration
+        visible={celebrating}
+        moment="daily"
+        streak={streakDays}
+        onFinished={endCelebration}
+      />
     </View>
   );
 }
 
-function StepPanel({
-  step,
-  carry,
-  onCarryChange,
-}: {
-  step: Step;
-  carry: string;
-  onCarryChange: (value: string) => void;
-}) {
-  const c = useColors();
-  const { shadows } = useTheme();
-  const light = getTodaysLight();
-  const labels = ["A WORD FOR TODAY", "SIT WITH THIS", "ASK YOURSELF", "TAKE IT WITH YOU"];
-
+/** The streak as a glowing orange light. Never a scold: zero reads as a start. */
+function StreakBadge({ days }: { days: number }) {
   return (
     <View
-      style={{
-        minHeight: 280,
-        padding: spacing.lg,
-        justifyContent: "space-between",
-        gap: spacing.xl,
-        borderRadius: radius.lg,
-        borderCurve: "continuous",
-        backgroundColor: step === 2 ? c.noticeHighlight : c.white,
-        borderWidth: 1,
-        borderColor: c.line,
-        boxShadow: shadows.card,
-      }}
+      accessible
+      accessibilityLabel={days > 0 ? `${days}-day streak` : "Your streak starts today"}
+      style={styles.streak}
     >
-      <View style={{ gap: spacing.lg }}>
-        <Text style={[type.caption, { color: c.signal, fontWeight: "700", letterSpacing: 1 }]}>
-          {String(step + 1).padStart(2, "0")} · {labels[step]}
-        </Text>
-
-        {step === 0 ? (
-          <>
-            <Text
-              selectable
-              style={{
-                color: c.ink,
-                fontFamily: "GoogleSansFlex",
-                fontSize: 27,
-                lineHeight: 37,
-                fontWeight: "600",
-              }}
-            >
-              “{light.scripture}”
-            </Text>
-            <Text selectable style={[type.caption, { color: c.grey, fontWeight: "700" }]}>
-              {light.reference.toUpperCase()} · KJV
-            </Text>
-          </>
-        ) : null}
-
-        {step === 1 ? (
-          <Text selectable style={[type.body, { color: c.charcoal, fontSize: 20, lineHeight: 31 }]}>
-            {light.reflection}
-          </Text>
-        ) : null}
-
-        {step === 2 ? (
-          <Text
-            selectable
-            style={{
-              color: c.ink,
-              fontFamily: "GoogleSansFlex",
-              fontSize: 25,
-              lineHeight: 35,
-              fontWeight: "600",
-            }}
-          >
-            {light.question}
-          </Text>
-        ) : null}
-
-        {step === 3 ? (
-          <>
-            <Text
-              selectable
-              style={[type.body, { color: c.ink, fontSize: 19, lineHeight: 29, fontWeight: "600" }]}
-            >
-              {light.action}
-            </Text>
-            <TextInput
-              value={carry}
-              onChangeText={onCarryChange}
-              maxLength={180}
-              multiline
-              placeholder="One sentence you want to carry today…"
-              placeholderTextColor={c.grey}
-              style={[
-                type.input,
-                {
-                  minHeight: 112,
-                  padding: spacing.md,
-                  color: c.ink,
-                  textAlignVertical: "top",
-                  borderRadius: radius.md,
-                  borderCurve: "continuous",
-                  backgroundColor: c.surfaceMuted,
-                  borderWidth: 1,
-                  borderColor: c.line,
-                },
-              ]}
-            />
-          </>
-        ) : null}
-      </View>
-      <Text style={[type.caption, { color: c.grey }]}>
-        Take your time. There is nothing to perform.
+      <View style={styles.streakDot} />
+      <Text style={styles.streakText}>
+        {days > 1 ? `${days}-day streak` : days === 1 ? "Day one. A good start." : "Your streak starts today"}
       </Text>
     </View>
   );
 }
 
-function CompletionPanel({
-  carry,
-  onReturn,
-  onReadAgain,
-}: {
-  carry: string;
-  onReturn: () => void;
-  onReadAgain: () => void;
-}) {
-  const c = useColors();
-  return (
-    <View
-      style={{
-        padding: spacing.lg,
-        gap: spacing.lg,
-        borderRadius: radius.lg,
-        borderCurve: "continuous",
-        backgroundColor: c.noticeHighlight,
-        borderWidth: 1,
-        borderColor: c.line,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-        <Icon icon={CheckmarkCircle02Icon} size={26} color={c.signal} />
-        <Text selectable style={{ flex: 1, color: c.ink, fontSize: 20, fontWeight: "600" }}>
-          Today’s light is with you.
-        </Text>
-      </View>
-      {carry ? (
-        <View
-          style={{
-            padding: spacing.md,
-            gap: spacing.sm,
-            borderRadius: radius.md,
-            borderCurve: "continuous",
-            backgroundColor: c.white,
-            borderWidth: 1,
-            borderColor: c.line,
-          }}
-        >
-          <Text style={[type.caption, { color: c.signal, fontWeight: "700", letterSpacing: 1 }]}>
-            WHAT YOU’RE CARRYING
-          </Text>
-          <Text selectable style={[type.body, { color: c.ink, fontSize: 18, lineHeight: 27 }]}>
-            {carry}
-          </Text>
-        </View>
-      ) : null}
-      <Text selectable style={[type.body, { color: c.charcoal }]}>
-        You do not need to keep scrolling. Let the truth become visible in how you live today.
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onReturn}
-        style={({ pressed }) => ({
-          minHeight: 54,
-          alignItems: "center",
-          justifyContent: "center",
-          borderRadius: radius.full,
-          backgroundColor: c.fill,
-          opacity: pressed ? 0.72 : 1,
-        })}
-      >
-        <Text style={{ color: c.onFill, fontWeight: "700" }}>Return home</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={onReadAgain} style={{ padding: spacing.sm }}>
-        <Text style={{ color: c.ink, fontWeight: "700", textAlign: "center" }}>Read it again</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function IconAction({
-  label,
-  icon,
-  active,
-  onPress,
-}: {
-  label: string;
-  icon: Parameters<typeof Icon>[0]["icon"];
-  active?: boolean;
-  onPress: () => void;
-}) {
-  const c = useColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={6}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        width: 44,
-        height: 44,
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: radius.full,
-        backgroundColor: active ? c.highlight : c.white,
-        borderWidth: 1,
-        borderColor: active ? c.ember : c.line,
-        opacity: pressed ? 0.65 : 1,
-        transform: [{ scale: pressed ? 0.95 : 1 }],
-      })}
-    >
-      <Icon icon={icon} size={18} color={active ? c.ember : c.charcoal} />
-    </Pressable>
-  );
-}
+const styles = StyleSheet.create({
+  verse: { paddingTop: 24, gap: 14 },
+  reference: { color: ORANGE, fontSize: 13, fontWeight: "600" },
+  verseText: {
+    color: pin.text,
+    fontSize: 28,
+    lineHeight: 36,
+    fontWeight: "600",
+    letterSpacing: -0.3,
+  },
+  verseActions: { flexDirection: "row", gap: 24, paddingTop: 4 },
+  gloss: { color: pin.muted, fontSize: 16, lineHeight: 24 },
+  body: { color: pin.muted, fontSize: 15, lineHeight: 22 },
+  segments: {
+    flexDirection: "row",
+    padding: 4,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    backgroundColor: pin.card,
+  },
+  segment: {
+    flex: 1,
+    minHeight: 38,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 12,
+    borderCurve: "continuous",
+  },
+  segmentLabel: { fontSize: 15, fontWeight: "500" },
+  stepCard: {
+    minHeight: 168,
+    padding: 20,
+    gap: 10,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    backgroundColor: pin.card,
+  },
+  stepTitle: { color: pin.text, fontSize: 20, lineHeight: 26, fontWeight: "600" },
+  input: {
+    minHeight: 96,
+    color: pin.text,
+    fontFamily: "GoogleSansFlex",
+    fontSize: 16,
+    lineHeight: 23,
+    textAlignVertical: "top",
+    padding: 0,
+  },
+  primary: {
+    height: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 16,
+    borderCurve: "continuous",
+    backgroundColor: ORANGE,
+  },
+  secondary: {
+    height: 44,
+    marginTop: 8,
+    paddingHorizontal: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 16,
+    borderCurve: "continuous",
+    backgroundColor: pin.fill,
+  },
+  buttonLabel: { color: pin.text, fontSize: 17, fontWeight: "600" },
+  doneCard: {
+    padding: 24,
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    backgroundColor: pin.card,
+  },
+  streakHint: { color: pin.muted, fontSize: 13, lineHeight: 18 },
+  streak: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    backgroundColor: "rgba(236, 88, 0, 0.14)",
+  },
+  streakDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: "#FF8A4C",
+    boxShadow: "0 0 6px #EC5800",
+  },
+  streakText: { color: "#FFB48A", fontSize: 13, fontWeight: "600" },
+  doneTitle: { color: pin.text, fontSize: 22, fontWeight: "600", textAlign: "center" },
+});

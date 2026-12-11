@@ -1,6 +1,6 @@
 import type { PropsWithChildren } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
-import { useColors } from "@/theme";
+import { useSocial } from "@/theme/social";
 
 /**
  * Quiet foundation for standard app screens.
@@ -11,7 +11,7 @@ export function ScreenBackground({
   children,
   style,
 }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
-  const colors = useColors();
+  const s = useSocial();
 
-  return <View style={[{ flex: 1, backgroundColor: colors.canvas }, style]}>{children}</View>;
+  return <View style={[{ flex: 1, backgroundColor: s.surface }, style]}>{children}</View>;
 }

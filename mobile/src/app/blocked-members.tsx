@@ -1,121 +1,94 @@
-import { ArrowLeft01Icon, UserBlock01Icon } from "@hugeicons/core-free-icons";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
-import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
-import { loadBlockedMembers, unblockMember, type BlockedMember } from "@/api/community";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
-import { Icon } from "@/components/icon";
-import { ScreenBackground } from "@/components/screen-background";
-import { radius, spacing, type, useColors } from "@/theme";
+import { PinAvatar, PinHeader, SectionTitle } from "@/components/pin-ui";
+import { useBlockedMembers, useSetBlocked } from "@/api/account";
+import { pin } from "@/theme/pin";
 
 export default function BlockedMembersScreen() {
-  const c = useColors();
-  const queryClient = useQueryClient();
-  const members = useQuery({ queryKey: ["blocked-members"], queryFn: loadBlockedMembers });
-  const unblock = useMutation({
-    mutationFn: unblockMember,
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["blocked-members"] }),
-        queryClient.invalidateQueries({ queryKey: ["community-feed"] }),
-      ]);
-    },
-  });
+  const insets = useSafeAreaInsets();
+  const members = useBlockedMembers();
+  const setBlocked = useSetBlocked();
+  const blocked = members.data ?? [];
   return (
-    <ScreenBackground>
-      <FlatList<BlockedMember>
-        data={members.data || []}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{
-          padding: spacing.lg,
-          paddingBottom: 80,
-          gap: spacing.md,
-          flexGrow: 1,
-        }}
-        ListHeaderComponent={
-          <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
-            <Pressable
-              accessibilityLabel="Go back"
-              onPress={() => router.back()}
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: radius.full,
-                backgroundColor: c.white,
-                borderWidth: 1,
-                borderColor: c.line,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon icon={ArrowLeft01Icon} />
-            </Pressable>
-            <Text selectable style={[type.display, { color: c.ink }]}>
-              Blocked members.
-            </Text>
-            <Text selectable style={[type.body, { color: c.grey }]}>
-              Their thoughts and activity stay out of your experience until you unblock them.
-            </Text>
-          </View>
-        }
-        ListEmptyComponent={
-          <View
-            style={{
-              flex: 1,
-              alignItems: "center",
-              justifyContent: "center",
-              gap: spacing.md,
-              padding: spacing.xl,
-            }}
-          >
-            {members.isLoading ? (
-              <ActivityIndicator color={c.ink} />
-            ) : (
-              <Icon icon={UserBlock01Icon} size={34} color={c.grey} />
-            )}
-            {!members.isLoading ? (
-              <Text selectable style={[type.body, { color: c.grey, textAlign: "center" }]}>
-                You have not blocked anyone.
-              </Text>
-            ) : null}
-          </View>
-        }
-        renderItem={({ item }) => (
-          <View
-            style={{
-              minHeight: 68,
-              padding: spacing.md,
-              borderRadius: radius.md,
-              borderWidth: 1,
-              borderColor: c.line,
-              backgroundColor: c.white,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.md,
-            }}
-          >
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: c.ink, fontWeight: "800" }}>{item.displayName}</Text>
-              <Text style={[type.caption, { color: c.grey }]}>Blocked</Text>
-            </View>
-            <Pressable
-              disabled={unblock.isPending}
-              onPress={() => unblock.mutate(item.id)}
-              style={({ pressed }) => ({
-                minHeight: 38,
-                paddingHorizontal: spacing.md,
-                borderRadius: radius.full,
-                borderWidth: 1,
-                borderColor: c.line,
-                justifyContent: "center",
-                opacity: pressed || unblock.isPending ? 0.6 : 1,
-              })}
-            >
-              <Text style={{ color: c.ink, fontSize: 13, fontWeight: "700" }}>Unblock</Text>
-            </Pressable>
+    <View style={{ flex: 1, backgroundColor: pin.bg }}>
+      <PinHeader title="Blocked people" />
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32, flexGrow: 1 }}>
+        <Text style={styles.intro}>
+          Blocked people cannot see your posts, reply to you, or find you in forums.
+        </Text>
+        {blocked.length ? (
+          <>
+            <SectionTitle>{`${blocked.length} blocked`}</SectionTitle>
+            {blocked.map((person) => (
+              <View key={person.id} style={styles.row}>
+                <PinAvatar name={person.displayName} color={person.avatarColor} url={person.avatarUrl} size={48} />
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={styles.name}>
+                    {person.displayName}
+                  </Text>
+                  <Text numberOfLines={1} style={styles.handle}>
+                    @{person.handle}
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Unblock ${person.displayName}`}
+                  hitSlop={8}
+                  onPress={() =>
+                    Alert.alert(
+                      `Unblock ${person.displayName}?`,
+                      "They will be able to find and interact with you again.",
+                      [
+                        { text: "Cancel", style: "cancel" },
+                        {
+                          text: "Unblock",
+                          onPress: () => setBlocked.mutate({ userId: person.id, blocked: false }),
+                        },
+                      ],
+                    )
+                  }
+                  style={({ pressed }) => [styles.unblock, pressed && { opacity: 0.6 }]}
+                >
+                  <Text style={styles.unblockLabel}>Unblock</Text>
+                </Pressable>
+              </View>
+            ))}
+          </>
+        ) : (
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>No one is blocked</Text>
+            <Text style={styles.emptyDetail}>Your boundary list is clear.</Text>
           </View>
         )}
-      />
-    </ScreenBackground>
+      </ScrollView>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  intro: { color: pin.muted, fontSize: 15, lineHeight: 21, paddingHorizontal: 16, paddingTop: 4 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  name: { color: pin.text, fontSize: 16, fontWeight: "500" },
+  handle: { color: pin.muted, fontSize: 13, marginTop: 2 },
+  unblock: {
+    height: 36,
+    paddingHorizontal: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 16,
+    borderCurve: "continuous",
+    borderWidth: 1.5,
+    borderColor: pin.hairline,
+  },
+  unblockLabel: { color: pin.text, fontSize: 15, fontWeight: "500" },
+  empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 60 },
+  emptyTitle: { color: pin.text, fontSize: 17, fontWeight: "600" },
+  emptyDetail: { color: pin.muted, fontSize: 15 },
+});

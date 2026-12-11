@@ -1,254 +1,273 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Metro requires static bundled assets. */
-import { Image, type ImageSource } from "expo-image";
-import { View, type ViewProps } from "react-native";
-import type { CommunityPost } from "@/api/community";
+import { Image } from "expo-image";
+import { Platform, View, type ViewProps } from "react-native";
+import type { ApiPost } from "@/api/types";
 import { AppText as Text } from "@/components/app-text";
-import { palette, radius, spacing, type } from "@/theme";
+import { BrandMark } from "@/components/brand-mark";
+import { tileColorFor } from "@/theme/pin";
 
-export type ShareCardPage = { main?: string; supporting?: string };
-
-const IMAGE_BACKGROUNDS: ImageSource[] = [
-  require("@/assets/brand/carry-the-light.png"),
-  require("@/assets/brand/share-the-light.png"),
-  require("@/assets/brand/step-into-light.png"),
-];
-const COLOR_BACKGROUNDS = [
-  { background: "#F4F1EA", foreground: palette.ink },
-  { background: "#DDD6CA", foreground: palette.ink },
-  { background: "#C9C0B2", foreground: palette.ink },
-  { background: "#E8E2D8", foreground: palette.ink },
-] as const;
-
-function splitText(text: string, limit: number) {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  const chunks: string[] = [];
-  let chunk = "";
-  for (const word of words) {
-    const next = chunk ? `${chunk} ${word}` : word;
-    if (next.length > limit && chunk) {
-      chunks.push(chunk);
-      chunk = word;
-    } else chunk = next;
-  }
-  if (chunk) chunks.push(chunk);
-  return chunks;
-}
-
-export function createShareCardPages(post: CommunityPost): ShareCardPage[] {
-  const main = splitText(post.quote || post.body, post.quote ? 320 : 350);
-  const supporting = post.quote ? splitText(post.body, 250) : [];
-  const pages: ShareCardPage[] = main.map((text) => ({ main: text }));
-  if (supporting.length) {
-    const lastMain = pages.at(-1);
-    if ((lastMain?.main?.length ?? 0) <= 170 && supporting[0].length <= 170) {
-      lastMain!.supporting = supporting.shift();
-    }
-    pages.push(...supporting.map((text) => ({ supporting: text })));
-  }
-  return pages.length ? pages : [{ main: "A thought is coming to light." }];
-}
-
-function seedFromId(id: string) {
-  return [...id].reduce((total, character) => total + character.charCodeAt(0), 0);
-}
-
-type ShareablePostCardProps = ViewProps & {
-  post: CommunityPost;
-  page: ShareCardPage;
-  pageIndex: number;
-  pageCount: number;
+/**
+ * What the share card needs, and nothing else.
+ *
+ * Deliberately its own type rather than `ApiPost`: this card is rasterised and
+ * leaves the app as an image, so the set of fields that can reach it should be
+ * small enough to read in one go.
+ */
+export type ShareablePost = {
+  id: string;
+  body: string;
+  quote?: string;
+  topic: string | null;
+  /** A scripture reference or line, set in serif italic. */
+  scripture?: string | null;
+  /** The post's first photo (or video poster), shown full-bleed. */
+  photoUrl?: string | null;
+  /**
+   * Null when the post is anonymous. The card renders "Shared anonymously"
+   * rather than inventing a name — see `toShareablePost`.
+   */
+  authorName: string | null;
 };
 
+/** "post" is the 4:5 feed image; "story" is 9:16 for Instagram/WhatsApp Stories. */
+export type ShareFormat = "post" | "story";
+
+/** Point size each card renders at, and the pixel size it is captured at. */
+export const SHARE_CARD_SIZE = {
+  post: { width: 360, height: 450, pixels: { width: 1080, height: 1350 } },
+  story: { width: 360, height: 640, pixels: { width: 1080, height: 1920 } },
+} as const;
+
+/**
+ * The ONLY way to build a share card's input.
+ *
+ * The author is dropped here, at the boundary, rather than at the render site.
+ * A share card becomes a PNG in someone else's camera roll: a name printed on
+ * one cannot be taken back, so the identity must not reach the renderer at all.
+ */
+export function toShareablePost(post: ApiPost): ShareablePost {
+  const visual = post.media.find((m) => m.kind === "photo" || m.posterUrl);
+  return {
+    id: post.id,
+    body: post.body,
+    topic: post.topic,
+    scripture: post.scripture,
+    photoUrl: visual ? (visual.kind === "photo" ? visual.url : visual.posterUrl) : null,
+    authorName: post.isAnonymous ? null : (post.author?.displayName ?? null),
+  };
+}
+
+/** A text series (cards split by a line of only "---") shares its first card. */
+export function firstCardText(body: string) {
+  const first = body
+    .split(/\n\s*---\s*\n/)
+    .map((part) => part.trim())
+    .find(Boolean);
+  return first ?? body.trim();
+}
+
+/** Keeps the quote readable at a glance: long posts are cut at a word. */
+function clip(text: string, limit: number) {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > limit * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+function quoteSize(length: number, story: boolean) {
+  const base = length > 220 ? 21 : length > 150 ? 24 : length > 90 ? 28 : length > 45 ? 32 : 36;
+  return story ? base + 2 : base;
+}
+
+const SERIF = Platform.select({ ios: "Georgia", android: "serif", default: "serif" });
+const ORANGE = "#EC5800";
+
+type ShareablePostCardProps = ViewProps & {
+  post: ShareablePost;
+  /** The public link printed in the footer. */
+  link: string;
+  format?: ShareFormat;
+};
+
+/**
+ * The image a shared post becomes. Built to work as an ad outside the app: a
+ * dark card with a soft orange glow, the post as a big quote, and a footer
+ * that says where the conversation lives.
+ */
 export function ShareablePostCard({
   post,
-  page,
-  pageIndex,
-  pageCount,
+  link,
+  format = "post",
   style,
   ...viewProps
 }: ShareablePostCardProps) {
-  const seed = seedFromId(post.id);
-  const useImage = pageIndex < IMAGE_BACKGROUNDS.length;
-  const image = IMAGE_BACKGROUNDS[(seed + pageIndex) % IMAGE_BACKGROUNDS.length];
-  const color = COLOR_BACKGROUNDS[(seed + pageIndex) % COLOR_BACKGROUNDS.length];
-  const foreground = useImage ? palette.white : color.foreground;
-  const mainLength = page.main?.length ?? 0;
-  const mainSize = mainLength > 250 ? 22 : mainLength > 170 ? 25 : mainLength > 100 ? 29 : 34;
+  const story = format === "story";
+  const size = SHARE_CARD_SIZE[format];
+  const text = clip(post.quote || firstCardText(post.body), story ? 300 : 240);
+  const fontSize = quoteSize(text.length, story);
+  const color = tileColorFor(post.id);
+  const photo = post.photoUrl ?? null;
+  const shortLink = link.replace(/^https?:\/\//, "");
+  const pad = story ? 28 : 24;
+
+  const quote = (fg: string, shadow: boolean) => (
+    <View style={{ gap: 14 }}>
+      <Text
+        style={{
+          color: fg,
+          fontSize,
+          lineHeight: Math.round(fontSize * 1.18),
+          fontWeight: "700",
+          letterSpacing: -0.3,
+          textShadowColor: shadow ? "rgba(0,0,0,.45)" : "transparent",
+          textShadowOffset: { width: 0, height: 1 },
+          textShadowRadius: shadow ? 8 : 0,
+        }}
+      >
+        “{text}”
+      </Text>
+      {post.scripture ? (
+        <Text
+          style={{
+            color: fg,
+            opacity: 0.88,
+            fontFamily: SERIF,
+            fontStyle: "italic",
+            fontWeight: "400",
+            fontSize: 16,
+            lineHeight: 21,
+          }}
+        >
+          {post.scripture}
+        </Text>
+      ) : null}
+    </View>
+  );
 
   return (
     <View
       {...viewProps}
+      accessibilityLabel={`SpeakUp post: ${text}`}
       style={[
         {
-          width: "100%",
-          aspectRatio: 4 / 5,
-          borderRadius: radius.lg,
-          borderCurve: "continuous",
-          backgroundColor: useImage ? palette.ink : color.background,
+          width: size.width,
+          height: size.height,
+          backgroundColor: "#0B0A09",
           overflow: "hidden",
         },
         style,
       ]}
     >
-      {useImage ? (
-        <>
-          <Image
-            alt=""
-            source={image}
-            contentFit="cover"
-            style={{ position: "absolute", inset: 0 }}
-          />
-          <View style={{ position: "absolute", inset: 0, backgroundColor: "rgba(34,27,20,.06)" }} />
+      {/* Soft orange glow from the top corner, fading into the dark. */}
+      <View
+        style={{
+          position: "absolute",
+          inset: 0,
+          experimental_backgroundImage:
+            "radial-gradient(circle at 85% 0%, rgba(236,88,0,.55) 0%, rgba(236,88,0,.16) 38%, rgba(11,10,9,0) 70%)",
+        }}
+      />
+      <View
+        style={{
+          position: "absolute",
+          inset: 0,
+          experimental_backgroundImage:
+            "radial-gradient(circle at 0% 100%, rgba(236,88,0,.22) 0%, rgba(11,10,9,0) 55%)",
+        }}
+      />
+
+      <View
+        style={{
+          flex: 1,
+          paddingHorizontal: pad,
+          // Stories keep clear of the Instagram/WhatsApp chrome at both ends.
+          paddingTop: story ? 64 : pad,
+          paddingBottom: story ? 56 : 20,
+          gap: story ? 22 : 16,
+        }}
+      >
+        {/* Header: topic chip, and on stories the logo up top. */}
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View
             style={{
-              position: "absolute",
-              inset: 0,
-              experimental_backgroundImage:
-                "linear-gradient(to bottom, rgba(20,17,14,.34), rgba(20,17,14,.04) 32%, rgba(20,17,14,.18) 64%, rgba(20,17,14,.62))",
+              paddingHorizontal: 12,
+              height: 28,
+              borderRadius: 14,
+              justifyContent: "center",
+              backgroundColor: "rgba(255,255,255,.1)",
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,.18)",
             }}
-          />
-        </>
-      ) : (
-        <DecorativeRings color={foreground} />
-      )}
+          >
+            <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "600", letterSpacing: 0.2 }}>
+              {post.topic ? `#${post.topic}` : "SpeakUp"}
+            </Text>
+          </View>
+          {story ? <BrandMark size={26} /> : null}
+        </View>
 
-      <View style={{ flex: 1, padding: 18, justifyContent: "space-between", gap: 12 }}>
-        <ProfileHeader post={post} foreground={foreground} />
-
+        {/* The quote: over the photo, or on the post's tile colour. */}
         <View
-          style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
+          style={{
+            flex: 1,
+            borderRadius: 24,
+            borderCurve: "continuous",
+            overflow: "hidden",
+            backgroundColor: photo ? "#1A1A18" : color.bg,
+            justifyContent: photo ? "flex-end" : "center",
+            padding: story ? 26 : 22,
+          }}
         >
-          <Text
-            style={{
-              color: foreground,
-              fontSize: 11,
-              lineHeight: 14,
-              fontWeight: "700",
-              letterSpacing: 1.15,
-            }}
-          >
-            {post.topic.toUpperCase()}
-          </Text>
-          <Text style={[type.caption, { color: foreground, opacity: 0.66, fontSize: 10 }]}>
-            {pageIndex + 1} / {pageCount}
-          </Text>
-        </View>
-
-        <View style={{ flex: 1, justifyContent: "center", gap: spacing.md, paddingVertical: 8 }}>
-          {page.main ? (
-            <Text
-              selectable
-              style={{
-                fontFamily: "Flexing",
-                color: foreground,
-                fontSize: mainSize,
-                lineHeight: mainSize * 1.14,
-                letterSpacing: -0.35,
-                textShadowColor: useImage ? "rgba(0,0,0,.22)" : "transparent",
-                textShadowOffset: { width: 0, height: 1 },
-                textShadowRadius: 6,
-              }}
-            >
-              “{page.main}”
-            </Text>
-          ) : null}
-          {page.supporting ? (
-            <Text
-              selectable
-              style={{ color: foreground, opacity: 0.86, fontSize: 15, lineHeight: 21 }}
-            >
-              {page.supporting}
-            </Text>
-          ) : null}
-        </View>
-
-        <View style={{ gap: 10 }}>
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <Text style={[type.caption, { color: foreground, opacity: 0.64, fontSize: 9 }]}>
-              TRUTH, UNSCRIPTED.
-            </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-              <Text
-                style={{
-                  fontFamily: "Flexing-Bold",
-                  color: foreground,
-                  fontSize: 15,
-                  lineHeight: 16,
-                }}
-              >
-                SpeakUp
-              </Text>
+          {photo ? (
+            <>
               <Image
                 alt=""
-                source={require("@/assets/brand/hand-lantern-mark.png")}
-                contentFit="contain"
-                style={{ width: 20, height: 22, tintColor: foreground }}
+                source={{ uri: photo }}
+                contentFit="cover"
+                style={{ position: "absolute", inset: 0 }}
               />
-            </View>
+              <View
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  experimental_backgroundImage:
+                    "linear-gradient(to bottom, rgba(0,0,0,0) 20%, rgba(0,0,0,.45) 55%, rgba(0,0,0,.86) 100%)",
+                }}
+              />
+            </>
+          ) : null}
+          {quote(photo ? "#FFFFFF" : color.fg, Boolean(photo))}
+        </View>
+
+        {/* Author */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={{ width: 18, height: 2, borderRadius: 1, backgroundColor: ORANGE }} />
+          <Text numberOfLines={1} style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "600" }}>
+            {post.authorName ?? "Shared anonymously"}
+          </Text>
+        </View>
+
+        {/* Footer */}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            paddingTop: 14,
+            borderTopWidth: 1,
+            borderTopColor: "rgba(255,255,255,.14)",
+          }}
+        >
+          {story ? null : <BrandMark size={24} />}
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text numberOfLines={1} style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "600" }}>
+              Join the conversation on SpeakUp
+            </Text>
+            <Text numberOfLines={1} style={{ color: ORANGE, fontSize: 12, fontWeight: "500" }}>
+              {shortLink}
+            </Text>
           </View>
         </View>
       </View>
     </View>
-  );
-}
-
-function ProfileHeader({ post, foreground }: { post: CommunityPost; foreground: string }) {
-  return (
-    <View
-      style={{
-        minHeight: 44,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-      }}
-    >
-      <View style={{ flex: 1, gap: 1 }}>
-        <Text selectable style={{ color: foreground, fontSize: 14, fontWeight: "600" }}>
-          {post.author}
-        </Text>
-        <Text style={[type.caption, { color: foreground, opacity: 0.68, fontSize: 10 }]}>
-          {post.anonymous ? "Identity protected" : "Community member"}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-function DecorativeRings({ color }: { color: string }) {
-  return (
-    <>
-      <View
-        style={{
-          position: "absolute",
-          width: 180,
-          height: 180,
-          borderRadius: radius.full,
-          borderWidth: 1,
-          borderColor: color,
-          opacity: 0.1,
-          right: -40,
-          top: -52,
-        }}
-      />
-      <View
-        style={{
-          position: "absolute",
-          width: 116,
-          height: 116,
-          borderRadius: radius.full,
-          borderWidth: 1,
-          borderColor: color,
-          opacity: 0.12,
-          right: -8,
-          top: -20,
-        }}
-      />
-    </>
   );
 }

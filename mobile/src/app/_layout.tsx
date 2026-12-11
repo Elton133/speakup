@@ -1,66 +1,69 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from "expo-router";
-import * as Notifications from "expo-notifications";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { useFonts } from "expo-font";
+import { TitanOne_400Regular } from "@expo-google-fonts/titan-one";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { queryClient } from "@/lib/query-client";
-import { GoogleSignInBanner } from "@/components/google-signin-banner";
-import { Onboarding, useOnboarded } from "@/components/onboarding";
+import { ToastProvider } from "@/components/toast";
+import { AuthProvider, useAuth } from "@/auth/auth-context";
+import { ScreenshotShare } from "@/components/screenshot-share";
 import { ThemePreferenceProvider, useTheme } from "@/theme";
 
 SplashScreen.preventAutoHideAsync();
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
-
 export default function RootLayout() {
+  /* eslint-disable @typescript-eslint/no-require-imports -- Metro resolves
+     bundled font assets through static require calls. */
   const [loaded] = useFonts({
-    // Metro resolves bundled font assets through static require calls.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    Flexing: require("@/assets/fonts/flexing-regular.ttf"),
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    "Flexing-Bold": require("@/assets/fonts/flexing-bold.ttf"),
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    GoogleSansFlex: require("@/assets/fonts/google-sans-flex.ttf"),
+    // Static instances cut from the variable source. Android cannot pick a
+    // weight out of a variable font, so each one is registered separately and
+    // AppText maps fontWeight onto the right family.
+    GoogleSansFlex: require("@/assets/fonts/google-sans-flex-regular.ttf"),
+    "GoogleSansFlex SemiBold": require("@/assets/fonts/google-sans-flex-semibold.ttf"),
+    "GoogleSansFlex Bold": require("@/assets/fonts/google-sans-flex-bold.ttf"),
+    "GoogleSansFlex ExtraBold": require("@/assets/fonts/google-sans-flex-extrabold.ttf"),
+    "GoogleSansFlex Black": require("@/assets/fonts/google-sans-flex-black.ttf"),
+    // The Forooms wordmark only (Titan One, Google Fonts, Open Font License).
+    TitanOne: TitanOne_400Regular,
   });
+  /* eslint-enable @typescript-eslint/no-require-imports */
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();
   }, [loaded]);
-  useEffect(() => {
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const postId = response.notification.request.content.data?.postId;
-      if (typeof postId === "string")
-        router.push({ pathname: "/post/[id]", params: { id: postId } });
-      else router.push("/notices");
-    });
-    return () => subscription.remove();
-  }, []);
   if (!loaded) return null;
   return (
     <ThemePreferenceProvider>
       <QueryClientProvider client={queryClient}>
-        <RootNavigator />
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          {/* Above the navigator so a toast survives navigation and floats
+              over whatever screen is on top. */}
+          <ToastProvider>
+            <AuthProvider>
+              <RootNavigator />
+            </AuthProvider>
+          </ToastProvider>
+        </GestureHandlerRootView>
       </QueryClientProvider>
     </ThemePreferenceProvider>
   );
 }
 
 function RootNavigator() {
-  const { colors: c, scheme } = useTheme();
-  const { onboarded, complete } = useOnboarded();
+  const { scheme } = useTheme();
+  const { user, ready } = useAuth();
+  // Under-13 accounts live in their own world and can reach nothing else.
+  const isKid = user?.ageGroup === "kids";
+  // Social sign-in accounts arrive without an age; nothing else opens until
+  // they give one, because the server cannot apply the age rules without it.
+  const needsAge = Boolean(user?.needsAge);
 
-  // null = the stored flag has not been read yet; render nothing so the splash
-  // stays up rather than flashing the app and then the intro.
-  if (onboarded === null) return null;
-  if (!onboarded) return <Onboarding onDone={complete} />;
+  // Hold the splash until the stored session has been checked: showing the
+  // feed and then bouncing to the welcome screen is worse than waiting a
+  // moment. Signed-out people start on the welcome screen (auth group).
+  if (!ready) return null;
 
   return (
     <ThemeProvider value={scheme === "dark" ? DarkTheme : DefaultTheme}>
@@ -68,74 +71,81 @@ function RootNavigator() {
           clock and battery legible against the canvas. */}
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Stack screenOptions={{ headerShown: false }}>
+        {/* `Stack.Protected` rather than conditionally rendering the screens:
+            it actively redirects to the anchor route when a guard flips, AND it
+            keeps every screen declared so their options survive. Rendering only
+            the auth group instead left routes like `post-actions/[id]` resolved
+            from the filesystem but undeclared — so they lost `presentation:
+            "formSheet"` and pushed as plain pages. */}
+        <Stack.Protected guard={!user}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+
+        {/* SpeakUp Kids. Declared before the main app so that, for a child,
+            it is the first available screen every redirect falls back to. The
+            group itself shows the "waiting for your grown-up" screen until a
+            parent approves. */}
+        <Stack.Protected guard={!!user && needsAge}>
+          <Stack.Screen name="age" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={isKid && !needsAge}>
+          <Stack.Screen name="(kids)" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={!!user && !isKid && !needsAge}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="today-light"
           options={{
-            headerShown: true,
-            title: "Today’s Light",
-            headerBackTitle: "Home",
-            headerShadowVisible: false,
-            headerStyle: { backgroundColor: c.canvas },
-            headerTintColor: c.ink,
+            headerShown: false,
           }}
         />
-        <Stack.Screen
-          name="search"
-          options={{
-            headerShown: true,
-            title: "Search",
-            headerBackTitle: "Explore",
-            headerShadowVisible: false,
-            headerStyle: { backgroundColor: c.canvas },
-            headerTintColor: c.ink,
-          }}
-        />
+        <Stack.Screen name="create" options={{ presentation: "card" }} />
+        <Stack.Screen name="settings" options={{ presentation: "card" }} />
+        <Stack.Screen name="explore" options={{ presentation: "card" }} />
         <Stack.Screen
           name="post/[id]"
           options={{
             presentation: "card",
-            headerShown: true,
-            title: "Conversation",
-            headerBackTitle: "Back",
-            headerShadowVisible: false,
-            headerStyle: { backgroundColor: c.canvas },
-            headerTintColor: c.ink,
+            headerShown: false,
+          }}
+        />
+        <Stack.Screen name="notifications" options={{ presentation: "card" }} />
+        <Stack.Screen name="circles" options={{ presentation: "card" }} />
+        <Stack.Screen name="circle/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="edit-profile" options={{ presentation: "card" }} />
+        <Stack.Screen name="connections" options={{ presentation: "card" }} />
+        <Stack.Screen name="messages" options={{ presentation: "card" }} />
+        <Stack.Screen name="messages/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="speak-up/[id]" options={{ presentation: "modal" }} />
+        <Stack.Screen name="topic/[id]" options={{ presentation: "card" }} />
+        {/* A secondary action panel, not a full-screen task: a real
+            UISheetPresentationController gives the detents, the grabber and
+            the drag-to-dismiss for free, and costs nothing to run. */}
+        <Stack.Screen
+          name="post-actions/[id]"
+          options={{
+            presentation: "formSheet",
+            sheetGrabberVisible: true,
+            sheetAllowedDetents: [0.6, 1.0],
           }}
         />
         <Stack.Screen
           name="notification-settings"
           options={{
-            headerShown: true,
-            title: "Notifications",
-            headerBackTitle: "You",
-            headerShadowVisible: false,
-            headerStyle: { backgroundColor: c.canvas },
-            headerTintColor: c.ink,
+            headerShown: false,
           }}
         />
         <Stack.Screen
           name="saved"
           options={{
-            headerShown: true,
-            title: "Saved thoughts",
-            headerBackTitle: "You",
-            headerShadowVisible: false,
-            headerStyle: { backgroundColor: c.canvas },
-            headerTintColor: c.ink,
+            headerShown: false,
           }}
         />
         <Stack.Screen
           name="scripture/[book]/[chapter]"
-          options={{
-            presentation: "card",
-            headerShown: false,
-            title: "Scripture",
-            headerBackTitle: "Back",
-            headerShadowVisible: false,
-            headerStyle: { backgroundColor: c.canvas },
-            headerTintColor: c.ink,
-          }}
+          options={{ presentation: "card", headerShown: false }}
         />
         <Stack.Screen name="safety" options={{ presentation: "card" }} />
         <Stack.Screen name="blocked-members" options={{ presentation: "card" }} />
@@ -146,8 +156,29 @@ function RootNavigator() {
         <Stack.Screen name="beyond-walls" options={{ presentation: "card" }} />
         <Stack.Screen name="outreach" options={{ presentation: "card" }} />
         <Stack.Screen name="outreach/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="forum/new" options={{ presentation: "card" }} />
+        <Stack.Screen name="forum/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="forum/[id]/channel/[channelId]" options={{ presentation: "card" }} />
+        <Stack.Screen name="channel/new" options={{ presentation: "card" }} />
+        <Stack.Screen name="channel/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="creator/apply" options={{ presentation: "card" }} />
+        <Stack.Screen name="question/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="invite/[code]" options={{ presentation: "modal" }} />
+        </Stack.Protected>
+
+        {/* Outside both guards on purpose. A reset link arrives from an email
+            and has to work whatever state the app is in — including when
+            someone else is still signed in on the device, which is exactly the
+            case a person resetting a password is trying to fix.
+
+            It must stay LAST. When a guarded route is unavailable, the router
+            falls back to the first screen that is — declared first, this
+            screen was that fallback, so every launch opened on "That link is
+            incomplete" instead of the welcome screen or the feed. */}
+        <Stack.Screen name="reset-password" />
       </Stack>
-      <GoogleSignInBanner />
+      {/* Offers to share a screenshot of the app; signed-in only. */}
+      {user && !isKid && !needsAge ? <ScreenshotShare /> : null}
     </ThemeProvider>
   );
 }

@@ -1,0 +1,157 @@
+import { Router } from "express";
+import { Types, trusted } from "mongoose";
+import { z } from "zod";
+import { handler } from "../../lib/async-handler.ts";
+import { requireAuth } from "../../middleware/auth.ts";
+import { describe } from "../../lib/notify.ts";
+import { NotificationModel, PushTokenModel } from "../../models/notification.ts";
+import { UserModel, publicUser } from "../../models/user.ts";
+
+/**
+ *   GET    /notifications?cursor=            → { notifications, nextCursor, unread }
+ *   POST   /notifications/read { ids? }      → 204   (no ids: mark all read)
+ *   GET    /notifications/preferences        → { push, likes, replies, follows, community, daily }
+ *   PATCH  /notifications/preferences {...}  → { ...preferences }
+ *   POST   /notifications/push-token { token, platform } → 204
+ *   DELETE /notifications/push-token { token }           → 204   (sign-out on this device)
+ *
+ * Each notification: { id, type, text, actors: ApiAuthor[], actorCount,
+ *   postId, forumId, channelId, read, createdAt }. `text` is the ready-made
+ *   line ("Ada and 3 others liked your post") so app and web agree on wording.
+ */
+export const notificationsRouter = Router();
+
+notificationsRouter.get(
+  "/",
+  requireAuth,
+  handler(async (req, res) => {
+    const { cursor, limit } = z
+      .object({
+        cursor: z.string().refine((v) => Types.ObjectId.isValid(v)).optional(),
+        limit: z.coerce.number().int().min(1).max(50).default(30),
+      })
+      .parse(req.query);
+    const rows = await NotificationModel.find({
+      userId: req.userId,
+      ...(cursor ? { _id: trusted({ $lt: new Types.ObjectId(cursor) }) } : {}),
+    })
+      .sort({ _id: -1 })
+      .limit(limit + 1)
+      .lean();
+    const page = rows.slice(0, limit);
+    const actorIds = [...new Set(page.flatMap((n) => n.actorIds.map(String)))];
+    const actors = await UserModel.find({ _id: trusted({ $in: actorIds.map((id) => new Types.ObjectId(id)) }) });
+    const byId = new Map(actors.map((u) => [String(u._id), publicUser(u)]));
+    const unread = await NotificationModel.countDocuments({ userId: req.userId, readAt: null });
+
+    res.json({
+      notifications: await Promise.all(
+        page.map(async (n) => ({
+          id: String(n._id),
+          type: n.type,
+          text: await describe(n),
+          actors: n.actorIds.map((id) => byId.get(String(id))).filter(Boolean),
+          actorCount: n.actorCount,
+          postId: n.postId ? String(n.postId) : null,
+          forumId: n.forumId ? String(n.forumId) : null,
+          channelId: n.channelId ? String(n.channelId) : null,
+          read: Boolean(n.readAt),
+          createdAt: (n.updatedAt ?? n.createdAt).toISOString(),
+        })),
+      ),
+      nextCursor: rows.length > limit ? String(page.at(-1)?._id) : null,
+      unread,
+    });
+  }),
+);
+
+notificationsRouter.post(
+  "/read",
+  requireAuth,
+  handler(async (req, res) => {
+    const { ids } = z
+      .object({ ids: z.array(z.string().refine((v) => Types.ObjectId.isValid(v))).max(200).optional() })
+      .parse(req.body ?? {});
+    await NotificationModel.updateMany(
+      {
+        userId: req.userId,
+        readAt: null,
+        ...(ids ? { _id: trusted({ $in: ids.map((id) => new Types.ObjectId(id)) }) } : {}),
+      },
+      { $set: { readAt: new Date() } },
+    );
+    res.status(204).end();
+  }),
+);
+
+const prefsSchema = z
+  .object({
+    push: z.boolean(),
+    likes: z.boolean(),
+    replies: z.boolean(),
+    follows: z.boolean(),
+    community: z.boolean(),
+    daily: z.boolean(),
+  })
+  .partial();
+
+function prefsOf(u: { notify?: Record<string, unknown> | null } | null) {
+  const n = (u?.notify ?? {}) as Record<string, boolean | undefined>;
+  return {
+    push: n.push !== false,
+    likes: n.likes !== false,
+    replies: n.replies !== false,
+    follows: n.follows !== false,
+    community: n.community !== false,
+    daily: n.daily !== false,
+  };
+}
+
+notificationsRouter.get(
+  "/preferences",
+  requireAuth,
+  handler(async (req, res) => {
+    res.json(prefsOf(await UserModel.findById(req.userId).select("notify").lean()));
+  }),
+);
+
+notificationsRouter.patch(
+  "/preferences",
+  requireAuth,
+  handler(async (req, res) => {
+    const input = prefsSchema.parse(req.body);
+    const set = Object.fromEntries(Object.entries(input).map(([k, v]) => [`notify.${k}`, v]));
+    const user = await UserModel.findByIdAndUpdate(req.userId, { $set: set }, { returnDocument: "after" })
+      .select("notify")
+      .lean();
+    res.json(prefsOf(user));
+  }),
+);
+
+notificationsRouter.post(
+  "/push-token",
+  requireAuth,
+  handler(async (req, res) => {
+    const { token, platform } = z
+      .object({ token: z.string().min(10).max(200), platform: z.enum(["ios", "android", "web"]).default("ios") })
+      .parse(req.body);
+    // A token moves with the device: if someone else signed in here before,
+    // it now belongs to this account.
+    await PushTokenModel.updateOne(
+      { token },
+      { $set: { userId: req.userId, platform, lastSeenAt: new Date() } },
+      { upsert: true },
+    );
+    res.status(204).end();
+  }),
+);
+
+notificationsRouter.delete(
+  "/push-token",
+  requireAuth,
+  handler(async (req, res) => {
+    const { token } = z.object({ token: z.string().min(10).max(200) }).parse(req.body);
+    await PushTokenModel.deleteOne({ token, userId: req.userId });
+    res.status(204).end();
+  }),
+);

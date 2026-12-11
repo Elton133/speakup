@@ -1,0 +1,6 @@
+# The Expo app. Its own workspace root so pnpm doesn't fold it into the website.
+# Expo / React Native tooling expects a flat node_modules; files are still
+# hard-linked from pnpm's shared store, so nothing is duplicated on disk.
+nodeLinker: hoisted
+allowBuilds:
+  unrs-resolver: true

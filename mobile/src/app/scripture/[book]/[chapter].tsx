@@ -1,15 +1,18 @@
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
-import { ScreenBackground } from "@/components/screen-background";
+import { PinHeader } from "@/components/pin-ui";
 import { getChapter, getChapterCount, isScriptureReady, warmScripture } from "@/lib/bible";
-import { radius, spacing, type, useColors } from "@/theme";
+import { pin } from "@/theme/pin";
+
+const ORANGE = "#EC5800";
 
 export default function ScriptureChapterScreen() {
-  const c = useColors();
+  const insets = useSafeAreaInsets();
   const { book, chapter, verse } = useLocalSearchParams<{
     book: string;
     chapter: string;
@@ -50,166 +53,124 @@ export default function ScriptureChapterScreen() {
 
   if (!ready)
     return (
-      <ScreenBackground style={{ alignItems: "center", justifyContent: "center", gap: spacing.md }}>
-        <ActivityIndicator color={c.ink} />
-        <Text style={[type.caption, { color: c.grey }]}>
-          Opening {bookName} {chapter}…
-        </Text>
-      </ScreenBackground>
+      <View style={{ flex: 1, backgroundColor: pin.bg }}>
+        <PinHeader title="Scripture" />
+        <View style={styles.loading}>
+          <ActivityIndicator color={pin.muted} />
+          <Text style={styles.caption}>
+            Opening {bookName} {chapter}…
+          </Text>
+        </View>
+      </View>
     );
 
+  const atFirst = chapterNumber <= 1;
+  const atLast = chapterNumber >= chapterCount;
+
   return (
-    <ScreenBackground>
+    <View style={{ flex: 1, backgroundColor: pin.bg }}>
+      <PinHeader title="Scripture" />
       <ScrollView
         ref={scrollRef}
-        contentInsetAdjustmentBehavior="automatic"
-        style={{ backgroundColor: "transparent" }}
         contentContainerStyle={{
-          paddingHorizontal: spacing.md,
-          paddingTop: spacing.md,
-          paddingBottom: spacing.xxl,
-          gap: spacing.lg,
+          paddingHorizontal: 20,
+          paddingBottom: insets.bottom + 40,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            onPress={() => router.back()}
-            style={({ pressed }) => ({
-              width: 40,
-              height: 40,
-              borderRadius: radius.full,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: pressed ? c.line : c.white,
-              borderWidth: 1,
-              borderColor: c.line,
-            })}
-          >
-            <Icon icon={ArrowLeft01Icon} size={18} color={c.ink} />
-          </Pressable>
-          <View>
-            <Text style={{ color: c.ink, fontSize: 16, fontWeight: "600" }}>Scripture</Text>
-            <Text style={[type.caption, { color: c.grey }]}>King James Version</Text>
-          </View>
-        </View>
-        <View
-          style={{
-            padding: spacing.lg,
-            gap: spacing.sm,
-            borderRadius: radius.lg,
-            borderCurve: "continuous",
-            backgroundColor: c.fill,
-          }}
-        >
-          <Text
-            style={[type.caption, { color: c.emberSoft, fontWeight: "700", letterSpacing: 1.2 }]}
-          >
-            KING JAMES VERSION
-          </Text>
-          <Text
-            selectable
-            style={{ fontFamily: "Flexing", color: c.onFill, fontSize: 36, lineHeight: 40 }}
-          >
+        <View style={styles.heading}>
+          <Text accessibilityRole="header" selectable style={styles.title}>
             {bookName} {chapterNumber}
           </Text>
-          <Text style={[type.caption, { color: c.onFill, opacity: 0.62 }]}>
-            {verses.length} verses
-          </Text>
+          <Text style={styles.caption}>King James Version · {verses.length} verses</Text>
         </View>
-        <View
-          style={{
-            padding: spacing.lg,
-            gap: spacing.lg,
-            borderRadius: radius.lg,
-            borderCurve: "continuous",
-            backgroundColor: c.white,
-            borderWidth: 1,
-            borderColor: c.line,
-          }}
-        >
-          {verses.map((v) => (
-            <View
-              key={v.verse}
-              onLayout={(event) => {
-                verseOffsets.current[v.verse] = event.nativeEvent.layout.y;
-              }}
-              style={{
-                flexDirection: "row",
-                gap: spacing.sm,
-                padding: v.verse === highlightVerse ? spacing.sm : 0,
-                backgroundColor: v.verse === highlightVerse ? c.highlight : "transparent",
-                borderRadius: radius.md,
-                borderCurve: "continuous",
-              }}
-            >
-              <Text
-                style={[
-                  type.caption,
-                  {
-                    color: c.grey,
-                    fontWeight: "800",
-                    fontVariant: ["tabular-nums"],
-                    width: 22,
-                  },
-                ]}
+
+        <View style={{ gap: 6 }}>
+          {verses.map((v) => {
+            const on = v.verse === highlightVerse;
+            return (
+              <View
+                key={v.verse}
+                onLayout={(event) => {
+                  verseOffsets.current[v.verse] = event.nativeEvent.layout.y;
+                }}
+                style={[styles.verse, on && styles.verseOn]}
               >
-                {v.verse}
-              </Text>
-              <Text selectable style={[type.body, { color: c.charcoal, flex: 1 }]}>
-                {v.text}
-              </Text>
-            </View>
-          ))}
+                <Text selectable maxFontSizeMultiplier={0} style={styles.verseText}>
+                  <Text style={[styles.verseNumber, on && { color: ORANGE }]}>{v.verse} </Text>
+                  {v.text}
+                </Text>
+              </View>
+            );
+          })}
         </View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", gap: spacing.sm }}>
+
+        <View style={styles.nav}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Previous chapter"
-            disabled={chapterNumber <= 1}
+            accessibilityState={{ disabled: atFirst }}
+            disabled={atFirst}
             onPress={() => goToChapter(chapterNumber - 1)}
-            style={({ pressed }) => ({
-              minHeight: 40,
-              paddingHorizontal: 14,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-              borderRadius: radius.full,
-              borderCurve: "continuous",
-              backgroundColor: pressed ? c.line : c.white,
-              borderWidth: 1,
-              borderColor: c.line,
-              opacity: chapterNumber <= 1 ? 0.36 : 1,
-            })}
+            style={({ pressed }) => [
+              styles.navButton,
+              { backgroundColor: pin.fill, opacity: atFirst ? 0.36 : pressed ? 0.75 : 1 },
+            ]}
           >
-            <Icon icon={ArrowLeft01Icon} size={17} color={c.ink} />
-            <Text style={{ color: c.ink, fontSize: 13, fontWeight: "600" }}>Previous</Text>
+            <Icon icon={ArrowLeft01Icon} size={18} color={pin.text} strokeWidth={2} />
+            <Text style={styles.navLabel}>Previous</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Next chapter"
-            disabled={chapterNumber >= chapterCount}
+            accessibilityState={{ disabled: atLast }}
+            disabled={atLast}
             onPress={() => goToChapter(chapterNumber + 1)}
-            style={({ pressed }) => ({
-              minHeight: 40,
-              paddingHorizontal: 14,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-              borderRadius: radius.full,
-              borderCurve: "continuous",
-              backgroundColor: c.fill,
-              opacity: chapterNumber >= chapterCount ? 0.36 : pressed ? 0.72 : 1,
-            })}
+            style={({ pressed }) => [
+              styles.navButton,
+              { backgroundColor: ORANGE, opacity: atLast ? 0.36 : pressed ? 0.8 : 1 },
+            ]}
           >
-            <Text style={{ color: c.onFill, fontSize: 13, fontWeight: "600" }}>Next</Text>
-            <Icon icon={ArrowRight01Icon} size={17} color={c.onFill} />
+            <Text style={styles.navLabel}>Next</Text>
+            <Icon icon={ArrowRight01Icon} size={18} color={pin.text} strokeWidth={2} />
           </Pressable>
         </View>
       </ScrollView>
-    </ScreenBackground>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
+  caption: { color: pin.muted, fontSize: 13 },
+  heading: { paddingTop: 12, paddingBottom: 24, gap: 6 },
+  title: { color: pin.text, fontSize: 28, lineHeight: 34, fontWeight: "600", letterSpacing: -0.3 },
+  // Constant padding, offset by negative margin, so a highlighted verse does
+  // not shift the text around it.
+  verse: {
+    marginHorizontal: -10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderCurve: "continuous",
+  },
+  verseOn: { backgroundColor: "rgba(236,88,0,0.16)" },
+  verseText: { color: pin.text, fontSize: 17, lineHeight: 26 },
+  verseNumber: {
+    color: pin.muted,
+    fontSize: 12,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  nav: { flexDirection: "row", gap: 10, paddingTop: 32 },
+  navButton: {
+    flex: 1,
+    height: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: 16,
+    borderCurve: "continuous",
+  },
+  navLabel: { color: pin.text, fontSize: 16, fontWeight: "600" },
+});
