@@ -27,10 +27,13 @@ export async function connectMongo() {
     serverSelectionTimeoutMS: 5_000,
     maxPoolSize: 20,
   });
-  // Indexes are declared on the schemas; build them once at boot in dev. In
-  // production they are created by a migration, never implicitly at runtime —
-  // an accidental index build on a large collection blocks writes.
+  // Development: make the indexes match the schemas exactly (drops stale ones).
+  // Production: only create what's missing — never drop. Unique indexes
+  // (handles, emails, one-like-per-person...) are what keep data correct, so
+  // the server must not run without them. createIndexes is a no-op when they
+  // already exist.
   if (env.NODE_ENV !== "production") await mongoose.syncIndexes();
+  else await Promise.all(Object.values(mongoose.models).map((m) => m.createIndexes()));
   return mongoose.connection;
 }
 
