@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { signOut, useSession } from "../../lib/forooms-api";
-import { useAuthorPosts, useFollow, useProfile, useSaved } from "../../lib/queries";
+import { useAuthorPosts, useFollow, useNotifications, useProfile, useSaved } from "../../lib/queries";
 import { Avatar, compact } from "../_ui/post-bits";
 import { PostGrid } from "../_ui/grid";
 import { useAuthPrompt } from "../_ui/providers";
@@ -26,6 +26,7 @@ function Profile({ handle }: { handle: string }) {
   const posts = useAuthorPosts(handle);
   const saved = useSaved(isMe && tab === "saved");
   const follow = useFollow(handle);
+  const notes = useNotifications(isMe);
   const list = useMemo(() => posts.data?.pages.flatMap((p) => p.posts) ?? [], [posts.data]);
 
   if (profile.isPending) return <div className="fx-spinner" />;
@@ -52,6 +53,9 @@ function Profile({ handle }: { handle: string }) {
           {p.bio ? <p style={{ margin: "0 0 12px", lineHeight: 1.5 }}>{p.bio}</p> : null}
           {isMe ? (
             <div className="fx-row" style={{ justifyContent: "flex-start" }}>
+              <Link className="fx-btn fx-btn--primary" href="/activity">
+                Activity{notes.data?.unread ? <span className="fx-count-pill">{notes.data.unread}</span> : null}
+              </Link>
               <Link className="fx-btn" href="/settings">Settings</Link>
               <button className="fx-btn" onClick={() => signOut()}>Sign out</button>
             </div>

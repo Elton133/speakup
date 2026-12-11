@@ -80,7 +80,7 @@ html:has(.fx), body:has(.fx) { background: #000; }
 .fx-feed { flex: 1; height: 100dvh; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; }
 .fx-feed::-webkit-scrollbar { display: none; }
 .fx-feed--center { display: grid; place-content: center; gap: 12px; text-align: center; padding: 24px; }
-.fx-slide { height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; display: grid; place-items: center; padding: 20px 96px 20px 24px; }
+.fx-slide { height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; display: grid; place-items: center; padding: 72px 96px 20px 24px; }
 .fx-stagewrap { display: flex; align-items: flex-end; gap: 16px; height: 100%; }
 .fx-stage { position: relative; height: 100%; aspect-ratio: 9 / 16; max-width: min(100%, calc(100vw - var(--side) - 180px)); border-radius: var(--radius); overflow: hidden; background: #0b0b0a; }
 .fx-stage__media { position: absolute; inset: 0; display: block; }
@@ -248,7 +248,6 @@ html:has(.fx), body:has(.fx) { background: #000; }
   .fx-side__brand { display: none; }
   .fx-nav { display: flex; width: 100%; justify-content: space-around; }
   .fx-nav__item { width: 44px; height: 44px; }
-  .fx-nav__item:nth-child(3), .fx-nav__item:nth-child(8) { display: none; }
   .fx-slide { padding: 0; height: calc(100dvh - 60px); }
   .fx-feed, .fx-feedwrap { height: calc(100dvh - 60px); }
   .fx-stagewrap { position: relative; width: 100%; }
@@ -283,3 +282,34 @@ html:has(.fx), body:has(.fx) { background: #000; }
 .fx-pick.is-on { background: rgba(236,88,0,.12); }
 .fx-pick__check { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; }
 .fx-pick.is-on .fx-pick__check { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ------------------------------------------------- top bar and topic row ---- */
+.fx-topbar { position: fixed; top: 14px; right: 20px; z-index: 25; display: flex; gap: 10px; }
+.fx-topbar__btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(29,29,27,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.06); transition: background .15s; }
+.fx-topbar__btn:hover { background: var(--fill); }
+.fx-topbar__btn.is-on { color: var(--accent); }
+.fx-topbar__btn.is-primary { background: var(--accent); color: #fff; border-color: transparent; }
+.fx-topbar__btn.is-primary:hover { background: var(--accent-hover); }
+.fx-topbar__dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--like); box-shadow: 0 0 0 2px #000; }
+.fx-feedwrap { position: relative; }
+.fx-topicbar { position: absolute; top: 14px; left: 24px; right: 190px; z-index: 6; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.fx-topicbar::-webkit-scrollbar { display: none; }
+.fx-topicbar__chip { position: relative; flex: none; height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: rgba(29,29,27,.82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.fx-topicbar__chip > span:last-child { position: relative; z-index: 1; }
+.fx-topicbar__chip.is-on { color: #000; }
+.fx-topicbar__pill { position: absolute; inset: 0; border-radius: 999px; background: #fff; }
+.fx-count-pill { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #fff; color: var(--accent); font-size: 12px; font-weight: 700; }
+
+/* ---------------------------------------------------------------- rooms ---- */
+.fx-bubbles { gap: 6px; padding: 16px 20px; }
+.fx-bubble { align-self: flex-start; max-width: min(70%, 520px); padding: 9px 14px; border-radius: 20px 20px 20px 6px; background: var(--fill); display: grid; gap: 2px; line-height: 1.4; }
+.fx-bubble span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fx-bubble small { justify-self: end; font-size: 11px; color: var(--muted); }
+.fx-bubble.is-mine { align-self: flex-end; background: var(--accent); color: #fff; border-radius: 20px 20px 6px 20px; }
+.fx-bubble.is-mine small { color: rgba(255,255,255,.75); }
+
+@media (max-width: 720px) {
+  .fx-topbar { top: 10px; right: 10px; }
+  .fx-topicbar { top: 10px; left: 10px; right: 160px; }
+  .fx-slide { padding-top: 0; }
+}

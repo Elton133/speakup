@@ -24,7 +24,7 @@ import { logger } from "./logger.ts";
  * Never throws: a failed notification must not fail the action behind it.
  */
 
-const GROUPED = new Set<NotificationType>(["like", "reaction", "follow", "circle_message"]);
+const GROUPED = new Set<NotificationType>(["like", "reaction", "follow", "circle_message", "room_message"]);
 const PREF: Partial<Record<NotificationType, "likes" | "replies" | "follows" | "community" | "daily">> = {
   like: "likes",
   reaction: "likes",
@@ -34,14 +34,15 @@ const PREF: Partial<Record<NotificationType, "likes" | "replies" | "follows" | "
   forum_invite: "community",
   circle_invite: "community",
   circle_message: "community",
+  room_message: "replies",
   forum_role: "community",
   channel_update: "community",
   daily: "daily",
 };
 /** Kinds that may push at all. */
-const PUSHABLE = new Set<NotificationType>(["like", "reply", "mention", "follow", "forum_invite", "circle_invite", "circle_message", "forum_role", "channel_update", "daily", "moderation"]);
+const PUSHABLE = new Set<NotificationType>(["like", "reply", "mention", "follow", "forum_invite", "circle_invite", "circle_message", "room_message", "forum_role", "channel_update", "daily", "moderation"]);
 /** For under-18s, only these. */
-const MINOR_PUSHABLE = new Set<NotificationType>(["reply", "mention", "forum_invite", "circle_invite", "moderation"]);
+const MINOR_PUSHABLE = new Set<NotificationType>(["reply", "mention", "forum_invite", "circle_invite", "room_message", "moderation"]);
 const MILESTONES = new Set([1, 5, 25, 100, 500]);
 
 export type NotifyInput = {
@@ -143,6 +144,8 @@ export async function describe(n: { type: string; actorIds: Types.ObjectId[]; ac
       return n.text || `${who} invited you to a circle`;
     case "circle_message":
       return n.text || `New messages in a circle`;
+    case "room_message":
+      return `${who} sent you a message`;
     case "forum_role":
       return n.text || "Your role in a forum changed";
     case "channel_update":

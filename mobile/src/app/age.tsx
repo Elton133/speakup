@@ -73,7 +73,7 @@ export default function AgeScreen() {
         {isKid ? (
           <View style={{ gap: 8 }}>
             <Text style={{ color: pin.muted, fontSize: 15, lineHeight: 22 }}>
-              You'll need a grown-up to say yes. We'll email them a link.
+              You&apos;ll need a grown-up to say yes. We&apos;ll email them a link.
             </Text>
             <AuthField
               label="Parent or guardian's email"

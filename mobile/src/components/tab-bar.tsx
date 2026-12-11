@@ -1,4 +1,5 @@
-import { Home01Icon, Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { DiscoverCircleIcon,
+  Home01Icon, Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { forwardRef } from "react";
@@ -83,7 +84,7 @@ export const TabPill = forwardRef<View, TabTriggerSlotProps & { kind: TabKind; l
               <Animated.View style={iconStyle}>
                 {kind === "home" ? (
                   <Icon
-                    icon={Home01Icon}
+                    icon={DiscoverCircleIcon}
                     size={23}
                     color={pin.text}
                     strokeWidth={focused ? 1.8 : 1.6}

@@ -1,4 +1,4 @@
-import { Add01Icon, BubbleChatIcon, Refresh01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, BubbleChatIcon, Refresh01Icon, Search01Icon, UserGroup03Icon } from "@hugeicons/core-free-icons";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
@@ -17,17 +17,26 @@ import { CreatorsRail } from "@/components/creators-rail";
 import { CreateSheet, PostActionsSheet } from "@/components/home-sheets";
 import { EmptyState, ListState } from "@/components/screen-state";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
-import { flattenPages, useExplore } from "@/api/posts";
+import { flattenPages, useFeed, useTopicPosts } from "@/api/posts";
+import { TOPICS } from "@/data/topics";
+import * as Haptics from "expo-haptics";
 import type { ApiPost, PostPage } from "@/api/types";
 import { useHiddenPosts } from "@/api/feedback";
 import { api } from "@/lib/api-client";
 import { pin } from "@/theme/pin";
 
-export default function HomeScreen() {
+/**
+ * Topics: the ranked feed ("For you", where the algorithm picks) and every
+ * topic in one place. The top bar holds Rooms, Circles and posting.
+ */
+export default function TopicsScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const column = (width - GRID_EDGE * 2 - GRID_GAP) / 2;
-  const feed = useExplore();
+  const [topic, setTopic] = useState<string | null>(null);
+  const forYou = useFeed(!topic);
+  const byTopic = useTopicPosts(topic ?? undefined);
+  const feed = topic ? byTopic : forYou;
   const hidden = useHiddenPosts();
   const posts = flattenPages(feed.data).filter((p) => !hidden.has(p.id));
   const scrollRef = useRef<ScrollView>(null);
@@ -67,10 +76,11 @@ export default function HomeScreen() {
         trackViews
         scrollRef={scrollRef}
         posts={posts}
-        lead={[
-          <TodayLightCard key="light" width={column} />,
-          <TodayQuestionCard key="question" width={column} />,
-        ]}
+        lead={
+          topic
+            ? undefined
+            : [<TodayLightCard key="light" width={column} />, <TodayQuestionCard key="question" width={column} />]
+        }
         footer={<CaughtUp onExplore={() => router.push("/search")} />}
         onMore={(post) => {
           setActionsFor(post.id);
@@ -89,21 +99,14 @@ export default function HomeScreen() {
               <BrandMark size={34} />
             </View>
             <View style={styles.actions}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Create"
-                hitSlop={10}
-                onPress={() => setCreating(true)}
-              >
-                <Icon icon={Add01Icon} size={28} color={pin.text} strokeWidth={1.5} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Inbox"
-                hitSlop={10}
-                onPress={() => router.push("/messages")}
-              >
+              <Pressable accessibilityRole="button" accessibilityLabel="Rooms" hitSlop={10} onPress={() => router.push("/rooms" as never)}>
                 <Icon icon={BubbleChatIcon} size={26} color={pin.text} strokeWidth={1.5} />
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Circles" hitSlop={10} onPress={() => router.push("/circles")}>
+                <Icon icon={UserGroup03Icon} size={26} color={pin.text} strokeWidth={1.5} />
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Post" hitSlop={10} onPress={() => setCreating(true)}>
+                <Icon icon={Add01Icon} size={28} color={pin.text} strokeWidth={1.5} />
               </Pressable>
             </View>
           </View>
@@ -112,8 +115,35 @@ export default function HomeScreen() {
         subheader={
           // The rail ends flush with its cards; this gap separates it from the feed.
           <View style={{ paddingBottom: 20 }}>
-            <MomentsRow />
-            <CreatorsRail />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Search" style={styles.chip} onPress={() => router.push("/search" as never)}>
+                <Icon icon={Search01Icon} size={18} color={pin.text} strokeWidth={1.8} />
+              </Pressable>
+              {[null, ...TOPICS].map((t) => {
+                const on = t === topic;
+                return (
+                  <Pressable
+                    key={t ?? "for-you"}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    style={[styles.chip, on && styles.chipOn]}
+                    onPress={() => {
+                      if (!on) Haptics.selectionAsync().catch(() => undefined);
+                      setTopic(t);
+                      scrollRef.current?.scrollTo({ y: 0, animated: true });
+                    }}
+                  >
+                    <Text style={[styles.chipLabel, on && { color: "#000" }]}>{t ?? "For you"}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            {topic ? null : (
+              <>
+                <MomentsRow />
+                <CreatorsRail />
+              </>
+            )}
           </View>
         }
         empty={
@@ -182,5 +212,9 @@ const styles = StyleSheet.create({
     boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
   },
   refreshLabel: { color: pin.text, fontSize: 16, fontWeight: "500" },
-  actions: { flexDirection: "row", alignItems: "center", gap: 22, paddingRight: 4 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 20, paddingRight: 4 },
+  chips: { gap: 8, paddingHorizontal: 16, paddingBottom: 16 },
+  chip: { height: 36, minWidth: 36, paddingHorizontal: 14, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: pin.fill },
+  chipOn: { backgroundColor: pin.text },
+  chipLabel: { color: pin.text, fontSize: 14, fontWeight: "600" },
 });
