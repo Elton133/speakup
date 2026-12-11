@@ -74,3 +74,35 @@ export function useLiveChannel(key: readonly unknown[], forumId: string, channel
     },
   };
 }
+
+type CircleMessage = { id: string; circleId: string; author: { id: string; displayName: string; handle: string; avatarUrl: string | null; avatarColor: string; bio: string }; body: string; createdAt: string; held?: boolean };
+type CirclePage = { messages: CircleMessage[]; nextCursor: string | null };
+
+/** Live messages for one circle (members only; the server checks). */
+export function useLiveCircle(key: readonly unknown[], circleId: string, enabled: boolean) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!enabled) return;
+    const s = getSocket();
+    const room = `circle:${circleId}`;
+    const join = () => s.emit("join", { room });
+    const onMessage = (m: CircleMessage) => {
+      if (m.circleId !== circleId) return;
+      client.setQueryData<InfiniteData<CirclePage>>(key, (d) =>
+        d ? { ...d, pages: d.pages.map((p, i) => (i === 0 ? { ...p, messages: [m, ...p.messages.filter((x) => x.id !== m.id)] } : p)) } : d,
+      );
+    };
+    const onDeleted = ({ id }: { id: string }) =>
+      client.setQueryData<InfiniteData<CirclePage>>(key, (d) => (d ? { ...d, pages: d.pages.map((p) => ({ ...p, messages: p.messages.filter((x) => x.id !== id) })) } : d));
+    if (s.connected) join();
+    s.on("connect", join);
+    s.on("circle_message", onMessage);
+    s.on("circle_message_deleted", onDeleted);
+    return () => {
+      s.emit("leave", { room });
+      s.off("connect", join);
+      s.off("circle_message", onMessage);
+      s.off("circle_message_deleted", onDeleted);
+    };
+  }, [enabled, circleId, client, key]);
+}

@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // "Explore" was renamed "Topics"; keep old links working.
+  async redirects() {
+    return [{ source: "/explore", destination: "/topics", permanent: true }];
+  },
   async headers() {
     return [
       {

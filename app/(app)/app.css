@@ -274,3 +274,12 @@ html:has(.fx), body:has(.fx) { background: #000; }
 .fx-count { display: inline-grid; overflow: hidden; height: 16px; line-height: 16px; }
 .fx-stage__media { cursor: pointer; user-select: none; -webkit-user-select: none; }
 @media (max-width: 720px) { .fx-toasts { bottom: 76px; } .fx-panelwrap { position: fixed; inset: auto 0 60px 0; z-index: 30; height: auto; } }
+
+/* ------------------------------------------------------------- circles ---- */
+.fx-circle-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px rgba(255,255,255,.06); }
+.fx-dot-new { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.fx-list-row span.fx-muted { display: block; font-size: 14px; }
+.fx-pick { border: 0; background: none; cursor: pointer; width: 100%; font: inherit; color: inherit; }
+.fx-pick.is-on { background: rgba(236,88,0,.12); }
+.fx-pick__check { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; }
+.fx-pick.is-on .fx-pick__check { background: var(--accent); border-color: var(--accent); color: #fff; }

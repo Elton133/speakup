@@ -24,7 +24,7 @@ export default function FollowingPage() {
         <>
           <h2>Nobody to show yet.</h2>
           <p className="fx-muted">Follow people from their profiles and their posts will appear here, newest first.</p>
-          <Link className="fx-btn fx-btn--primary" href="/explore">Find people to follow</Link>
+          <Link className="fx-btn fx-btn--primary" href="/topics">Find people to follow</Link>
         </>
       }
     />

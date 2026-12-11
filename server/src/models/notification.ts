@@ -7,6 +7,8 @@ export const NOTIFICATION_TYPES = [
   "mention",
   "follow",
   "forum_invite",
+  "circle_invite",
+  "circle_message",
   "forum_role",
   "channel_update",
   "daily",
