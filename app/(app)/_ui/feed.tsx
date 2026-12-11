@@ -120,7 +120,7 @@ export function Feed({
               <h2>You&apos;re all caught up.</h2>
               <p className="fx-muted">That&apos;s everything worth showing you right now. Come back later, or look around.</p>
               <div className="fx-row">
-                <Link className="fx-btn fx-btn--primary" href="/explore">Explore topics</Link>
+                <Link className="fx-btn fx-btn--primary" href="/topics">Browse topics</Link>
                 <Link className="fx-btn" href="/forums">Visit forums</Link>
               </div>
             </div>
@@ -212,7 +212,7 @@ function Slide({ post, active, onComments }: { post: Post; active: boolean; onCo
             </motion.p>
           ) : null}
           <div className="fx-caption__meta">
-            {post.topic ? <Link href={`/explore?topic=${encodeURIComponent(post.topic)}`} className="fx-chip">#{post.topic}</Link> : null}
+            {post.topic ? <Link href={`/topics?topic=${encodeURIComponent(post.topic)}`} className="fx-chip">#{post.topic}</Link> : null}
             {post.reason ? <span className="fx-reason">{post.reason}</span> : null}
           </div>
         </motion.div>

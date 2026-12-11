@@ -29,7 +29,7 @@ export function Sidebar() {
 
   const items = [
     { href: "/", label: "For You", icon: HomeIcon },
-    { href: "/explore", label: "Explore", icon: CompassIcon },
+    { href: "/topics", label: "Topics", icon: CompassIcon },
     { href: "/following", label: "Following", icon: UsersIcon, auth: true },
     { href: "/forums", label: "Forums", icon: ForumIcon },
     { href: "/create", label: "Post", icon: PlusIcon, auth: true },

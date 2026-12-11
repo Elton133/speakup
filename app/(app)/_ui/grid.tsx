@@ -7,7 +7,7 @@ import type { Post } from "../../lib/types";
 import { PostVisual, compact } from "./post-bits";
 import { HeartIcon } from "./icons";
 
-/** A grid of post tiles, as on Explore, profiles and search. */
+/** A grid of post tiles, as on Topics, profiles and search. */
 export function PostGrid({ posts }: { posts: Post[] }) {
   return (
     <div className="fx-grid">

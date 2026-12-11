@@ -7,7 +7,7 @@ import { PostGrid } from "../_ui/grid";
 
 const TOPICS = ["Identity", "Culture", "Family", "Media", "Faith", "Purpose", "Mental health", "Grief", "School", "Music", "Prayer", "Relationships"];
 
-function Explore() {
+function Topics() {
   const router = useRouter();
   const topic = useSearchParams().get("topic");
   const query = useExplore(topic);
@@ -15,11 +15,11 @@ function Explore() {
 
   return (
     <div className="fx-page">
-      <h1>Explore</h1>
+      <h1>Topics</h1>
       <div className="fx-chips" role="tablist">
-        <button className={`fx-chip ${!topic ? "is-on" : ""}`} onClick={() => router.push("/explore")}>All</button>
+        <button className={`fx-chip ${!topic ? "is-on" : ""}`} onClick={() => router.push("/topics")}>All</button>
         {TOPICS.map((t) => (
-          <button key={t} className={`fx-chip ${topic?.toLowerCase() === t.toLowerCase() ? "is-on" : ""}`} onClick={() => router.push(`/explore?topic=${encodeURIComponent(t)}`)}>
+          <button key={t} className={`fx-chip ${topic?.toLowerCase() === t.toLowerCase() ? "is-on" : ""}`} onClick={() => router.push(`/topics?topic=${encodeURIComponent(t)}`)}>
             {t}
           </button>
         ))}
@@ -36,10 +36,10 @@ function Explore() {
   );
 }
 
-export default function ExplorePage() {
+export default function TopicsPage() {
   return (
     <Suspense fallback={<div className="fx-spinner" />}>
-      <Explore />
+      <Topics />
     </Suspense>
   );
 }

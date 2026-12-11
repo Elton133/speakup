@@ -37,7 +37,7 @@ function Search() {
           <h2>Topics</h2>
           <div className="fx-chips">
             {r.topics.map((t) => (
-              <Link key={t.topic} className="fx-chip" href={`/explore?topic=${encodeURIComponent(t.topic)}`}>#{t.topic} · {t.count}</Link>
+              <Link key={t.topic} className="fx-chip" href={`/topics?topic=${encodeURIComponent(t.topic)}`}>#{t.topic} · {t.count}</Link>
             ))}
           </div>
         </>

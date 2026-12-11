@@ -45,7 +45,7 @@ export default function PostPage() {
             <span className="fx-list-row" style={{ padding: 0 }}><Avatar author={null} size={44} /><strong>Anonymous</strong></span>
           )}
           {p.media.length && p.body ? <p style={{ margin: 0, lineHeight: 1.5 }}>{p.body}</p> : null}
-          {p.topic ? <Link className="fx-chip" style={{ justifySelf: "start" }} href={`/explore?topic=${encodeURIComponent(p.topic)}`}>#{p.topic}</Link> : null}
+          {p.topic ? <Link className="fx-chip" style={{ justifySelf: "start" }} href={`/topics?topic=${encodeURIComponent(p.topic)}`}>#{p.topic}</Link> : null}
           <div className="fx-postpage__actions">
             <ActionRail post={p} onComments={() => document.querySelector<HTMLInputElement>(".fx-composer input")?.focus()} />
           </div>
