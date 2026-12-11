@@ -1,0 +1,53 @@
+/* Sign-in, sign-up, parent consent and invite pages: one centred card. */
+.acct {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 48px var(--gutter);
+  background: var(--bg);
+}
+.acct__card {
+  width: 100%;
+  max-width: 420px;
+  display: grid;
+  gap: 20px;
+}
+.acct__brand { font-weight: 700; font-size: 15px; color: var(--text-2); text-decoration: none; }
+.acct h1 { font-size: clamp(28px, 4vw, 36px); line-height: 1.1; letter-spacing: -0.02em; margin: 0; }
+.acct p { color: var(--text-2); line-height: 1.5; margin: 0; }
+.acct form { display: grid; gap: 14px; }
+.acct label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; color: var(--text); }
+.acct input,
+.acct select {
+  height: 50px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line);
+  font: inherit;
+  font-size: 16px;
+  background: var(--surface);
+  color: var(--text);
+}
+.acct input:focus,
+.acct select:focus { outline: none; border-color: var(--accent); }
+.acct__button {
+  height: 52px;
+  border: 0;
+  border-radius: 26px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--accent);
+  color: #fff;
+}
+.acct__button:hover { background: var(--accent-hover); }
+.acct__button:disabled { opacity: 0.6; cursor: default; }
+.acct__button--quiet { background: var(--line); color: var(--text); }
+.acct__button--quiet:hover { background: #dedede; }
+.acct__row { display: flex; gap: 12px; }
+.acct__row > * { flex: 1; }
+.acct__error { color: #c0272d; font-size: 14px; }
+.acct__switch { font-size: 14px; color: var(--text-2); text-align: center; }
+.acct__switch a { color: var(--accent-ink); font-weight: 600; }
+.acct__note { font-size: 13px; color: var(--text-3); }

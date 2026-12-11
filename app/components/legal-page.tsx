@@ -20,7 +20,7 @@ export function LegalPage({
         <Link href="/" aria-label="SpeakUp home">
           <BrandLogo />
         </Link>
-        <Link href="/community">Community ↗</Link>
+        <Link href="/">Home ↗</Link>
       </header>
       <article>
         <p className="legal-eyebrow">{eyebrow}</p>

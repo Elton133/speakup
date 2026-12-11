@@ -1,199 +1,230 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
-import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
-import { loadOutreachEvents, requestOutreachPlace, withdrawOutreachRequest } from "@/api/community";
+import { useLocalSearchParams } from "expo-router";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useOutreachEvents, useVolunteer } from "@/api/account";
 import { AppText as Text } from "@/components/app-text";
-import { ScreenBackground } from "@/components/screen-background";
-import { radius, spacing, type, useColors } from "@/theme";
+import { AppTextInput } from "@/components/app-text-input";
+import { PinHeader } from "@/components/pin-ui";
+import { errorText, useToast } from "@/components/toast";
+import { pin } from "@/theme/pin";
+
+const ORANGE = "#EC5800";
 
 export default function OutreachDetailScreen() {
-  const c = useColors();
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const queryClient = useQueryClient();
-  const events = useQuery({ queryKey: ["outreach-events"], queryFn: loadOutreachEvents });
+  const events = useOutreachEvents();
+  const volunteer = useVolunteer(id);
   const event = events.data?.find((item) => item.id === id);
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
-  const join = useMutation({
-    mutationFn: () =>
-      requestOutreachPlace({
-        eventId: id,
-        emergencyContactName: contactName,
-        emergencyContactPhone: contactPhone,
-      }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["outreach-events"] });
-      Alert.alert("Request received", "The outreach team will confirm the place privately.");
-    },
-    onError: (error) =>
-      Alert.alert(
-        "Could not request a place",
-        error instanceof Error ? error.message : "Please try again.",
+  const join = {
+    isPending: volunteer.isPending,
+    mutate: () =>
+      volunteer.mutate(
+        { emergencyContactName: contactName, emergencyContactPhone: contactPhone },
+        {
+          onSuccess: () =>
+            toast({
+              title: "Request received",
+              detail: "The outreach team will confirm the place privately.",
+              tone: "success",
+            }),
+          onError: (error) =>
+            toast({ title: "Could not request a place", detail: errorText(error), tone: "error" }),
+        },
       ),
-  });
-  const withdraw = useMutation({
-    mutationFn: () => withdrawOutreachRequest(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["outreach-events"] }),
-  });
+  };
+  const withdraw = { isPending: volunteer.isPending, mutate: () => volunteer.mutate(null) };
   if (!event)
     return (
-      <ScreenBackground>
-        <View
-          style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl }}
-        >
-          <Text selectable style={[type.body, { color: c.grey }]}>
+      <View style={{ flex: 1, backgroundColor: pin.bg }}>
+        <PinHeader title="Outreach" />
+        <View style={styles.missing}>
+          <Text selectable style={[styles.body, { textAlign: "center" }]}>
             {events.isLoading ? "Loading outreach…" : "This outreach is not available."}
           </Text>
         </View>
-      </ScreenBackground>
+      </View>
     );
   const hasRequest = Boolean(event.volunteerStatus);
+  const invalid = contactName.trim().length < 2 || contactPhone.trim().length < 5;
+  const sendDisabled = join.isPending || invalid;
   return (
-    <ScreenBackground>
+    <View style={{ flex: 1, backgroundColor: pin.bg }}>
+      <PinHeader title="Outreach" />
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: spacing.lg, paddingBottom: 90, gap: spacing.xl }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingBottom: insets.bottom + 40,
+          gap: 28,
+        }}
       >
-        <Pressable onPress={() => router.back()}>
-          <Text style={{ color: c.ink, fontWeight: "800" }}>Back</Text>
-        </Pressable>
-        <View style={{ gap: spacing.sm }}>
-          <Text style={[type.caption, { color: c.signal, fontWeight: "800", letterSpacing: 1.2 }]}>
-            {event.status.toUpperCase()}
+        <View style={{ gap: 8, paddingTop: 8 }}>
+          <Text style={[styles.eyebrow, event.status === "completed" && { color: pin.muted }]}>
+            {event.status === "completed" ? "Completed" : "Confirmed"}
           </Text>
-          <Text selectable style={[type.display, { color: c.ink }]}>
+          <Text selectable accessibilityRole="header" style={styles.display}>
             {event.title}
           </Text>
-          <Text selectable style={[type.body, { color: c.grey }]}>
+          <Text selectable style={styles.body}>
             {event.summary}
           </Text>
         </View>
-        <View
-          style={{
-            padding: spacing.lg,
-            gap: spacing.sm,
-            borderRadius: radius.lg,
-            backgroundColor: c.cardWarm,
-            borderWidth: 1,
-            borderColor: c.line,
-          }}
-        >
-          <Text style={{ color: c.ink, fontWeight: "800" }}>{event.partnerName}</Text>
-          <Text selectable style={[type.body, { color: c.charcoal }]}>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>{event.partnerName}</Text>
+          <Text selectable style={styles.bodyText}>
             {event.publicLocation}
           </Text>
-          <Text selectable style={[type.caption, { color: c.grey }]}>
+          <Text selectable style={styles.caption}>
             {event.safeguardingNote}
           </Text>
         </View>
+
         {event.needs.length ? (
-          <View style={{ gap: spacing.sm }}>
-            <Text style={{ color: c.ink, fontSize: 19, fontWeight: "800" }}>
+          <View style={{ gap: 10 }}>
+            <Text accessibilityRole="header" style={styles.section}>
               What the partner requested
             </Text>
             {event.needs.map((need) => (
-              <View key={need} style={{ flexDirection: "row", gap: spacing.sm }}>
-                <Text style={{ color: c.signal }}>•</Text>
-                <Text selectable style={[type.body, { flex: 1, color: c.charcoal }]}>
+              <View key={need} style={{ flexDirection: "row", gap: 10 }}>
+                <View style={styles.bullet} />
+                <Text selectable style={[styles.body, { flex: 1 }]}>
                   {need}
                 </Text>
               </View>
             ))}
           </View>
         ) : null}
+
         {hasRequest ? (
-          <View style={{ gap: spacing.md }}>
-            <Text selectable style={[type.body, { color: c.ink }]}>
+          <View style={{ gap: 14 }}>
+            <Text selectable style={styles.bodyText}>
               Your volunteer status:{" "}
-              <Text style={{ fontWeight: "800" }}>{event.volunteerStatus}</Text>
+              <Text style={{ fontWeight: "600", color: ORANGE }}>{event.volunteerStatus}</Text>
             </Text>
             {["requested", "waitlisted"].includes(event.volunteerStatus || "") ? (
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Withdraw request"
+                accessibilityState={{ disabled: withdraw.isPending }}
                 disabled={withdraw.isPending}
                 onPress={() => withdraw.mutate()}
-                style={{
-                  minHeight: 52,
-                  borderRadius: radius.full,
-                  borderWidth: 1,
-                  borderColor: c.line,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+                style={({ pressed }) => [
+                  styles.button,
+                  styles.outlined,
+                  (pressed || withdraw.isPending) && { opacity: 0.6 },
+                ]}
               >
-                <Text style={{ color: c.ink, fontWeight: "800" }}>Withdraw request</Text>
+                <Text style={styles.buttonLabel}>Withdraw request</Text>
               </Pressable>
             ) : null}
           </View>
         ) : event.status === "confirmed" ? (
-          <View style={{ gap: spacing.md }}>
-            <Text style={{ color: c.ink, fontSize: 19, fontWeight: "800" }}>
+          <View style={{ gap: 12 }}>
+            <Text accessibilityRole="header" style={styles.section}>
               Request a volunteer place
             </Text>
-            <TextInput
+            <AppTextInput
               value={contactName}
+              textContentType="name"
+              autoComplete="name"
+              autoCapitalize="words"
+              accessibilityLabel="Emergency contact name"
               onChangeText={setContactName}
               placeholder="Emergency contact name"
-              placeholderTextColor={c.grey}
-              style={{
-                minHeight: 52,
-                paddingHorizontal: spacing.md,
-                borderRadius: radius.md,
-                borderWidth: 1,
-                borderColor: c.line,
-                backgroundColor: c.white,
-                color: c.ink,
-                fontFamily: "GoogleSansFlex",
-              }}
+              placeholderTextColor={pin.muted}
+              selectionColor={ORANGE}
+              keyboardAppearance="dark"
+              style={styles.input}
             />
-            <TextInput
+            <AppTextInput
               value={contactPhone}
               onChangeText={setContactPhone}
               keyboardType="phone-pad"
+              textContentType="telephoneNumber"
+              autoComplete="tel"
+              accessibilityLabel="Emergency contact phone"
               placeholder="Emergency contact phone"
-              placeholderTextColor={c.grey}
-              style={{
-                minHeight: 52,
-                paddingHorizontal: spacing.md,
-                borderRadius: radius.md,
-                borderWidth: 1,
-                borderColor: c.line,
-                backgroundColor: c.white,
-                color: c.ink,
-                fontFamily: "GoogleSansFlex",
-              }}
+              placeholderTextColor={pin.muted}
+              selectionColor={ORANGE}
+              keyboardAppearance="dark"
+              style={styles.input}
             />
-            <Text selectable style={[type.caption, { color: c.grey }]}>
+            <Text selectable style={styles.caption}>
               By requesting a place, you agree to the safeguarding code. Your emergency contact is
               visible only to authorized outreach leaders.
             </Text>
             <Pressable
-              disabled={
-                join.isPending || contactName.trim().length < 2 || contactPhone.trim().length < 5
-              }
+              accessibilityRole="button"
+              accessibilityLabel="Acknowledge and request"
+              accessibilityState={{ disabled: sendDisabled }}
+              disabled={sendDisabled}
               onPress={() => join.mutate()}
-              style={({ pressed }) => ({
-                minHeight: 54,
-                borderRadius: radius.full,
-                backgroundColor: c.fill,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity:
-                  pressed ||
-                  join.isPending ||
-                  contactName.trim().length < 2 ||
-                  contactPhone.trim().length < 5
-                    ? 0.5
-                    : 1,
-              })}
+              style={({ pressed }) => [
+                styles.button,
+                { backgroundColor: ORANGE, marginTop: 4 },
+                (pressed || sendDisabled) && { opacity: 0.5 },
+              ]}
             >
-              <Text style={{ color: c.onFill, fontWeight: "800" }}>
+              <Text style={styles.buttonLabel}>
                 {join.isPending ? "Sending request…" : "Acknowledge and request"}
               </Text>
             </Pressable>
           </View>
         ) : null}
       </ScrollView>
-    </ScreenBackground>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  missing: { flex: 1, alignItems: "center", justifyContent: "center", padding: 32 },
+  eyebrow: { color: ORANGE, fontSize: 13, fontWeight: "600" },
+  display: {
+    color: pin.text,
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: "600",
+    letterSpacing: -0.3,
+  },
+  body: { color: pin.muted, fontSize: 15, lineHeight: 22 },
+  bodyText: { color: pin.text, fontSize: 15, lineHeight: 22 },
+  caption: { color: pin.muted, fontSize: 13, lineHeight: 18 },
+  card: {
+    padding: 20,
+    gap: 8,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    backgroundColor: pin.card,
+  },
+  cardTitle: { color: pin.text, fontSize: 17, fontWeight: "600" },
+  section: { color: pin.text, fontSize: 18, fontWeight: "600" },
+  bullet: { width: 6, height: 6, borderRadius: 3, marginTop: 8, backgroundColor: ORANGE },
+  input: {
+    height: 52,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    borderWidth: 1.5,
+    borderColor: pin.hairline,
+    color: pin.text,
+    fontSize: 16,
+    fontFamily: "GoogleSansFlex",
+  },
+  button: {
+    height: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 16,
+    borderCurve: "continuous",
+  },
+  outlined: { borderWidth: 1.5, borderColor: pin.hairline },
+  buttonLabel: { color: pin.text, fontSize: 17, fontWeight: "600" },
+});

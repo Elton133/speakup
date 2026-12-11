@@ -1,87 +1,62 @@
-import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
-import { useQuery } from "@tanstack/react-query";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { router } from "expo-router";
-import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
-import { loadOutreachEvents, type OutreachEvent } from "@/api/community";
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useOutreachEvents, type OutreachEvent } from "@/api/account";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
-import { ScreenBackground } from "@/components/screen-background";
-import { radius, spacing, type, useColors } from "@/theme";
+import { PinHeader } from "@/components/pin-ui";
+import { EmptyState, ListState, SkeletonList } from "@/components/screen-state";
+import { pin } from "@/theme/pin";
+
+const ORANGE = "#EC5800";
 
 export default function OutreachScreen() {
-  const c = useColors();
-  const events = useQuery({ queryKey: ["outreach-events"], queryFn: loadOutreachEvents });
+  const insets = useSafeAreaInsets();
+  const events = useOutreachEvents();
   return (
-    <ScreenBackground>
+    <View style={{ flex: 1, backgroundColor: pin.bg }}>
+      <PinHeader title="Outreach" />
       <FlatList<OutreachEvent>
         data={events.data || []}
         keyExtractor={(item) => item.id}
-        contentInsetAdjustmentBehavior="automatic"
-        refreshing={events.isRefetching}
-        onRefresh={events.refetch}
+        contentInsetAdjustmentBehavior="never"
+        refreshControl={
+          <RefreshControl
+            refreshing={events.isRefetching}
+            onRefresh={events.refetch}
+            tintColor={pin.muted}
+          />
+        }
         contentContainerStyle={{
-          padding: spacing.lg,
-          paddingBottom: 90,
-          gap: spacing.md,
+          paddingHorizontal: 16,
+          paddingBottom: insets.bottom + 32,
+          gap: 12,
           flexGrow: 1,
         }}
         ListHeaderComponent={
-          <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
-            <Pressable
-              accessibilityLabel="Go back"
-              onPress={() => router.back()}
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: radius.full,
-                backgroundColor: c.white,
-                borderWidth: 1,
-                borderColor: c.line,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon icon={ArrowLeft01Icon} />
-            </Pressable>
-            <Text
-              style={[type.caption, { color: c.signal, fontWeight: "800", letterSpacing: 1.2 }]}
-            >
-              OUTREACH
-            </Text>
-            <Text selectable style={[type.display, { color: c.ink }]}>
+          <View style={{ gap: 8, paddingTop: 8, paddingBottom: 12 }}>
+            <Text selectable accessibilityRole="header" style={styles.display}>
               Show up where light is needed.
             </Text>
-            <Text selectable style={[type.body, { color: c.grey }]}>
+            <Text selectable style={styles.body}>
               Places are limited because service must stay safe, prepared, and useful.
             </Text>
           </View>
         }
         ListEmptyComponent={
-          <View
-            style={{
-              flex: 1,
-              alignItems: "center",
-              justifyContent: "center",
-              gap: spacing.sm,
-              padding: spacing.xl,
-            }}
-          >
-            {events.isLoading ? (
-              <ActivityIndicator color={c.ink} />
-            ) : (
-              <>
-                <Text
-                  selectable
-                  style={{ color: c.ink, fontSize: 20, fontWeight: "800", textAlign: "center" }}
-                >
-                  Preparation is happening quietly.
-                </Text>
-                <Text selectable style={[type.body, { color: c.grey, textAlign: "center" }]}>
-                  Confirmed opportunities appear after the partner and safeguarding plan are ready.
-                </Text>
-              </>
-            )}
-          </View>
+          <ListState
+            isLoading={events.isLoading}
+            error={events.error}
+            onRetry={events.refetch}
+            skeleton={<SkeletonList rows={4} />}
+            empty={
+              <EmptyState
+                title="Preparation is happening quietly."
+                detail="Confirmed opportunities appear after the partner and safeguarding plan are ready."
+              />
+            }
+          />
         }
         renderItem={({ item }) => {
           const date = item.startsAt
@@ -90,55 +65,61 @@ export default function OutreachScreen() {
                 timeStyle: "short",
               }).format(new Date(item.startsAt))
             : "Date being confirmed";
+          const done = item.status === "completed";
           return (
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={item.title}
               onPress={() => router.push({ pathname: "/outreach/[id]", params: { id: item.id } })}
-              style={({ pressed }) => ({
-                padding: spacing.lg,
-                gap: spacing.md,
-                borderRadius: radius.lg,
-                borderCurve: "continuous",
-                backgroundColor: c.white,
-                borderWidth: 1,
-                borderColor: c.line,
-                opacity: pressed ? 0.72 : 1,
-              })}
+              style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-                <Text
-                  style={[
-                    type.caption,
-                    {
-                      flex: 1,
-                      color: item.status === "completed" ? c.grey : c.signal,
-                      fontWeight: "800",
-                    },
-                  ]}
-                >
-                  {item.status.toUpperCase()}
+              <View style={styles.top}>
+                <Text style={[styles.status, { color: done ? pin.muted : ORANGE }]}>
+                  {done ? "Completed" : "Confirmed"}
                 </Text>
-                <Icon icon={ArrowRight01Icon} size={17} color={c.grey} />
+                <Icon icon={ArrowRight01Icon} size={20} color={pin.muted} strokeWidth={1.8} />
               </View>
-              <Text
-                selectable
-                style={{ color: c.ink, fontFamily: "Flexing", fontSize: 27, lineHeight: 30 }}
-              >
+              <Text selectable style={styles.title}>
                 {item.title}
               </Text>
-              <Text selectable numberOfLines={3} style={[type.body, { color: c.grey }]}>
+              <Text selectable numberOfLines={3} style={styles.body}>
                 {item.summary}
               </Text>
-              <View style={{ height: 1, backgroundColor: c.line }} />
-              <Text selectable style={[type.caption, { color: c.charcoal, fontWeight: "700" }]}>
+              <View style={styles.rule} />
+              <Text selectable style={styles.meta}>
                 {date} · {item.publicLocation}
               </Text>
-              <Text style={[type.caption, { color: c.grey }]}>
+              <Text style={styles.caption}>
                 {item.volunteerCount} of {item.capacity} places requested
               </Text>
             </Pressable>
           );
         }}
       />
-    </ScreenBackground>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  display: {
+    color: pin.text,
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: "600",
+    letterSpacing: -0.3,
+  },
+  body: { color: pin.muted, fontSize: 15, lineHeight: 22 },
+  card: {
+    padding: 20,
+    gap: 10,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    backgroundColor: pin.card,
+  },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  status: { fontSize: 13, fontWeight: "600" },
+  title: { color: pin.text, fontSize: 20, lineHeight: 26, fontWeight: "600" },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: "#2A2A27", marginVertical: 2 },
+  meta: { color: pin.text, fontSize: 13, fontWeight: "500" },
+  caption: { color: pin.muted, fontSize: 13 },
+});

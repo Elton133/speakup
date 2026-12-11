@@ -1,0 +1,541 @@
+import { trackPost } from "@/api/events";
+import {
+  Bookmark02Icon,
+  ChartBarLineIcon,
+  Comment01Icon,
+  Delete02Icon,
+  FavouriteIcon,
+  Flag02Icon,
+  HelpCircleIcon,
+  PencilEdit02Icon,
+  Image01Icon,
+  Message01Icon,
+  MoreHorizontalIcon,
+  Link01Icon,
+  SentIcon,
+  SparklesIcon,
+  TelegramIcon,
+  UserAdd01Icon,
+  UserCheck01Icon,
+  ViewOffSlashIcon,
+  WhatsappIcon,
+  InstagramIcon,
+} from "@hugeicons/core-free-icons";
+import { Image } from "expo-image";
+import { router, type Href } from "expo-router";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { AppText as Text } from "@/components/app-text";
+import { Icon } from "@/components/icon";
+import { LikeHeart } from "@/components/like-heart";
+import { PinSheet } from "@/components/pin-sheet";
+import { ReportSheet } from "@/components/report-sheet";
+import { ShareCardSurface, postUrl, useShareCard } from "@/components/share-card";
+import { toShareablePost } from "@/components/shareable-post-card";
+import { errorText, useToast } from "@/components/toast";
+import { useDeletePost, useToggleLike, useToggleSave } from "@/api/posts";
+import { useProfile, useToggleFollow } from "@/api/users";
+import { sendFeedback } from "@/api/feedback";
+import type { ApiAuthor, ApiPost } from "@/api/types";
+import { Clipboard } from "@/lib/optional-native";
+import { pin, tileColorFor } from "@/theme/pin";
+
+type IconType = ComponentProps<typeof Icon>["icon"];
+
+/* ----------------------------------------------------------- shared ---- */
+
+function BigButton({
+  icon,
+  label,
+  filled,
+  onPress,
+  leading,
+}: {
+  icon: IconType;
+  label: string;
+  filled?: boolean;
+  onPress: () => void;
+  /** Replaces the icon, e.g. the animated like heart. */
+  leading?: ReactNode;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.bigButton, pressed && { opacity: 0.75 }]}
+    >
+      {leading ?? <Icon icon={icon} size={20} color={pin.text} strokeWidth={1.7} filled={filled} />}
+      <Text style={styles.bigLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Row({ icon, label, onPress }: { icon: IconType; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
+    >
+      <Icon icon={icon} size={22} color={pin.text} strokeWidth={1.6} />
+      <Text style={styles.rowLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** The small card that floats over the sheet's top edge. */
+function Preview({ post }: { post: ApiPost }) {
+  const photo = post.media.find((m) => m.kind === "photo" || m.posterUrl);
+  const color = tileColorFor(post.id);
+  if (photo) {
+    return (
+      <Image
+        source={{ uri: photo.kind === "photo" ? photo.url : (photo.posterUrl ?? undefined) }}
+        alt=""
+        contentFit="cover"
+        style={styles.preview}
+      />
+    );
+  }
+  return (
+    <View style={[styles.preview, { backgroundColor: color.bg, padding: 12 }]}>
+      <Text
+        numberOfLines={7}
+        style={{ color: color.fg, fontSize: 11, lineHeight: 15, fontWeight: "700" }}
+      >
+        {post.body}
+      </Text>
+    </View>
+  );
+}
+
+function FollowRow({ author }: { author: ApiAuthor }) {
+  const profile = useProfile(author.handle);
+  const follow = useToggleFollow();
+  const following = Boolean(profile.data?.viewer?.isFollowing);
+  return (
+    <Row
+      icon={following ? UserCheck01Icon : UserAdd01Icon}
+      label={following ? `Following ${author.displayName}` : `Follow ${author.displayName}`}
+      onPress={() => follow.mutate({ userId: author.id, handle: author.handle, on: !following })}
+    />
+  );
+}
+
+/* ----------------------------------------------------- post actions ---- */
+
+export function PostActionsSheet({
+  post,
+  visible,
+  onClose,
+  variant = "feed",
+}: {
+  post: ApiPost | null;
+  visible: boolean;
+  onClose: () => void;
+  /** "detail" is the post page's menu: no big buttons, a Follow row instead. */
+  variant?: "feed" | "detail";
+}) {
+  const toast = useToast();
+  const like = useToggleLike();
+  const save = useToggleSave();
+  const remove = useDeletePost();
+  const [sharing, setSharing] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  // Kept after this sheet closes, so the report sheet still knows its post.
+  const [reported, setReported] = useState<ApiPost | null>(null);
+
+  const liked = Boolean(post?.viewer?.liked);
+  const saved = Boolean(post?.viewer?.saved);
+  const attribution = post?.author ? `Shared by ${post.author.displayName}` : "Shared anonymously";
+
+  function go(href: Href) {
+    onClose();
+    router.push(href);
+  }
+
+  function report() {
+    if (!post) return;
+    // One sheet at a time: this one slides away, then Report rises.
+    setReported(post);
+    onClose();
+    setTimeout(() => setReporting(true), 260);
+  }
+
+  return (
+    <>
+      <ShareSheet post={post} visible={sharing} onClose={() => setSharing(false)} />
+      <ReportSheet post={reported} visible={reporting} onClose={() => setReporting(false)} />
+      <PinSheet
+        visible={visible && Boolean(post)}
+        onClose={onClose}
+        accessory={post ? <Preview post={post} /> : undefined}
+      >
+        {post ? (
+          <View style={{ paddingHorizontal: 16 }}>
+            <Text style={styles.caption}>{attribution}</Text>
+
+            {variant === "detail" ? (
+              <View>
+                {post.author && !post.viewer?.isAuthor ? <FollowRow author={post.author} /> : null}
+                {post.viewer?.isAuthor ? null : (
+                  <Row
+                    icon={Flag02Icon}
+                    label="Report"
+                    onPress={report}
+                  />
+                )}
+              </View>
+            ) : (
+              <>
+                <View style={styles.bigRow}>
+                  <BigButton
+                    icon={FavouriteIcon}
+                    label={liked ? "Liked" : "Like"}
+                    leading={<LikeHeart liked={liked} size={20} />}
+                    onPress={() => like.mutate({ post, on: !liked })}
+                  />
+                  <BigButton
+                    icon={Comment01Icon}
+                    label="Reply"
+                    onPress={() => go({ pathname: "/post/[id]", params: { id: post.id } })}
+                  />
+                </View>
+
+                <View style={{ paddingTop: 6 }}>
+                  <Row
+                    icon={SparklesIcon}
+                    label="See more like this"
+                    onPress={() => {
+                      sendFeedback(post.id, "more");
+                      onClose();
+                    }}
+                  />
+                  <Row
+                    icon={ViewOffSlashIcon}
+                    label="See less like this"
+                    onPress={() => {
+                      sendFeedback(post.id, "less");
+                      onClose();
+                    }}
+                  />
+                  <Row
+                    icon={Bookmark02Icon}
+                    label={saved ? "Remove from saved" : "Save"}
+                    onPress={() => {
+                      save.mutate({ post, on: !saved });
+                      onClose();
+                      toast({ title: saved ? "Removed from saved." : "Saved.", tone: "success" });
+                    }}
+                  />
+                  <Row
+                    icon={SentIcon}
+                    label="Share"
+                    onPress={() => {
+                      // One sheet at a time: this one slides away, then Share rises.
+                      onClose();
+                      setTimeout(() => setSharing(true), 260);
+                    }}
+                  />
+                  {post.viewer?.isAuthor ? (
+                    <Row
+                      icon={Delete02Icon}
+                      label={remove.isPending ? "Deleting…" : "Delete"}
+                      onPress={() => {
+                        if (remove.isPending) return;
+                        remove.mutate(post, {
+                          onSuccess: () => {
+                            onClose();
+                            toast({ title: "Post deleted.", tone: "success" });
+                          },
+                          onError: (error) =>
+                            toast({
+                              title: "Could not delete",
+                              detail: errorText(error),
+                              tone: "error",
+                            }),
+                        });
+                      }}
+                    />
+                  ) : (
+                    <Row
+                      icon={Flag02Icon}
+                      label="Report"
+                      onPress={report}
+                    />
+                  )}
+                </View>
+              </>
+            )}
+          </View>
+        ) : null}
+      </PinSheet>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------ share ---- */
+
+const SHARE_TARGETS = [
+  { key: "whatsapp", label: "WhatsApp", icon: WhatsappIcon, bg: "#25D366" },
+  // Needs expo-clipboard in the build; hidden until then (lib/optional-native).
+  ...(Clipboard
+    ? [{ key: "copy", label: "Copy link", icon: Link01Icon, bg: pin.fill } as const]
+    : []),
+  { key: "messages", label: "Messages", icon: Message01Icon, bg: "#34C759" },
+  { key: "telegram", label: "Telegram", icon: TelegramIcon, bg: "#229ED9" },
+  { key: "image", label: "Post image", icon: Image01Icon, bg: "#EC5800" },
+  { key: "story", label: "Story", icon: InstagramIcon, bg: "#C13584" },
+  { key: "more", label: "More", icon: MoreHorizontalIcon, bg: pin.fill },
+] as const;
+
+/** The large card at the top of the share sheet. */
+function ShareCardPreview({ post }: { post: ApiPost }) {
+  const photo = post.media.find((m) => m.kind === "photo" || m.posterUrl);
+  const color = tileColorFor(post.id);
+  return (
+    <View style={styles.sharePreview}>
+      {photo ? (
+        <Image
+          source={{ uri: photo.kind === "photo" ? photo.url : (photo.posterUrl ?? undefined) }}
+          alt=""
+          contentFit="cover"
+          style={StyleSheet.absoluteFill}
+        />
+      ) : (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: color.bg, padding: 20, justifyContent: "center" },
+          ]}
+        >
+          <Text
+            style={{ color: color.fg, fontSize: 20, lineHeight: 25, fontWeight: "700" }}
+            numberOfLines={9}
+          >
+            {post.body}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Where a post can go. "More" is the system sheet, which also covers copying
+ * the link.
+ */
+export function ShareSheet({
+  post,
+  visible,
+  onClose,
+}: {
+  post: ApiPost | null;
+  visible: boolean;
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const card = useShareCard(post ? toShareablePost(post) : undefined);
+  const text = post ? `${post.body.slice(0, 200)}\n\n${postUrl(post.id)}` : "";
+
+  function openUrl(url: string, app: string) {
+    Linking.openURL(url).catch(() => toast({ title: `${app} isn't available on this device.` }));
+  }
+
+  function pick(key: (typeof SHARE_TARGETS)[number]["key"]) {
+    // Any share route counts: sharing is the strongest "others should see
+    // this" signal there is.
+    if (post) trackPost("share", post);
+    if (!post) return;
+    const encoded = encodeURIComponent(text);
+    if (key === "image") return card.shareCard();
+    if (key === "story") return card.shareStory();
+    if (key === "copy" && Clipboard) {
+      Clipboard.setStringAsync(postUrl(post.id)).catch(() => undefined);
+      onClose();
+      return toast({ title: "Link copied.", tone: "success" });
+    }
+    if (key === "messages") return openUrl(`sms:&body=${encoded}`, "Messages");
+    if (key === "whatsapp") return openUrl(`whatsapp://send?text=${encoded}`, "WhatsApp");
+    if (key === "telegram")
+      return openUrl(
+        `tg://msg_url?url=${encodeURIComponent(postUrl(post.id))}&text=${encodeURIComponent(post.body.slice(0, 200))}`,
+        "Telegram",
+      );
+    Share.share({ message: text, url: postUrl(post.id) }).catch(() => undefined);
+  }
+
+  return (
+    <PinSheet visible={visible && Boolean(post)} onClose={onClose} header={false} grabber>
+      {post ? (
+        <>
+          <ShareCardSurface
+            cardRef={card.cardRef}
+            storyRef={card.storyRef}
+            post={toShareablePost(post)}
+          />
+          <View style={{ alignItems: "center", paddingTop: 20, paddingBottom: 24 }}>
+            <ShareCardPreview post={post} />
+          </View>
+          <View style={styles.shareDivider} />
+          <Text accessibilityRole="header" style={styles.shareTitle}>
+            Share post link
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.shareRow}
+          >
+            {SHARE_TARGETS.map((target) => (
+              <Pressable
+                key={target.key}
+                accessibilityRole="button"
+                accessibilityLabel={`Share via ${target.label}`}
+                onPress={() => pick(target.key)}
+                style={({ pressed }) => [styles.shareItem, pressed && { opacity: 0.7 }]}
+              >
+                <View style={[styles.shareTile, { backgroundColor: target.bg }]}>
+                  <Icon icon={target.icon} size={28} color="#FFFFFF" strokeWidth={1.7} />
+                </View>
+                <Text numberOfLines={1} style={styles.shareLabel}>
+                  {(target.key === "image" && card.exportingFormat === "post") ||
+                  (target.key === "story" && card.exportingFormat === "story")
+                    ? "Preparing…"
+                    : target.label}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </>
+      ) : null}
+    </PinSheet>
+  );
+}
+
+/* ----------------------------------------------------------- create ---- */
+
+const CREATE_OPTIONS = [
+  { label: "Post", icon: PencilEdit02Icon, format: "Thought" },
+  { label: "Question", icon: HelpCircleIcon, format: "Question" },
+  { label: "Poll", icon: ChartBarLineIcon, format: "Poll" },
+] as const;
+
+export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  return (
+    <PinSheet visible={visible} onClose={onClose} title="Start creating now">
+      <View style={styles.createRow}>
+        {CREATE_OPTIONS.map((option) => (
+          <Pressable
+            key={option.label}
+            accessibilityRole="button"
+            accessibilityLabel={`Create a ${option.label.toLowerCase()}`}
+            onPress={() => {
+              onClose();
+              router.push({ pathname: "/create", params: { format: option.format } });
+            }}
+            style={({ pressed }) => [styles.createItem, pressed && { opacity: 0.75 }]}
+          >
+            <View style={styles.createTile}>
+              <Icon icon={option.icon} size={26} color={pin.text} strokeWidth={1.6} />
+            </View>
+            <Text style={styles.createLabel}>{option.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </PinSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  preview: {
+    width: 114,
+    height: 142,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    overflow: "hidden",
+  },
+  caption: {
+    marginTop: 18,
+    marginBottom: 20,
+    color: pin.text,
+    fontSize: 16,
+    textAlign: "center",
+  },
+  bigRow: { flexDirection: "row", gap: 6 },
+  bigButton: {
+    flex: 1,
+    height: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    backgroundColor: pin.fill,
+  },
+  bigLabel: { color: pin.text, fontSize: 15, fontWeight: "600" },
+  row: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 18,
+    paddingHorizontal: 8,
+  },
+  rowLabel: { color: pin.text, fontSize: 17, fontWeight: "500" },
+  createRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 18,
+    paddingTop: 16,
+    paddingBottom: 28,
+  },
+  createItem: { alignItems: "center", gap: 12 },
+  createTile: {
+    width: 64,
+    height: 64,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 22,
+    borderCurve: "continuous",
+    backgroundColor: pin.fill,
+  },
+  createLabel: { color: pin.text, fontSize: 15, fontWeight: "500" },
+  shareRow: {
+    flexGrow: 1,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingBottom: 12,
+  },
+  shareItem: { alignItems: "center", gap: 8, width: 64 },
+  shareTile: {
+    width: 60,
+    height: 60,
+    borderRadius: 18,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sharePreview: {
+    width: 210,
+    height: 300,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    borderWidth: 2,
+    borderColor: pin.text,
+  },
+  shareDivider: { height: StyleSheet.hairlineWidth, backgroundColor: "#3A3A36" },
+  shareTitle: {
+    color: pin.text,
+    fontSize: 17,
+    fontWeight: "600",
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 14,
+  },
+  shareLabel: { color: pin.text, fontSize: 12, fontWeight: "500", textAlign: "center" },
+});

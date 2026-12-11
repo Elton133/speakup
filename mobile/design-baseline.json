@@ -1,0 +1,179 @@
+{
+  "tool": "mobile-design-review",
+  "version": 1,
+  "date": "2026-09-19",
+  "pass": "static + partial live (iOS 26.5 sim, iPhone 17 Pro; navigation limited to launch screen — no tap automation available)",
+  "designScore": "B",
+  "slopScore": "A-",
+  "categories": {
+    "navigation": "B",
+    "screenAnatomy": "A",
+    "typography": "A-",
+    "colorTheming": "B+",
+    "surfaces": "A-",
+    "states": "B",
+    "interactionMotion": "C+",
+    "formsInput": "A-",
+    "performance": "A",
+    "copyContent": "A-"
+  },
+  "findings": [
+    {
+      "id": "FINDING-001",
+      "impact": "high",
+      "category": "navigation",
+      "summary": "Four screens unreachable: (tabs)/notices, discovery, beyond-walls, today-light",
+      "status": "partially-fixed"
+    },
+    {
+      "id": "FINDING-002",
+      "impact": "high",
+      "category": "colorTheming",
+      "summary": "Two parallel design systems (@/theme ember vs @/theme/social pastel); Icon bridges them with the wrong ink",
+      "status": "fixed"
+    },
+    {
+      "id": "FINDING-003",
+      "impact": "high",
+      "category": "states",
+      "summary": "No loading/empty/error/offline/refresh cycle outside notices.tsx",
+      "status": "partially-fixed"
+    },
+    {
+      "id": "FINDING-004",
+      "impact": "high",
+      "category": "interactionMotion",
+      "summary": "Alert.alert used 37x as the whole feedback layer (toasts, action sheets, validation)",
+      "tell": 32,
+      "status": "open"
+    },
+    {
+      "id": "FINDING-005",
+      "impact": "medium",
+      "category": "copyContent",
+      "summary": "Home and Explore hero cards link the same post with contradictory headlines and counts",
+      "tell": 33,
+      "status": "fixed"
+    },
+    {
+      "id": "FINDING-006",
+      "impact": "medium",
+      "category": "typography",
+      "summary": "type tokens unused by social screens; 29 distinct raw fontSize values, 53x at 12pt",
+      "status": "open"
+    },
+    {
+      "id": "FINDING-007",
+      "impact": "medium",
+      "category": "interactionMotion",
+      "summary": "97 bare Pressables, zero android_ripple, hitSlop on 12 of ~134 targets",
+      "tell": 35,
+      "status": "open"
+    },
+    {
+      "id": "FINDING-008",
+      "impact": "medium",
+      "category": "copyContent",
+      "summary": "notification-settings toggles persist nowhere; copy claims local storage",
+      "tell": 41,
+      "status": "open"
+    },
+    {
+      "id": "FINDING-009",
+      "impact": "medium",
+      "category": "surfaces",
+      "summary": "Two radius scales plus ~30 raw borderRadius literals duplicating token values",
+      "status": "open"
+    },
+    {
+      "id": "FINDING-010",
+      "impact": "medium",
+      "category": "navigation",
+      "summary": "headerShown:false globally; scripture screen's header config is inert",
+      "status": "fixed"
+    },
+    {
+      "id": "FINDING-016",
+      "impact": "medium",
+      "category": "formsInput",
+      "summary": "messages/[id] KAV has no keyboardVerticalOffset, no Android behavior, no keyboardShouldPersistTaps",
+      "tell": 20,
+      "status": "open"
+    },
+    {
+      "id": "FINDING-011",
+      "impact": "polish",
+      "category": "surfaces",
+      "summary": "Emoji in UI copy (explore.tsx:75, social-ui.tsx:528)",
+      "tell": 1,
+      "status": "fixed"
+    },
+    {
+      "id": "FINDING-012",
+      "impact": "polish",
+      "category": "surfaces",
+      "summary": "Stat triplet on profile",
+      "tell": 8,
+      "status": "open"
+    },
+    {
+      "id": "FINDING-013",
+      "impact": "polish",
+      "category": "surfaces",
+      "summary": "Trailing hairline on last settings row",
+      "status": "fixed"
+    },
+    {
+      "id": "FINDING-014",
+      "impact": "polish",
+      "category": "copyContent",
+      "summary": "Literal arrow glyph in 'Join →'",
+      "status": "fixed"
+    },
+    {
+      "id": "FINDING-015",
+      "impact": "polish",
+      "category": "colorTheming",
+      "summary": "Inline hex in create.tsx:207 and explore.tsx:292",
+      "tell": 6,
+      "status": "fixed"
+    },
+    {
+      "id": "FINDING-017",
+      "impact": "high",
+      "category": "screenAnatomy",
+      "summary": "ScreenView applied the top safe-area edge on Android only; with headerShown:false globally, six iOS screens drew their titles under the status bar",
+      "tell": 23,
+      "status": "fixed",
+      "evidence": "live screenshot: Speak title rendered as 'Sp2:29ak'"
+    },
+    {
+      "id": "FINDING-018",
+      "impact": "medium",
+      "category": "interactionMotion",
+      "summary": "Dead Reanimated CSS transition props on plain (non-animated) Pressables in post-card.tsx, in the invalid shorthand-string form",
+      "status": "fixed"
+    },
+    {
+      "id": "FINDING-019",
+      "impact": "medium",
+      "category": "colorTheming",
+      "summary": "post-card active-action tint is hardcoded rgba(242,0,60,.09), a stale red from the retired palette that matches no current token",
+      "status": "open"
+    },
+    {
+      "id": "FINDING-020",
+      "impact": "polish",
+      "category": "navigation",
+      "summary": "post/[id] renders a '< Conversation' text back link in content rather than relying on the header/back gesture",
+      "tell": 27,
+      "status": "open"
+    }
+  ],
+  "unverified": [
+    "Live pass reached the launch screen only: SpringBoard's 'Open in SpeakUp?' prompt blocks deep-link navigation and no tap automation was available (osascript lacks accessibility permission)",
+    "NOT verified on device: keyboard behavior, splash screen render, scroll perf, Dynamic Type scaling, Android edge-to-edge, dark mode",
+    "New splash assets NOT seen rendered — expo-splash-screen only shows correctly in a release build",
+    "Trunk Test not run per screen"
+  ]
+}

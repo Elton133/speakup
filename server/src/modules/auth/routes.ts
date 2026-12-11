@@ -1,0 +1,309 @@
+import { Router } from "express";
+import rateLimit from "../../lib/rate-limit.ts";
+import { trusted } from "mongoose";
+import { deviceSubjectOf } from "../feed/subject.ts";
+import { assertKidsSignupOpen, requestParentConsent } from "../kids/consent.ts";
+import { mergeGuestTaste } from "../feed/signals.ts";
+import { handler } from "../../lib/async-handler.ts";
+import { requireAuth } from "../../middleware/auth.ts";
+import { hashPassword, verifyPassword } from "../../lib/password.ts";
+import {
+  issueRefreshToken,
+  revokeAllSessions,
+  revokeSession,
+  rotateRefreshToken,
+  signAccessToken,
+} from "../../lib/tokens.ts";
+import { UserModel, ageGroupOf, isMinor, privateUser } from "../../models/user.ts";
+import {
+  PasswordResetModel,
+  createResetToken,
+  hashResetToken,
+} from "../../models/password-reset.ts";
+import { badRequest, conflict, unauthorized } from "../../lib/errors.ts";
+import { env } from "../../config/env.ts";
+import { logger } from "../../lib/logger.ts";
+import { passwordResetMail, sendMail } from "../../lib/mailer.ts";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  oauthSchema,
+  refreshSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "./schemas.ts";
+import { verifyAppleIdToken, verifyGoogleIdToken } from "./oauth.ts";
+import { resolveProviderUser } from "./link-identity.ts";
+
+export const authRouter = Router();
+
+// Per-IP, but deliberately tight. Credential stuffing is the attack these
+// endpoints actually see.
+const strict = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 20,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: { code: "rate_limited", message: "Too many attempts. Try again shortly." } },
+});
+
+authRouter.post(
+  "/register",
+  strict,
+  handler(async (req, res) => {
+    const input = registerSchema.parse(req.body);
+
+    // Checked here for a friendly message; the unique index is what actually
+    // prevents the duplicate under a concurrent second request.
+    if (ageGroupOf({ birthYear: input.birthYear }) === "kids") assertKidsSignupOpen();
+
+    const clash = await UserModel.findOne({
+      $or: [{ email: input.email.toLowerCase() }, { handle: input.handle.toLowerCase() }],
+    }).lean();
+    if (clash) throw conflict("That email or handle is already in use.");
+
+    const user = await UserModel.create({
+      email: input.email.toLowerCase(),
+      handle: input.handle.toLowerCase(),
+      handleDisplay: input.handle,
+      displayName: input.displayName,
+      passwordHash: await hashPassword(input.password),
+      birthYear: input.birthYear,
+      parentEmail: input.parentEmail ?? null,
+      // Teens start private: not suggested to strangers, not searchable.
+      isDiscoverable: !isMinor({ birthYear: input.birthYear }),
+    });
+    if (ageGroupOf(user) === "kids") await requestParentConsent(user);
+
+    const { token: refreshToken, sessionId } = await issueRefreshToken(
+      user.id as string,
+      req.get("user-agent") ?? undefined,
+    );
+
+    // A guest who signs in keeps the feed they trained while signed out.
+
+    const guest = deviceSubjectOf(req);
+
+    if (guest) void mergeGuestTaste(guest, user.id as string);
+    res.status(201).json({
+      user: privateUser(user),
+      accessToken: signAccessToken(user.id as string, sessionId),
+      refreshToken,
+    });
+  }),
+);
+
+authRouter.post(
+  "/login",
+  strict,
+  handler(async (req, res) => {
+    const input = loginSchema.parse(req.body);
+    const user = await UserModel.findOne({ email: input.email.toLowerCase(), deletedAt: null });
+
+    // Same error and roughly the same work whether the account exists or not,
+    // so this endpoint cannot be used to enumerate registered emails.
+    const ok =
+      user?.passwordHash != null && (await verifyPassword(input.password, user.passwordHash));
+    if (!user || !ok) throw unauthorized("That email or password is not right.");
+
+    const { token: refreshToken, sessionId } = await issueRefreshToken(
+      user.id as string,
+      req.get("user-agent") ?? undefined,
+    );
+
+    // A guest who signs in keeps the feed they trained while signed out.
+
+    const guest = deviceSubjectOf(req);
+
+    if (guest) void mergeGuestTaste(guest, user.id as string);
+    res.json({
+      user: privateUser(user),
+      accessToken: signAccessToken(user.id as string, sessionId),
+      refreshToken,
+    });
+  }),
+);
+
+/* --------------------------------------------------- password reset ---- */
+
+/** At most this many live reset requests per account per window. */
+const RESET_REQUESTS_PER_WINDOW = 3;
+const RESET_WINDOW_MS = 15 * 60_000;
+
+/**
+ * Starts a reset.
+ *
+ * ALWAYS answers 200, whether or not the address belongs to an account. The
+ * reply is the only thing an attacker can observe, so making it identical is
+ * what stops this endpoint becoming a way to test which emails are registered
+ * — which is worth more to an attacker than it sounds, since it turns a leaked
+ * address list into a list of confirmed users of a faith app.
+ *
+ * The mail is sent OUT of the request path for the same reason: awaiting a
+ * provider round-trip only when the account exists would put the answer back
+ * into the response time.
+ */
+authRouter.post(
+  "/forgot-password",
+  strict,
+  handler(async (req, res) => {
+    const { email } = forgotPasswordSchema.parse(req.body);
+    const ip = req.ip ?? null;
+    res.json({ ok: true });
+
+    // Everything past this point runs after the reply has gone out, so nothing
+    // here may reach the error middleware — it would try to send a second
+    // response on a finished request.
+    void (async () => {
+      const user = await UserModel.findOne({ email: email.toLowerCase(), deletedAt: null });
+      if (!user) return;
+
+      // Per-account throttle on top of the per-IP limiter. Without it, one
+      // address can be mail-bombed from a pool of IPs.
+      const recent = await PasswordResetModel.countDocuments({
+        userId: user.id,
+        createdAt: trusted({ $gte: new Date(Date.now() - RESET_WINDOW_MS) }),
+      });
+      if (recent >= RESET_REQUESTS_PER_WINDOW) {
+        logger.warn({ userId: user.id }, "Password reset throttled for account");
+        return;
+      }
+
+      // Any earlier link stops working the moment a new one is asked for, so a
+      // forwarded or intercepted older mail is dead.
+      await PasswordResetModel.updateMany(
+        { userId: user.id, usedAt: null },
+        { $set: { usedAt: new Date() } },
+      );
+
+      const { token, tokenHash } = createResetToken();
+      await PasswordResetModel.create({
+        userId: user.id,
+        tokenHash,
+        requestIp: ip,
+        expiresAt: new Date(Date.now() + env.PASSWORD_RESET_TTL_MINUTES * 60_000),
+      });
+
+      const link = `${env.PASSWORD_RESET_URL_BASE}?token=${encodeURIComponent(token)}`;
+      await sendMail(passwordResetMail(user.email, link, env.PASSWORD_RESET_TTL_MINUTES));
+    })().catch((error) => logger.error({ err: error }, "Password reset request failed"));
+  }),
+);
+
+/**
+ * Finishes a reset, and signs the user in.
+ *
+ * Every other session is revoked first. If the reset happened because someone
+ * else had the account, leaving their refresh tokens alive would make the whole
+ * exercise pointless — and revoking before issuing means the new session cannot
+ * be caught by its own sweep.
+ */
+authRouter.post(
+  "/reset-password",
+  strict,
+  handler(async (req, res) => {
+    const { token, password } = resetPasswordSchema.parse(req.body);
+
+    // Single-use is enforced in the query, not by a read-then-write: two
+    // parallel submissions of the same link would otherwise both succeed.
+    const now = new Date();
+    const record = await PasswordResetModel.findOneAndUpdate(
+      { tokenHash: hashResetToken(token), usedAt: null, expiresAt: trusted({ $gt: now }) },
+      { $set: { usedAt: now } },
+    );
+    // Used, expired and never-existed are one message on purpose: which of the
+    // three it was is information about someone else's account.
+    if (!record) throw badRequest("That reset link is no longer valid. Ask for a new one.");
+
+    const user = await UserModel.findOne({ _id: record.userId, deletedAt: null });
+    if (!user) throw badRequest("That reset link is no longer valid. Ask for a new one.");
+
+    user.passwordHash = await hashPassword(password);
+    // Following a link proves control of the inbox, which is exactly what
+    // verification asks for — so a reset settles it.
+    user.emailVerifiedAt ??= now;
+    await user.save();
+
+    // Kill any other outstanding link for this account as well.
+    await PasswordResetModel.updateMany(
+      { userId: user.id, usedAt: null },
+      { $set: { usedAt: now } },
+    );
+    await revokeAllSessions(user.id as string);
+
+    const { token: refreshToken, sessionId } = await issueRefreshToken(
+      user.id as string,
+      req.get("user-agent") ?? undefined,
+    );
+    res.json({
+      user: privateUser(user),
+      accessToken: signAccessToken(user.id as string, sessionId),
+      refreshToken,
+    });
+  }),
+);
+
+authRouter.post(
+  "/refresh",
+  handler(async (req, res) => {
+    const { refreshToken } = refreshSchema.parse(req.body);
+    const rotated = await rotateRefreshToken(refreshToken, req.get("user-agent") ?? undefined);
+    res.json({
+      accessToken: signAccessToken(rotated.userId, rotated.sessionId),
+      refreshToken: rotated.token,
+    });
+  }),
+);
+
+authRouter.post(
+  "/logout",
+  handler(async (req, res) => {
+    const parsed = refreshSchema.safeParse(req.body);
+    if (parsed.success) await revokeSession(parsed.data.refreshToken);
+    // Always 204: logging out must never fail, even with a junk token.
+    res.status(204).end();
+  }),
+);
+
+authRouter.post(
+  "/logout-all",
+  requireAuth,
+  handler(async (req, res) => {
+    await revokeAllSessions(req.userId!);
+    res.status(204).end();
+  }),
+);
+
+/**
+ * The client does the interactive part with the native SDK and sends us the
+ * resulting ID token. We verify it against the provider's JWKS and mint OUR
+ * tokens — the provider's token never becomes the session.
+ */
+for (const provider of ["google", "apple"] as const) {
+  authRouter.post(
+    `/${provider}`,
+    strict,
+    handler(async (req, res) => {
+      const { idToken, displayName } = oauthSchema.parse(req.body);
+      const profile =
+        provider === "google"
+          ? await verifyGoogleIdToken(idToken)
+          : await verifyAppleIdToken(idToken);
+
+      const { user, created } = await resolveProviderUser(profile, displayName);
+      const { token: refreshToken, sessionId } = await issueRefreshToken(
+        user.id as string,
+        req.get("user-agent") ?? undefined,
+      );
+      // A guest who signs in keeps the feed they trained while signed out.
+      const guest = deviceSubjectOf(req);
+      if (guest) void mergeGuestTaste(guest, user.id as string);
+      res.status(created ? 201 : 200).json({
+        user: privateUser(user),
+        accessToken: signAccessToken(user.id as string, sessionId),
+        refreshToken,
+        created,
+      });
+    }),
+  );
+}

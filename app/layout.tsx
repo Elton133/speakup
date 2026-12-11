@@ -1,34 +1,26 @@
-import type { Metadata } from "next";
-import { Google_Sans_Flex } from "next/font/google";
-import localFont from "next/font/local";
+import type { Metadata, Viewport } from "next";
+import { DM_Sans } from "next/font/google";
 import "./globals.css";
 
-const flexing = localFont({
-  src: [
-    { path: "../public/assets/flexing-font-2/flexing-regular.ttf", weight: "400" },
-    { path: "../public/assets/flexing-font-2/flexing-bold.ttf", weight: "700" },
-    { path: "../public/assets/flexing-font-2/flexing-black.ttf", weight: "900" },
-  ],
-  variable: "--font-flexing",
-  display: "swap",
-});
-
-const googleSans = Google_Sans_Flex({
+const dmSans = DM_Sans({
   subsets: ["latin"],
-  variable: "--font-google-sans-flex",
+  variable: "--font-dm-sans",
   display: "swap",
-  adjustFontFallback: false,
+  axes: ["opsz"],
 });
 
 export const metadata: Metadata = {
-  title: "SpeakUp — Truth, Unscripted",
+  title: {
+    default: "SpeakUp — Truth, unscripted",
+    template: "%s · SpeakUp",
+  },
   description:
-    "A thoughtful Christian community for truth, honest questions, and carrying the light beyond church walls.",
+    "SpeakUp is a Christian community that helps every generation see what the culture is teaching and answer it with truth.",
   applicationName: "SpeakUp",
   appleWebApp: {
     capable: true,
     title: "SpeakUp",
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
   },
   formatDetection: { telephone: false },
   icons: {
@@ -36,9 +28,13 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: "#ffffff",
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${flexing.variable} ${googleSans.variable}`}>
+    <html lang="en" className={dmSans.variable}>
       <body>{children}</body>
     </html>
   );

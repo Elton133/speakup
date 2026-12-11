@@ -1,451 +1,391 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles static image assets. */
 import {
+  Add01Icon,
+  ArrowRight01Icon,
   Bookmark02Icon,
-  Moon02Icon,
-  Sun03Icon,
-  ComputerIcon,
-  LoginCircle01Icon,
-  Notification01Icon,
-  Settings02Icon,
-  ShieldUserIcon,
+  GridViewIcon,
+  PencilEdit02Icon,
+  Settings01Icon,
+  SentIcon,
 } from "@hugeicons/core-free-icons";
-import { useState } from "react";
-import { Alert, Pressable, ScrollView, TextInput, View } from "react-native";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router, type Href } from "expo-router";
 import { Image } from "expo-image";
-import {
-  loadLightJourney,
-  loadProfile,
-  updateDiscoverability,
-  updateDisplayName,
-} from "@/api/community";
-import { Icon } from "@/components/icon";
+import { router } from "expo-router";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
-import { LightHistory } from "@/components/light-history";
-import { ScreenBackground } from "@/components/screen-background";
-import { ScreenHeading } from "@/components/screen-heading";
-import { signInWithGoogle } from "@/services/auth";
-import { useLightProgress } from "@/hooks/use-light-progress";
-import { radius, spacing, type, useColors, useThemeMode, type ThemeMode } from "@/theme";
+import { CreateSheet } from "@/components/home-sheets";
+import { Icon } from "@/components/icon";
+import { PinGrid } from "@/components/pin-grid";
+import { PressableScale } from "@/components/pressable-scale";
+import { Chip, HeaderIcon, PinAvatar, SearchField } from "@/components/pin-ui";
+import { EmptyState, ListState } from "@/components/screen-state";
+import { TAB_BAR_SPACE } from "@/components/tab-bar";
+import { useAuth } from "@/auth/auth-context";
+import { shareProfile } from "@/lib/share-profile";
+import { flattenPages, useAuthorPosts, useSavedPosts } from "@/api/posts";
+import type { PostKind } from "@/api/types";
+import { EASE_OUT, motionDuration } from "@/theme/motion";
+import { pin } from "@/theme/pin";
 
-export default function ProfileScreen() {
-  const c = useColors();
-  const [loggingIn, setLoggingIn] = useState(false);
-  const progress = useLightProgress();
-  const profile = useQuery({ queryKey: ["profile"], queryFn: loadProfile });
-  const journey = useQuery({ queryKey: ["light-journey"], queryFn: loadLightJourney });
-  const [editingName, setEditingName] = useState(false);
-  const [name, setName] = useState("");
-  const queryClient = useQueryClient();
-  const saveName = useMutation({
-    mutationFn: () => updateDisplayName(name),
-    onSuccess: async () => {
-      setEditingName(false);
-      await queryClient.invalidateQueries({ queryKey: ["profile"] });
-    },
-  });
-  const discoverability = useMutation({
-    mutationFn: updateDiscoverability,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["profile"] }),
-    onError: (error) =>
-      Alert.alert(
-        "Could not update profile",
-        error instanceof Error ? error.message : "Please try again.",
-      ),
-  });
-  const milestone = [7, 30, 100, 365].find((days) => days > progress.longestStreak) || 365;
-  return (
-    <ScreenBackground>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        style={{ backgroundColor: "transparent" }}
-        contentContainerStyle={{
-          paddingHorizontal: spacing.lg,
-          paddingTop: spacing.xxl,
-          paddingBottom: 140,
-          gap: spacing.lg,
-        }}
-      >
-        <ScreenHeading
-          eyebrow="Your light"
-          title={`${profile.data?.displayName || "Guest seeker"}.`}
-          streak={progress.currentStreak}
-          streakVisual="fire"
-        />
-        {profile.data?.user.is_anonymous && (
-          <Pressable
-            disabled={loggingIn}
-            onPress={async () => {
-              setLoggingIn(true);
-              try {
-                await signInWithGoogle();
-                await queryClient.invalidateQueries();
-              } catch (error) {
-                Alert.alert(
-                  "Google sign-in",
-                  error instanceof Error ? error.message : "Could not sign in.",
-                );
-              } finally {
-                setLoggingIn(false);
-              }
-            }}
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: spacing.sm,
-              minHeight: 56,
-              borderRadius: radius.full,
-              backgroundColor: c.fill,
-              opacity: pressed || loggingIn ? 0.75 : 1,
-            })}
-          >
-            <Icon icon={LoginCircle01Icon} color={c.onFill} />
-            <Text style={{ color: c.onFill, fontWeight: "800" }}>
-              {loggingIn ? "Connecting…" : "Log in with Google"}
-            </Text>
-          </Pressable>
-        )}
-        <View style={{ flexDirection: "row", gap: spacing.sm }}>
-          {[
-            [String(profile.data?.thoughts || 0), "Reflections"],
-            [String(profile.data?.saved || 0), "Carried"],
-            [String(journey.data?.peopleHelped ?? 0), "People reached"],
-          ].map(([value, label]) => (
-            <View
-              key={label}
-              style={{
-                flex: 1,
-                backgroundColor: c.white,
-                borderWidth: 1,
-                borderColor: c.line,
-                borderRadius: radius.md,
-                borderCurve: "continuous",
-                padding: spacing.md,
-                gap: spacing.xs,
-              }}
-            >
-              <Text style={[type.title, { color: c.ink, fontVariant: ["tabular-nums"] }]}>
-                {value}
-              </Text>
-              <Text style={[type.caption, { color: c.grey }]}>{label}</Text>
-            </View>
-          ))}
-        </View>
-        <View
-          style={{
-            minHeight: 150,
-            padding: spacing.lg,
-            borderRadius: radius.lg,
-            borderCurve: "continuous",
-            overflow: "hidden",
-            backgroundColor: c.fill,
-            flexDirection: "row",
-            alignItems: "center",
-          }}
-        >
-          <View style={{ flex: 1, gap: spacing.sm, zIndex: 1 }}>
-            <Text
-              style={[type.caption, { color: c.emberSoft, fontWeight: "800", letterSpacing: 1 }]}
-            >
-              NEXT MILESTONE
-            </Text>
-            <Text
-              selectable
-              style={{
-                color: c.onFill,
-                fontFamily: "Flexing-Bold",
-                fontSize: 27,
-                lineHeight: 30,
-              }}
-            >
-              {milestone} days of light.
-            </Text>
-            <Text style={[type.caption, { color: c.onFill, opacity: 0.7 }]}>
-              Best streak: {progress.longestStreak} days
-            </Text>
-          </View>
-          <Image
-            alt=""
-            source={require("@/assets/illustrations/milestone-light-3d.png")}
-            contentFit="contain"
-            style={{ width: 138, height: 138, marginRight: -12 }}
-          />
-        </View>
-        {journey.data ? <MonthlyRecap month={journey.data.month} /> : null}
-        {journey.data ? <LightHistory days={journey.data.days} /> : null}
-        {editingName ? (
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              autoFocus
-              placeholder="Display name"
-              style={{
-                fontFamily: "GoogleSansFlex",
-                flex: 1,
-                backgroundColor: c.white,
-                borderWidth: 1,
-                borderColor: c.line,
-                borderRadius: radius.full,
-                paddingHorizontal: spacing.md,
-                minHeight: 48,
-              }}
-            />
-            <Pressable
-              onPress={() => saveName.mutate()}
-              style={{
-                backgroundColor: c.fill,
-                borderRadius: radius.full,
-                justifyContent: "center",
-                paddingHorizontal: spacing.md,
-              }}
-            >
-              <Text style={{ color: c.onFill, fontWeight: "800" }}>Save</Text>
-            </Pressable>
-          </View>
-        ) : null}
-        <ProfileAction
-          icon={Bookmark02Icon}
-          title="Saved thoughts"
-          subtitle={`${profile.data?.saved || 0} lights kept for later`}
-          onPress={() => router.push("/saved" as Href)}
-        />
-        <ProfileAction
-          icon={Notification01Icon}
-          title="Notification preferences"
-          subtitle="Responses, lights, community calls"
-          onPress={() => router.push("/notification-settings" as Href)}
-        />
-        <ProfileAction
-          icon={ShieldUserIcon}
-          title="Private identity"
-          subtitle="Your anonymous account and display name"
-          onPress={() => {
-            setName(profile.data?.displayName || "");
-            setEditingName(true);
-          }}
-        />
-        <ProfileAction
-          icon={ShieldUserIcon}
-          title={
-            profile.data?.isDiscoverable
-              ? "Discoverable profile is on"
-              : "Discoverable profile is off"
-          }
-          subtitle={
-            profile.data?.isDiscoverable
-              ? "People can find your public name and bio"
-              : "You stay out of people search"
-          }
-          onPress={() => {
-            const next = !profile.data?.isDiscoverable;
-            Alert.alert(
-              next ? "Become discoverable?" : "Leave people search?",
-              next
-                ? "Your public display name and bio will appear in SpeakUp people search. Anonymous posts remain anonymous."
-                : "Your profile will no longer appear in new people searches.",
-              [
-                { text: "Cancel", style: "cancel" },
-                {
-                  text: next ? "Allow discovery" : "Turn off",
-                  onPress: () => discoverability.mutate(next),
-                },
-              ],
-            );
-          }}
-        />
-        <AppearanceControl />
-        <ProfileAction
-          icon={Settings02Icon}
-          title="Safety & privacy"
-          subtitle="Guidelines, legal information and account deletion"
-          onPress={() => router.push("/safety" as Href)}
-        />
-      </ScrollView>
-    </ScreenBackground>
-  );
-}
-function MonthlyRecap({
-  month,
-}: {
-  month: NonNullable<Awaited<ReturnType<typeof loadLightJourney>>>["month"];
-}) {
-  const c = useColors();
-  // Four measures in different units: stat tiles, not a chart.
-  const tiles = [
-    [String(month.thoughts), "Thoughts shared"],
-    [String(month.responses), "Responses received"],
-    [String(month.peopleReached), "People reached"],
-    [String(month.daysLit), "Days lit"],
-  ];
-  return (
-    <View
-      style={{
-        backgroundColor: c.white,
-        borderWidth: 1,
-        borderColor: c.line,
-        borderRadius: radius.md,
-        borderCurve: "continuous",
-        padding: spacing.md,
-        gap: spacing.md,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-        <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: c.ember }} />
-        <Text style={[type.caption, { color: c.grey, fontWeight: "700", letterSpacing: 1.2 }]}>
-          {month.label.toUpperCase()} SO FAR
-        </Text>
-      </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-        {tiles.map(([value, label]) => (
-          <View key={label} style={{ width: "47%", gap: 2 }}>
-            <Text
-              selectable
-              style={{
-                fontFamily: "Flexing-Bold",
-                color: c.ink,
-                fontSize: 26,
-                fontVariant: ["tabular-nums"],
-              }}
-            >
-              {value}
-            </Text>
-            <Text style={[type.caption, { color: c.grey }]}>{label}</Text>
-          </View>
-        ))}
-      </View>
-      {month.topTopic ? (
-        <Text selectable style={[type.caption, { color: c.charcoal }]}>
-          Most of your light went to{" "}
-          <Text style={{ color: c.ink, fontWeight: "800" }}>{month.topTopic}</Text>.
-        </Text>
-      ) : null}
-    </View>
-  );
-}
+type IconType = ComponentProps<typeof Icon>["icon"];
 
-const APPEARANCE: { mode: ThemeMode; label: string; icon: typeof Sun03Icon }[] = [
-  { mode: "light", label: "Light", icon: Sun03Icon },
-  { mode: "dark", label: "Dark", icon: Moon02Icon },
-  { mode: "system", label: "System", icon: ComputerIcon },
+const TABS = ["Saved", "Posts"] as const;
+type Tab = (typeof TABS)[number];
+
+const FILTERS: { label: string; kind: PostKind }[] = [
+  { label: "Questions", kind: "question" },
+  { label: "Prayers", kind: "prayer" },
+  { label: "Testimonies", kind: "testimony" },
 ];
 
-function AppearanceControl() {
-  const c = useColors();
-  const { mode, setMode } = useThemeMode();
-  return (
-    <View
-      style={{
-        backgroundColor: c.white,
-        borderWidth: 1,
-        borderColor: c.line,
-        borderRadius: radius.md,
-        borderCurve: "continuous",
-        padding: spacing.md,
-        gap: spacing.md,
-      }}
-    >
-      <View>
-        <Text selectable style={{ color: c.ink, fontWeight: "800" }}>
-          Appearance
-        </Text>
-        <Text selectable style={[type.caption, { color: c.grey }]}>
-          System follows your device setting
-        </Text>
+export default function SavedScreen() {
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const [tab, setTab] = useState<Tab>("Saved");
+  const [filter, setFilter] = useState<PostKind | null>(null);
+  const [query, setQuery] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  const saved = useSavedPosts();
+  const mine = useAuthorPosts(user?.handle);
+  const active = tab === "Saved" ? saved : mine;
+  // Changing tab or filter replays the cards' staggered entrance.
+  const replaying = useReplay(`${tab}:${filter ?? "all"}`);
+
+  const posts = useMemo(() => {
+    const source = tab === "Saved" ? (saved.data ?? []) : flattenPages(mine.data);
+    const needle = query.trim().toLowerCase();
+    return source.filter(
+      (p) =>
+        (!filter || p.kind === filter) &&
+        (!needle || `${p.body} ${p.topic ?? ""}`.toLowerCase().includes(needle)),
+    );
+  }, [tab, saved.data, mine.data, filter, query]);
+
+  const header = (
+    <View style={{ paddingTop: insets.top + 12 }}>
+      {/* Identity row */}
+      <View style={styles.identity}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="View profile"
+          onPress={() => user && router.push({ pathname: "/member/[id]", params: { id: user.id } })}
+          style={styles.identityMain}
+        >
+          <PinAvatar
+            name={user?.displayName ?? ""}
+            color={user?.avatarColor ?? "#2F7A1F"}
+            url={user?.avatarUrl}
+            size={46}
+          />
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={styles.name}>
+              {user?.displayName}
+            </Text>
+            <Text style={styles.viewProfile}>View profile</Text>
+          </View>
+        </Pressable>
+        <View style={styles.identityActions}>
+          <HeaderIcon
+            icon={SentIcon}
+            label="Share profile"
+            onPress={() => user && shareProfile(user.handle)}
+          />
+          <HeaderIcon
+            icon={Settings01Icon}
+            label="Settings"
+            onPress={() => router.push("/settings")}
+          />
+        </View>
       </View>
-      <View
-        accessibilityRole="radiogroup"
-        style={{
-          flexDirection: "row",
-          gap: 4,
-          padding: 4,
-          borderRadius: radius.full,
-          backgroundColor: c.surfaceMuted,
-          borderWidth: 1,
-          borderColor: c.line,
-        }}
+
+      {/* Tabs */}
+      <Tabs tab={tab} onChange={setTab} />
+
+      {/* Search + create */}
+      <View style={styles.searchRow}>
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder={tab === "Saved" ? "Search your saved posts" : "Search your posts"}
+          style={{ flex: 1 }}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Create"
+          hitSlop={8}
+          onPress={() => setCreating(true)}
+          style={{ paddingHorizontal: 8 }}
+        >
+          <Icon icon={Add01Icon} size={28} color={pin.text} strokeWidth={1.5} />
+        </Pressable>
+      </View>
+
+      {/* Filters */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
       >
-        {APPEARANCE.map((option) => {
-          const selected = mode === option.mode;
-          return (
-            <Pressable
-              key={option.mode}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={option.label}
-              onPress={() => setMode(option.mode)}
-              style={{
-                flex: 1,
-                minHeight: 44,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                borderRadius: radius.full,
-                backgroundColor: selected ? c.ink : "transparent",
-              }}
-            >
-              <Icon
-                icon={option.icon}
-                size={16}
-                color={selected ? c.white : c.grey}
-                strokeWidth={selected ? 2 : 1.7}
-              />
-              <Text
-                style={[
-                  type.caption,
-                  { color: selected ? c.white : c.grey, fontWeight: selected ? "800" : "600" },
-                ]}
-              >
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+        <SpringChip icon={GridViewIcon} active={filter === null} onPress={() => setFilter(null)} />
+        {FILTERS.map((f) => (
+          <SpringChip
+            key={f.kind}
+            label={f.label}
+            active={filter === f.kind}
+            onPress={() => setFilter(filter === f.kind ? null : f.kind)}
+          />
+        ))}
+      </ScrollView>
+
+      {/* Today's light — SpeakUp's daily verse, where Pinterest has Memories */}
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel="Today's light"
+        onPress={() => router.push("/today-light")}
+        style={styles.lightCard}
+      >
+        <Image
+          // eslint-disable-next-line @typescript-eslint/no-require-imports
+          source={require("@/assets/brand/step-into-light.png")}
+          alt=""
+          contentFit="cover"
+          style={styles.lightThumb}
+        />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={styles.lightTitle}>Today&apos;s light</Text>
+          <Text style={styles.lightSub}>One verse to start your day</Text>
+        </View>
+        <Icon icon={ArrowRight01Icon} size={22} color={pin.text} strokeWidth={1.6} />
+      </PressableScale>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: pin.bg }}>
+      <PinGrid
+        columns={3}
+        posts={replaying ? NO_POSTS : posts}
+        header={header}
+        bottomInset={TAB_BAR_SPACE + insets.bottom}
+        refreshing={active.isRefetching}
+        onRefresh={active.refetch}
+        empty={
+          <ListState
+            isLoading={active.isPending}
+            error={active.error}
+            onRetry={active.refetch}
+            empty={
+              replaying ? (
+                <View style={{ height: 240 }} />
+              ) : tab === "Saved" ? (
+                <View style={{ flex: 1 }}>
+                  <FloatingIcon icon={Bookmark02Icon} />
+                  <EmptyState
+                    title={query || filter ? "No saved posts match" : "Nothing saved yet"}
+                    detail="Tap ••• on any post and choose Save to keep it here."
+                  />
+                </View>
+              ) : (
+                <View style={{ flex: 1 }}>
+                  <FloatingIcon icon={PencilEdit02Icon} />
+                  <EmptyState
+                    title={query || filter ? "None of your posts match" : "You haven't posted yet"}
+                    detail="Your posts show up here, except anonymous ones."
+                    actionLabel="Create a post"
+                    onAction={() => setCreating(true)}
+                  />
+                </View>
+              )
+            }
+          />
+        }
+      />
+      <CreateSheet visible={creating} onClose={() => setCreating(false)} />
     </View>
   );
 }
 
-function ProfileAction({
-  icon,
-  title,
-  subtitle,
-  onPress,
-}: {
-  icon: typeof Notification01Icon;
-  title: string;
-  subtitle: string;
-  onPress?: () => void;
-}) {
-  const c = useColors();
+const NO_POSTS: never[] = [];
+
+/**
+ * True for one frame after `key` changes. Emptying the grid for that frame
+ * remounts its cards, so their staggered entrance plays again for the new
+ * list, without remounting the header (and the search field's focus with it).
+ */
+function useReplay(key: string) {
+  const reduced = useReducedMotion();
+  const [seen, setSeen] = useState(key);
+  const [hold, setHold] = useState(false);
+  if (seen !== key) {
+    setSeen(key);
+    if (!reduced) setHold(true);
+  }
+  useEffect(() => {
+    if (!hold) return;
+    const frame = requestAnimationFrame(() => setHold(false));
+    return () => cancelAnimationFrame(frame);
+  }, [hold]);
+  return hold;
+}
+
+/** Saved | Posts, with an underline that slides to the chosen tab. */
+function Tabs({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
+  const reduced = useReducedMotion();
+  const [frames, setFrames] = useState<Partial<Record<Tab, { x: number; width: number }>>>({});
+  const x = useSharedValue(0);
+  const width = useSharedValue(0);
+  const placed = useRef(false);
+
+  useEffect(() => {
+    const frame = frames[tab];
+    if (!frame) return;
+    if (!placed.current || reduced) {
+      placed.current = true;
+      x.set(frame.x);
+      width.set(frame.width);
+      return;
+    }
+    const config = { duration: motionDuration.travel, easing: EASE_OUT };
+    x.set(withTiming(frame.x, config));
+    width.set(withTiming(frame.width, config));
+  }, [tab, frames, reduced, x, width]);
+
+  const underline = useAnimatedStyle(() => ({
+    width: width.get(),
+    transform: [{ translateX: x.get() }],
+  }));
+
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => ({
-        backgroundColor: c.white,
-        borderWidth: 1,
-        borderColor: c.line,
-        borderRadius: radius.md,
-        borderCurve: "continuous",
-        padding: spacing.md,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        opacity: pressed ? 0.7 : 1,
-      })}
-    >
-      <Icon icon={icon} />
-      <View>
-        <Text selectable style={{ color: c.ink, fontWeight: "800" }}>
-          {title}
-        </Text>
-        <Text selectable style={[type.caption, { color: c.grey }]}>
-          {subtitle}
-        </Text>
-      </View>
-    </Pressable>
+    <View style={styles.tabs} accessibilityRole="tablist">
+      {TABS.map((item) => (
+        <Pressable
+          key={item}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: item === tab }}
+          onPress={() => onChange(item)}
+          onLayout={(event) => {
+            const { x: left, width: w } = event.nativeEvent.layout;
+            setFrames((current) =>
+              current[item]?.x === left && current[item]?.width === w
+                ? current
+                : { ...current, [item]: { x: left, width: w } },
+            );
+          }}
+          style={styles.tab}
+        >
+          <Text style={styles.tabLabel}>{item}</Text>
+        </Pressable>
+      ))}
+      <Animated.View pointerEvents="none" style={[styles.underline, underline]} />
+    </View>
   );
 }
+
+/** A filter chip that springs when it becomes the selected one. */
+function SpringChip(props: ComponentProps<typeof Chip>) {
+  const reduced = useReducedMotion();
+  const scale = useSharedValue(1);
+  const was = useRef(props.active);
+  useEffect(() => {
+    if (props.active && !was.current && !reduced) {
+      scale.set(
+        withSequence(
+          withTiming(0.88, { duration: 80 }),
+          withSpring(1, { damping: 8, stiffness: 320, mass: 0.6 }),
+        ),
+      );
+    }
+    was.current = props.active;
+  }, [props.active, reduced, scale]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  return (
+    <Animated.View style={style}>
+      <Chip {...props} />
+    </Animated.View>
+  );
+}
+
+/** The empty state's icon, drifting gently up and down. */
+function FloatingIcon({ icon }: { icon: IconType }) {
+  const reduced = useReducedMotion();
+  const y = useSharedValue(0);
+  useEffect(() => {
+    if (reduced) return;
+    y.set(
+      withRepeat(
+        withSequence(withTiming(-7, { duration: 1400 }), withTiming(0, { duration: 1400 })),
+        -1,
+      ),
+    );
+  }, [reduced, y]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
+  return (
+    <Animated.View style={[styles.floating, style]}>
+      <Icon icon={icon} size={30} color={pin.text} strokeWidth={1.5} />
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  floating: {
+    alignSelf: "center",
+    width: 68,
+    height: 68,
+    marginTop: 28,
+    marginBottom: -24,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: pin.fill,
+  },
+  identity: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 22,
+  },
+  identityMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14 },
+  identityActions: { flexDirection: "row", alignItems: "center", gap: 26, paddingLeft: 12 },
+  name: { color: pin.text, fontSize: 22, fontWeight: "500", letterSpacing: -0.4 },
+  viewProfile: { color: pin.text, fontSize: 15, fontWeight: "600", marginTop: 2 },
+  tabs: { flexDirection: "row", justifyContent: "center", gap: 28, marginBottom: 16 },
+  tab: { alignItems: "center", paddingBottom: 9 },
+  tabLabel: { color: pin.text, fontSize: 17, fontWeight: "500" },
+  underline: {
+    position: "absolute",
+    left: 0,
+    bottom: 0,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: pin.text,
+  },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8 },
+  chips: { gap: 6, paddingHorizontal: 8, paddingVertical: 12 },
+  lightCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginHorizontal: 16,
+    marginTop: 18,
+    marginBottom: 16,
+    padding: 12,
+    paddingRight: 16,
+    borderRadius: 26,
+    borderCurve: "continuous",
+    backgroundColor: pin.fill,
+  },
+  lightThumb: { width: 60, height: 60, borderRadius: 14 },
+  lightTitle: { color: pin.text, fontSize: 17, fontWeight: "500" },
+  lightSub: { color: pin.muted, fontSize: 14 },
+});

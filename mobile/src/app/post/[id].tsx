@@ -1,726 +1,978 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles static image assets. */
 import {
-  BookOpen01Icon,
-  Bookmark02Icon,
+  ArrowDown01Icon,
+  ArrowLeft01Icon,
+  ArrowUp01Icon,
   Comment01Icon,
-  FavouriteIcon,
+  GoBackward15SecIcon,
+  GoForward15SecIcon,
+  MoreHorizontalIcon,
   PauseIcon,
   PlayIcon,
   SentIcon,
-  Share08Icon,
 } from "@hugeicons/core-free-icons";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import * as Haptics from "expo-haptics";
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { Image } from "expo-image";
-import { useLocalSearchParams } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, TextInput, View } from "react-native";
-import {
-  addComment,
-  reportComment,
-  loadPost,
-  toggleCommentLike,
-  toggleLike,
-  toggleSaved,
-  type CommunityComment,
-  type CommunityMedia,
-  type CommunityPost,
-} from "@/api/community";
+import * as Haptics from "expo-haptics";
+import { Link, router, useLocalSearchParams } from "expo-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeInUp,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
+import { CommentsSheet } from "@/components/comments-sheet";
+import { GlassSurface } from "@/components/glass-surface";
+import { PostActionsSheet, ShareSheet } from "@/components/home-sheets";
+import { trackPost, useTrackPostScreen } from "@/api/events";
 import { Icon } from "@/components/icon";
-import { ScreenBackground } from "@/components/screen-background";
-import { ShareCardSurface, useShareCard } from "@/components/share-card";
+import { LikeHeart } from "@/components/like-heart";
+import { LiveDot } from "@/components/live-dot";
+import { PressableScale } from "@/components/pressable-scale";
+import { useToast } from "@/components/toast";
+import { ReactionBar, ReactionChip } from "@/components/reaction-bar";
 import {
-  buildThread,
-  consideredReason,
-  CONSIDERED_LABEL,
-  pickHighlight,
-  type ReplyNode,
-} from "@/lib/conversation";
-import { relativeTime } from "@/lib/relative-time";
-import { radius, spacing, type, useColors } from "@/theme";
+  MediaPager,
+  Pager,
+  PinGrid,
+  SERIF,
+  Waveform,
+  formatDuration,
+  hasShowcase,
+  lyricColorFor,
+  premiereCountdown,
+  slidesOf,
+  trackOf,
+  useCountdownClock,
+  visualMedia,
+} from "@/components/pin-grid";
+import { PinAvatar, PinHeader } from "@/components/pin-ui";
+import { ErrorState, SkeletonList } from "@/components/screen-state";
+import {
+  flattenPages,
+  useExplore,
+  usePost,
+  useReplies,
+  useToggleLike,
+  useToggleSave,
+  useVote,
+} from "@/api/posts";
+import type { ApiPost } from "@/api/types";
+import { useHiddenPosts } from "@/api/feedback";
+import { formatCount, relativeTime } from "@/lib/format";
+import { pin, tileColorFor } from "@/theme/pin";
+import { goBack } from "@/lib/navigation";
 
-export default function PostScreen() {
-  const c = useColors();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const [reply, setReply] = useState("");
-  const [liked, setLiked] = useState<boolean | null>(null);
-  const [saved, setSaved] = useState<boolean | null>(null);
-  const queryClient = useQueryClient();
-  const post = useQuery({
-    queryKey: ["post", id],
-    queryFn: () => loadPost(id),
-    enabled: Boolean(id),
-  });
-  const { cardRef, shareCard } = useShareCard(post.data);
-  const [replyTo, setReplyTo] = useState<{ id: string; author: string } | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
-  const inputRef = useRef<TextInput>(null);
+const ORANGE = "#EC5800";
+const KIND_LABEL: Record<ApiPost["kind"], string> = {
+  thought: "Thought",
+  question: "Question",
+  prayer: "Prayer",
+  testimony: "Testimony",
+  poll: "Poll",
+  voice: "Voice note",
+};
 
-  /** Reply targets and prompts can be tapped far above the composer, so bring
-   *  it into view rather than leaving the person to hunt for it. */
-  function startReply(target: { id: string; author: string }) {
-    setReplyTo(target);
-    focusComposer();
-  }
+/* --------------------------------------------------------------- parts ---- */
 
-  function focusComposer() {
-    scrollRef.current?.scrollToEnd({ animated: true });
-    inputRef.current?.focus();
-  }
-  const thread = useMemo(() => buildThread(post.data?.commentList || []), [post.data?.commentList]);
-  const highlight = useMemo(() => pickHighlight(thread), [thread]);
-
-  /** Optimistic so a tap feels immediate; the refetch reconciles the count. */
-  function likeComment(comment: CommunityComment) {
-    Haptics.selectionAsync();
-    const next = !comment.liked;
-    queryClient.setQueryData<CommunityPost>(["post", id], (current) =>
-      current
-        ? {
-            ...current,
-            commentList: current.commentList.map((entry) =>
-              entry.id === comment.id
-                ? { ...entry, liked: next, likes: entry.likes + (next ? 1 : -1) }
-                : entry,
-            ),
-          }
-        : current,
-    );
-    toggleCommentLike(comment.id, next).catch(() =>
-      queryClient.invalidateQueries({ queryKey: ["post", id] }),
-    );
-  }
-  const send = useMutation({
-    mutationFn: () => addComment(id, reply, replyTo?.id ?? null),
-    onSuccess: async () => {
-      setReply("");
-      setReplyTo(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["post", id] }),
-        queryClient.invalidateQueries({ queryKey: ["community-feed"] }),
-      ]);
-    },
-    onError: (error) =>
-      Alert.alert(
-        "Could not respond",
-        error instanceof Error ? error.message : "Please try again.",
-      ),
-  });
-  if (post.isLoading)
-    return (
-      <ScreenBackground style={{ alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color={c.ink} />
-      </ScreenBackground>
-    );
-  if (post.error || !post.data)
-    return (
-      <ScreenBackground
-        style={{
-          padding: spacing.xl,
-          alignItems: "center",
-          justifyContent: "center",
-          gap: spacing.md,
-        }}
-      >
-        <Image
-          alt=""
-          source={require("@/assets/illustrations/offline-light-3d.png")}
-          contentFit="contain"
-          style={{ width: 190, height: 190 }}
-        />
-        <Text
-          selectable
-          style={{ color: c.ink, fontSize: 23, fontWeight: "700", textAlign: "center" }}
-        >
-          This conversation could not be reached.
-        </Text>
-        <Pressable
-          onPress={() => post.refetch()}
-          style={{
-            paddingHorizontal: spacing.lg,
-            minHeight: 44,
-            justifyContent: "center",
-            borderRadius: radius.full,
-            backgroundColor: c.fill,
-          }}
-        >
-          <Text style={{ color: c.onFill, fontWeight: "700" }}>Try again</Text>
-        </Pressable>
-      </ScreenBackground>
-    );
-  const item = post.data;
-  const isLiked = liked ?? item.liked;
-  const isSaved = saved ?? item.saved;
-
-  return (
-    <ScreenBackground>
-      <ScrollView
-        ref={scrollRef}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        keyboardDismissMode="interactive"
-        style={{ backgroundColor: "transparent" }}
-        contentContainerStyle={{
-          // No horizontal padding: the article runs edge to edge and each
-          // section below pads itself.
-          paddingBottom: spacing.xxl,
-          gap: spacing.lg,
-        }}
-      >
-        {/* The thought itself: no card, no border, no radius — it reads as a
-            page rather than as a post in a feed. */}
-        {item.media[0] ? <DetailMedia media={item.media[0]} /> : null}
-        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.md }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-            <Text
-              selectable
-              style={[type.caption, { color: c.signal, fontWeight: "700", letterSpacing: 1.2 }]}
-            >
-              {item.topic.toUpperCase()}
-            </Text>
-            <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: c.grey }} />
-            <Text style={[type.caption, { color: c.grey }]}>
-              {articleDate(item.createdAt)} · {readingTime(`${item.quote || ""} ${item.body}`)}
-            </Text>
-          </View>
-          {item.quote ? (
-            <Text
-              selectable
-              style={{
-                fontFamily: "Flexing",
-                color: c.ink,
-                fontSize: 30,
-                lineHeight: 38,
-                letterSpacing: -0.3,
-              }}
-            >
-              {item.quote}
-            </Text>
-          ) : null}
-          <Text selectable style={[type.body, { color: c.charcoal, fontSize: 17, lineHeight: 29 }]}>
-            {item.body}
-          </Text>
-          <View style={{ height: 1, backgroundColor: c.line, marginTop: spacing.sm }} />
-          {/* Byline sits AFTER the piece, the way a column is credited. */}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-            <View
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: radius.full,
-                backgroundColor: c.fill,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text style={{ color: c.onFill, fontWeight: "700", fontSize: 13 }}>
-                {(item.anonymous ? "A" : item.author).slice(0, 1).toUpperCase()}
-              </Text>
-            </View>
-            <View style={{ flex: 1, gap: 1 }}>
-              <Text selectable style={{ color: c.ink, fontWeight: "600", fontSize: 13 }}>
-                {item.anonymous ? "Anonymous" : item.author}
-              </Text>
-              <Text style={[type.caption, { color: c.grey }]}>
-                {item.anonymous ? "Identity protected" : "Community member"}
-              </Text>
-            </View>
-          </View>
-          <View style={{ flexDirection: "row", gap: 4, marginLeft: -8 }}>
-            <DetailAction
-              icon={FavouriteIcon}
-              label={`${item.likes + Number(isLiked) - Number(item.liked)}`}
-              active={isLiked}
-              onPress={() => {
-                Haptics.selectionAsync();
-                const next = !isLiked;
-                setLiked(next);
-                toggleLike(item.id, next).catch(() => setLiked(!next));
-              }}
-            />
-            <DetailAction icon={Comment01Icon} label={`${item.comments}`} />
-            <DetailAction icon={Share08Icon} label="Share" onPress={shareCard} />
-            <DetailAction
-              icon={Bookmark02Icon}
-              label="Save"
-              active={isSaved}
-              onPress={() => {
-                Haptics.selectionAsync();
-                const next = !isSaved;
-                setSaved(next);
-                toggleSaved(item.id, next)
-                  .then(() => queryClient.invalidateQueries({ queryKey: ["saved-posts"] }))
-                  .catch(() => setSaved(!next));
-              }}
-            />
-          </View>
-        </View>
-        <View style={{ paddingHorizontal: spacing.md, gap: spacing.lg }}>
-          <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing.sm }}>
-            <Text style={{ fontFamily: "Flexing-Bold", color: c.ink, fontSize: 22 }}>
-              Responses
-            </Text>
-            <Text style={[type.caption, { color: c.grey, fontVariant: ["tabular-nums"] }]}>
-              {item.comments}
-            </Text>
-          </View>
-
-          {/* Prompts seed the composer rather than posting a canned reaction, so
-              a response is still something the person chose to write. */}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-            {RESPONSE_PROMPTS.map((prompt) => (
-              <Pressable
-                key={prompt.label}
-                accessibilityRole="button"
-                accessibilityLabel={`Start a reply: ${prompt.label}`}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  setReply((current) => (current ? current : prompt.seed));
-                  focusComposer();
-                }}
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  minHeight: 44,
-                  paddingHorizontal: 13,
-                  borderRadius: radius.full,
-                  backgroundColor: pressed ? c.stoneSoft : c.surfaceMuted,
-                  borderWidth: 1,
-                  borderColor: c.line,
-                })}
-              >
-                {prompt.icon ? <Icon icon={prompt.icon} size={14} color={c.ink} /> : null}
-                <Text style={{ color: c.ink, fontSize: 12, fontWeight: "600" }}>
-                  {prompt.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          {!item.commentList.length ? (
-            <View style={{ alignItems: "center", gap: spacing.sm, paddingVertical: spacing.lg }}>
-              <Image
-                alt=""
-                source={require("@/assets/illustrations/conversation-light-3d.png")}
-                contentFit="contain"
-                style={{ width: 150, height: 150 }}
-              />
-              <Text selectable style={{ color: c.ink, fontWeight: "700", fontSize: 18 }}>
-                Begin the conversation.
-              </Text>
-              <Text selectable style={[type.body, { color: c.grey, textAlign: "center" }]}>
-                Respond thoughtfully and help bring another perspective into the light.
-              </Text>
-            </View>
-          ) : null}
-
-          {highlight ? (
-            <ReplyRow node={highlight} highlighted onReplyTo={startReply} onLike={likeComment} />
-          ) : null}
-
-          {thread
-            .filter((node) => node.comment.id !== highlight?.comment.id)
-            .map((node) => (
-              <ReplyRow
-                key={node.comment.id}
-                node={node}
-                onReplyTo={startReply}
-                onLike={likeComment}
-              />
-            ))}
-
-          {replyTo ? (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.sm,
-                paddingHorizontal: spacing.md,
-                minHeight: 40,
-                borderRadius: radius.md,
-                backgroundColor: c.surfaceMuted,
-                borderWidth: 1,
-                borderColor: c.line,
-              }}
-            >
-              <Text style={[type.caption, { color: c.charcoal, flex: 1 }]}>
-                Replying to{" "}
-                <Text style={{ fontWeight: "800", color: c.ink }}>{replyTo.author}</Text>
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Cancel reply"
-                hitSlop={10}
-                onPress={() => setReplyTo(null)}
-              >
-                <Text style={[type.caption, { color: c.signal, fontWeight: "700" }]}>Cancel</Text>
-              </Pressable>
-            </View>
-          ) : null}
-
-          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing.sm }}>
-            <TextInput
-              ref={inputRef}
-              value={reply}
-              onChangeText={setReply}
-              placeholder={replyTo ? `Reply to ${replyTo.author}…` : "Add to the conversation…"}
-              placeholderTextColor={c.grey}
-              multiline
-              style={{
-                flex: 1,
-                minHeight: 52,
-                maxHeight: 140,
-                backgroundColor: c.white,
-                borderRadius: radius.md,
-                padding: spacing.md,
-                color: c.ink,
-                borderWidth: 1,
-                borderColor: c.line,
-                fontFamily: "GoogleSansFlex",
-              }}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Send response"
-              disabled={!reply.trim() || send.isPending}
-              onPress={() => send.mutate()}
-              style={{
-                width: 52,
-                height: 52,
-                borderRadius: radius.full,
-                backgroundColor: c.fill,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: !reply.trim() ? 0.35 : 1,
-              }}
-            >
-              <Icon icon={SentIcon} color={c.onFill} />
-            </Pressable>
-          </View>
-        </View>
-      </ScrollView>
-      <ShareCardSurface cardRef={cardRef} post={item} />
-    </ScreenBackground>
-  );
-}
-
-const RESPONSE_PROMPTS: { label: string; seed: string; icon?: typeof BookOpen01Icon }[] = [
-  { label: "This helped me", seed: "This helped me because " },
-  { label: "I'm reflecting on this", seed: "I'm reflecting on this — " },
-  { label: "Share Scripture", seed: "", icon: BookOpen01Icon },
-];
-
-function articleDate(value: string) {
-  const then = new Date(value);
-  const sameYear = then.getFullYear() === new Date().getFullYear();
-  return new Intl.DateTimeFormat(undefined, {
-    day: "numeric",
-    month: "long",
-    ...(sameYear ? {} : { year: "numeric" }),
-  }).format(then);
-}
-
-/** ~200 words a minute, floored at one so nothing reads "0 min". */
-function readingTime(text: string) {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  return `${Math.max(1, Math.round(words / 200))} min read`;
-}
-
-function ReplyRow({
-  node,
-  highlighted,
-  onReplyTo,
-  onLike,
+/** Edge to edge, rounded at the bottom like the reference. */
+function HeroSlide({
+  post,
+  text,
+  width,
+  height,
+  first,
 }: {
-  node: ReplyNode;
-  highlighted?: boolean;
-  onReplyTo: (target: { id: string; author: string }) => void;
-  onLike: (comment: CommunityComment) => void;
+  post: ApiPost;
+  text: string;
+  width: number;
+  height?: number;
+  first: boolean;
 }) {
-  const c = useColors();
-  const reason = consideredReason(node.comment);
+  const color = tileColorFor(post.id);
   return (
     <View
-      style={
-        highlighted
-          ? {
-              borderWidth: 1,
-              borderColor: c.ember,
-              borderRadius: radius.lg,
-              borderCurve: "continuous",
-              padding: spacing.md,
-              gap: spacing.sm,
-            }
-          : { gap: spacing.sm }
-      }
+      style={[
+        styles.tile,
+        { width, backgroundColor: color.bg },
+        height ? { height, borderRadius: 0 } : null,
+      ]}
     >
-      <Reply comment={node.comment} reason={reason} onReplyTo={onReplyTo} onLike={onLike} />
-      {node.replies.map((child) => (
-        <View
-          key={child.id}
-          style={{
-            marginLeft: spacing.md,
-            paddingLeft: spacing.md,
-            borderLeftWidth: 1,
-            borderLeftColor: c.line,
-          }}
-        >
-          <Reply
-            comment={child}
-            reason={consideredReason(child)}
-            onReplyTo={onReplyTo}
-            onLike={onLike}
+      <Text style={[styles.tileKind, { color: color.fg }]}>
+        {first ? KIND_LABEL[post.kind] : " "}
+      </Text>
+      <Text style={[styles.tileBody, { color: color.fg }]}>{text}</Text>
+      {post.scripture && first ? (
+        <Text style={[styles.tileVerse, { color: color.fg }]}>{post.scripture}</Text>
+      ) : (
+        <View />
+      )}
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------ showcase ---- */
+
+const SIM_TICK = 250;
+
+/**
+ * The full player for a track. Plays the real file through expo-audio when the
+ * post carries a playable URL; with no URL (or one that never loads) it runs a
+ * simulated clock so the player still behaves, labelled as a preview.
+ */
+function TrackPlayer({ post, width }: { post: ApiPost; width: number }) {
+  const track = trackOf(post)!;
+  const reduced = useReducedMotion();
+  const player = useAudioPlayer(track.url ? { uri: track.url } : null, { updateInterval: 250 });
+  const status = useAudioPlayerStatus(player);
+  const [simulated, setSimulated] = useState(!track.url);
+  const [simPlaying, setSimPlaying] = useState(false);
+  const [simMs, setSimMs] = useState(0);
+  const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const durationMs = simulated
+    ? (track.durationMs ?? 180_000)
+    : status.duration > 0
+      ? status.duration * 1000
+      : (track.durationMs ?? 0);
+  const positionMs = simulated ? simMs : status.currentTime * 1000;
+  const playing = simulated ? simPlaying : status.playing;
+  const progress = durationMs ? Math.min(1, positionMs / durationMs) : 0;
+
+  // The simulated clock.
+  useEffect(() => {
+    if (!simulated || !simPlaying) return;
+    const timer = setInterval(() => {
+      setSimMs((ms) => {
+        const next = ms + SIM_TICK;
+        if (next >= durationMs) {
+          setSimPlaying(false);
+          return 0;
+        }
+        return next;
+      });
+    }, SIM_TICK);
+    return () => clearInterval(timer);
+  }, [simulated, simPlaying, durationMs]);
+
+  // A real file that never loads (offline, bad URL) falls back to the preview.
+  useEffect(() => {
+    if (status.isLoaded && loadTimer.current) {
+      clearTimeout(loadTimer.current);
+      loadTimer.current = null;
+    }
+  }, [status.isLoaded]);
+  useEffect(() => () => void (loadTimer.current && clearTimeout(loadTimer.current)), []);
+
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    scale.set(reduced ? 1 : withSpring(playing ? 1 : 0.92, { damping: 14, stiffness: 160 }));
+  }, [playing, reduced, scale]);
+  const artStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+
+  function toggle() {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    if (simulated) {
+      setSimPlaying((v) => !v);
+      return;
+    }
+    if (status.playing) {
+      player.pause();
+      return;
+    }
+    setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
+    if (status.didJustFinish || (status.duration > 0 && status.currentTime >= status.duration - 0.5)) {
+      player.seekTo(0).catch(() => undefined);
+    }
+    player.play();
+    if (!status.isLoaded && !loadTimer.current) {
+      loadTimer.current = setTimeout(() => {
+        loadTimer.current = null;
+        player.pause();
+        setSimulated(true);
+        setSimPlaying(true);
+      }, 5000);
+    }
+  }
+
+  function seekBy(deltaMs: number) {
+    const target = Math.max(0, Math.min(durationMs, positionMs + deltaMs));
+    Haptics.selectionAsync().catch(() => undefined);
+    if (simulated) setSimMs(target);
+    else player.seekTo(target / 1000).catch(() => undefined);
+  }
+
+  function seekTo(fraction: number) {
+    const target = Math.max(0, Math.min(1, fraction)) * durationMs;
+    if (simulated) setSimMs(target);
+    else player.seekTo(target / 1000).catch(() => undefined);
+  }
+
+  const art = Math.min(width - 72, 340);
+  const waveWidth = width - 48;
+  const bg = lyricColorFor(post.id);
+
+  return (
+    <View style={[styles.player, { width, paddingTop: 76, backgroundColor: bg }]}>
+      {track.artworkUrl ? (
+        <Image
+          source={{ uri: track.artworkUrl }}
+          alt=""
+          blurRadius={40}
+          contentFit="cover"
+          style={[StyleSheet.absoluteFill, { opacity: 0.5 }]}
+        />
+      ) : null}
+      <View style={styles.playerShade} pointerEvents="none" />
+      <Animated.View style={[styles.artwork, { width: art, height: art }, artStyle]}>
+        {track.artworkUrl ? (
+          <Image
+            source={{ uri: track.artworkUrl }}
+            alt={`Artwork for ${track.title ?? "this track"}`}
+            contentFit="cover"
+            transition={200}
+            style={{ width: art, height: art }}
+          />
+        ) : (
+          <View style={{ width: art, height: art, backgroundColor: bg }} />
+        )}
+      </Animated.View>
+
+      <View style={styles.playerText}>
+        <Text accessibilityRole="header" numberOfLines={2} style={styles.playerTitle}>
+          {track.title || "Untitled"}
+        </Text>
+        <Text numberOfLines={1} style={styles.playerArtist}>
+          {track.artist || post.author?.displayName || ""}
+          {simulated ? "  ·  Preview" : ""}
+        </Text>
+      </View>
+
+      <Pressable
+        accessibilityRole="adjustable"
+        accessibilityLabel="Playback position"
+        accessibilityValue={{ text: `${formatDuration(positionMs)} of ${formatDuration(durationMs)}` }}
+        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+        onAccessibilityAction={(e) => seekBy(e.nativeEvent.actionName === "increment" ? 15_000 : -15_000)}
+        onPress={(e) => seekTo(e.nativeEvent.locationX / waveWidth)}
+        style={{ width: waveWidth, marginTop: 22 }}
+      >
+        {/* Not touchable itself, so a tap's x is measured on the bar row. */}
+        <View pointerEvents="none">
+          <Waveform
+            seed={post.id}
+            bars={40}
+            height={44}
+            barWidth={3.5}
+            animated={playing}
+            progress={progress}
+            color="rgba(255,255,255,0.35)"
           />
         </View>
-      ))}
-    </View>
-  );
-}
-
-function Reply({
-  comment,
-  reason,
-  onReplyTo,
-  onLike,
-}: {
-  comment: CommunityComment;
-  reason: ReturnType<typeof consideredReason>;
-  onReplyTo: (target: { id: string; author: string }) => void;
-  onLike: (comment: CommunityComment) => void;
-}) {
-  const c = useColors();
-  function report() {
-    if (comment.ownedByMe) return;
-    Alert.alert("Report this response?", "Choose the closest reason.", [
-      { text: "Harassment", onPress: () => reportComment(comment.id, "harassment") },
-      { text: "Misinformation", onPress: () => reportComment(comment.id, "misinformation") },
-      { text: "Danger or harm", onPress: () => reportComment(comment.id, "danger") },
-      { text: "Other", onPress: () => reportComment(comment.id, "other") },
-      { text: "Cancel", style: "cancel" },
-    ]);
-  }
-  return (
-    <View style={{ paddingVertical: spacing.sm, gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Text selectable style={{ color: c.ink, fontWeight: "700", fontSize: 14 }}>
-          {comment.author}
-        </Text>
-        {comment.byAuthor ? (
-          <Text style={{ color: c.signal, fontSize: 10, fontWeight: "700", letterSpacing: 0.5 }}>
-            AUTHOR
-          </Text>
-        ) : null}
-        {reason ? (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 5,
-              paddingHorizontal: 8,
-              paddingVertical: 3,
-              borderRadius: radius.full,
-              backgroundColor: c.emberSoft,
-            }}
-          >
-            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: c.ember }} />
-            <Text style={{ color: c.ink, fontSize: 10, fontWeight: "700" }}>
-              {CONSIDERED_LABEL[reason]}
-            </Text>
-          </View>
-        ) : null}
-        <View style={{ flex: 1 }} />
-        <Text style={[type.caption, { color: c.grey }]}>{relativeTime(comment.createdAt)}</Text>
+      </Pressable>
+      <View style={[styles.times, { width: waveWidth }]}>
+        <Text style={styles.time}>{formatDuration(positionMs)}</Text>
+        <Text style={styles.time}>{formatDuration(durationMs)}</Text>
       </View>
-      <Text selectable style={[type.body, { color: c.charcoal, fontSize: 15, lineHeight: 24 }]}>
-        {comment.body}
-      </Text>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.lg }}>
+
+      <View style={styles.controls}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={comment.liked ? "Remove your light" : "Give light to this reply"}
-          hitSlop={8}
-          onPress={() => onLike(comment)}
-          style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32 }}
+          accessibilityLabel="Back 15 seconds"
+          hitSlop={10}
+          onPress={() => seekBy(-15_000)}
         >
-          <Icon icon={FavouriteIcon} size={15} color={comment.liked ? c.signal : c.grey} />
-          <Text style={[type.caption, { color: comment.liked ? c.signal : c.grey }]}>
-            {comment.likes}
-          </Text>
+          <Icon icon={GoBackward15SecIcon} size={30} color={pin.text} strokeWidth={1.6} />
         </Pressable>
-        {!comment.ownedByMe ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Report this response"
-            hitSlop={8}
-            onPress={report}
-            style={{ minHeight: 32, justifyContent: "center" }}
-          >
-            <Text style={[type.caption, { color: c.grey }]}>Report</Text>
-          </Pressable>
-        ) : null}
+        <PressableScale
+          accessibilityLabel={playing ? "Pause" : "Play"}
+          onPress={toggle}
+          style={styles.bigPlay}
+        >
+          <Icon icon={playing ? PauseIcon : PlayIcon} size={30} color="#FFFFFF" filled strokeWidth={2} />
+        </PressableScale>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Reply to ${comment.author}`}
-          hitSlop={8}
-          onPress={() => onReplyTo({ id: comment.id, author: comment.author })}
-          style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32 }}
+          accessibilityLabel="Forward 15 seconds"
+          hitSlop={10}
+          onPress={() => seekBy(15_000)}
         >
-          <Icon icon={Comment01Icon} size={15} color={c.grey} />
-          <Text style={[type.caption, { color: c.grey }]}>Reply</Text>
+          <Icon icon={GoForward15SecIcon} size={30} color={pin.text} strokeWidth={1.6} />
         </Pressable>
       </View>
     </View>
   );
 }
 
-function DetailAction({
-  icon,
-  label,
-  active,
-  onPress,
-}: {
-  icon: Parameters<typeof Icon>[0]["icon"];
-  label: string;
-  active?: boolean;
-  onPress?: () => void;
-}) {
-  const c = useColors();
-  const color = active ? c.signal : c.charcoal;
-  return (
-    <Pressable
-      accessibilityLabel={label}
-      hitSlop={8}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        width: 42,
-        height: 42,
-        borderRadius: radius.full,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: active ? "rgba(242,0,60,.09)" : c.stoneSoft,
-        opacity: pressed ? 0.65 : 1,
-        transform: [{ scale: pressed ? 0.94 : 1 }],
-        transitionProperty: "transform, opacity, background-color",
-        transitionDuration: "120ms",
-      })}
-    >
-      <Icon icon={icon} size={18} color={color} />
-    </Pressable>
-  );
-}
-
-function DetailMedia({ media }: { media: CommunityMedia }) {
-  const c = useColors();
-  if (media.kind === "video") return <DetailVideo url={media.url} />;
-  if (media.kind === "audio") return <DetailAudio url={media.url} />;
-  return (
-    <Image
-      alt="Post attachment"
-      source={{ uri: media.url }}
-      contentFit="cover"
-      transition={180}
-      style={{ width: "100%", aspectRatio: 16 / 10, backgroundColor: c.stoneSoft }}
-    />
-  );
-}
-
-function DetailVideo({ url }: { url: string }) {
-  const c = useColors();
-  const player = useVideoPlayer({ uri: url, useCaching: true });
+/** Mounted only once someone presses play, so a poster costs no player. */
+function PremiereVideo({ url, width, height }: { url: string; width: number; height: number }) {
+  const player = useVideoPlayer(url, (p) => {
+    p.play();
+  });
   return (
     <VideoView
       player={player}
       nativeControls
-      allowsPictureInPicture
-      contentFit="contain"
-      surfaceType="textureView"
-      style={{
-        width: "100%",
-        aspectRatio: 16 / 10,
-        backgroundColor: c.fill,
-      }}
+      contentFit="cover"
+      accessibilityLabel="Film"
+      style={{ width, height }}
     />
   );
 }
 
-function DetailAudio({ url }: { url: string }) {
-  const c = useColors();
-  const player = useAudioPlayer(url, { updateInterval: 200, downloadFirst: true });
-  const status = useAudioPlayerStatus(player);
-  const progress = status.duration ? Math.min(1, status.currentTime / status.duration) : 0;
-  const format = (seconds: number) =>
-    `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60)
-      .toString()
-      .padStart(2, "0")}`;
+/** Poster with a live countdown; once it premieres, plays in place. */
+function PremiereHero({ post, width }: { post: ApiPost; width: number }) {
+  const toast = useToast();
+  const video = post.media.find((m) => m.kind === "video")!;
+  const height = Math.max(420, Math.min(width * 1.35, width * ((video.height ?? 4) / (video.width ?? 3))));
+  const now = useCountdownClock(post.premiereAt, 1000);
+  const countdown = premiereCountdown(post.premiereAt, now);
+  const [playing, setPlaying] = useState(false);
+  const [reminded, setReminded] = useState(false);
+
+  if (playing && video.url) {
+    return (
+      <View style={[styles.premiere, { width, height }]}>
+        <PremiereVideo url={video.url} width={width} height={height} />
+      </View>
+    );
+  }
+
   return (
-    <View
-      style={{
-        width: "100%",
-        height: 244,
-        overflow: "hidden",
-        backgroundColor: c.fill,
-      }}
-    >
-      <Image
-        alt=""
-        source={require("@/assets/illustrations/audio-reflection-cover-3d.png")}
-        contentFit="cover"
-        style={{ position: "absolute", inset: 0 }}
-      />
-      <View style={{ position: "absolute", inset: 0, backgroundColor: "rgba(11,11,11,.18)" }} />
-      <View
-        style={{
-          position: "absolute",
-          left: spacing.lg,
-          right: spacing.lg,
-          bottom: spacing.xl,
-          gap: spacing.md,
-        }}
-      >
-        <Pressable
-          accessibilityLabel={status.playing ? "Pause audio" : "Play audio"}
-          onPress={() => (status.playing ? player.pause() : player.play())}
-          style={({ pressed }) => ({
-            width: 62,
-            height: 62,
-            alignSelf: "center",
-            borderRadius: radius.full,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: c.white,
-            borderWidth: 1,
-            borderColor: c.line,
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          <Icon icon={status.playing ? PauseIcon : PlayIcon} color={c.ink} size={25} />
-        </Pressable>
-        <View
-          style={{
-            height: 5,
-            borderRadius: radius.full,
-            overflow: "hidden",
-            backgroundColor: "rgba(255,255,255,.32)",
-          }}
-        >
-          <View
-            style={{ width: `${progress * 100}%`, height: "100%", backgroundColor: c.signal }}
-          />
+    <View style={[styles.premiere, { width, height }]}>
+      {video.posterUrl ? (
+        <Image
+          source={{ uri: video.posterUrl }}
+          alt=""
+          contentFit="cover"
+          transition={200}
+          style={{ width, height }}
+        />
+      ) : null}
+      <View style={styles.premiereShade} pointerEvents="none" />
+      <View style={[styles.premiereBody, { paddingTop: 76 }]}>
+        <View style={[styles.premiereChip, !countdown && { backgroundColor: "rgba(0,0,0,0.5)" }]}>
+          {countdown ? <LiveDot size={6} color="#FFFFFF" /> : null}
+          <Text style={styles.premiereChipText}>{countdown ? "Premiere" : "Now showing"}</Text>
         </View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={[type.caption, { color: c.onFill, fontVariant: ["tabular-nums"] }]}>
-            {format(status.currentTime || 0)}
-          </Text>
-          <Text style={[type.caption, { color: c.onFill, fontVariant: ["tabular-nums"] }]}>
-            {format(status.duration || 0)}
-          </Text>
-        </View>
+        <View style={{ flex: 1 }} />
+        {countdown ? (
+          <>
+            <Text accessibilityLiveRegion="polite" style={styles.countdown}>
+              {countdown}
+            </Text>
+            <PressableScale
+              accessibilityLabel={reminded ? "Reminder set" : "Remind me"}
+              accessibilityState={{ selected: reminded }}
+              onPress={() => {
+                const on = !reminded;
+                setReminded(on);
+                Haptics.selectionAsync().catch(() => undefined);
+                toast({
+                  title: on ? "We'll remind you" : "Reminder removed",
+                  detail: on ? "You'll get a nudge when it starts." : undefined,
+                });
+              }}
+              style={[styles.remind, reminded && { backgroundColor: pin.fill }]}
+            >
+              <Text style={styles.remindText}>{reminded ? "Reminder set" : "Remind me"}</Text>
+            </PressableScale>
+          </>
+        ) : (
+          <PressableScale
+            accessibilityLabel="Play film"
+            onPress={() => {
+              if (!video.url) {
+                toast({ title: "Not ready to stream yet", detail: "Check back in a little while." });
+                return;
+              }
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+              setPlaying(true);
+            }}
+            style={styles.watch}
+          >
+            <Icon icon={PlayIcon} size={22} color="#FFFFFF" filled strokeWidth={2} />
+            <Text style={styles.remindText}>
+              Watch{video.durationMs ? ` · ${formatDuration(video.durationMs)}` : ""}
+            </Text>
+          </PressableScale>
+        )}
       </View>
     </View>
   );
 }
+
+/** A poem, line by line, in serif on a deep colour. */
+function LyricHero({ post, width }: { post: ApiPost; width: number }) {
+  const reduced = useReducedMotion();
+  const [title, ...rest] = post.body.trim().split("\n");
+  const lines = rest.join("\n").trim().split("\n");
+  return (
+    <View
+      style={[
+        styles.lyric,
+        { width, backgroundColor: lyricColorFor(post.id), paddingTop: 84 },
+      ]}
+    >
+      <Text accessibilityRole="header" style={styles.lyricTitle}>
+        {title}
+      </Text>
+      <View style={{ gap: 2 }}>
+        {lines.map((line, i) => (
+          <Animated.View
+            key={i}
+            entering={reduced ? undefined : FadeIn.duration(500).delay(160 + i * 90)}
+          >
+            <Text style={[styles.lyricLine, !line.trim() && { height: 14 }]}>{line}</Text>
+          </Animated.View>
+        ))}
+      </View>
+      {post.author ? <Text style={styles.lyricBy}>— {post.author.displayName}</Text> : null}
+    </View>
+  );
+}
+
+/** Edge to edge, rounded at the bottom like the reference. */
+function Hero({ post, width }: { post: ApiPost; width: number }) {
+  if (hasShowcase(post)) {
+    if (post.format === "track") return <TrackPlayer post={post} width={width} />;
+    if (post.format === "premiere") return <PremiereHero post={post} width={width} />;
+    if (post.format === "lyric") return <LyricHero post={post} width={width} />;
+  }
+  const media = visualMedia(post);
+  if (media.length) return <MediaPager media={media} width={width} radius={28} />;
+  const slides = slidesOf(post);
+  if (slides.length === 1) return <HeroSlide post={post} text={post.body} width={width} first />;
+  // A series of cards swipes here too, at full width.
+  const height = Math.max(420, width * 1.05);
+  return (
+    <Pager width={width} height={height} count={slides.length} radius={28}>
+      {slides.map((text, i) => (
+        <HeroSlide key={i} post={post} text={text} width={width} height={height} first={i === 0} />
+      ))}
+    </Pager>
+  );
+}
+
+function GlassButton({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: typeof ArrowLeft01Icon;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}>
+      <GlassSurface style={styles.glass}>
+        <View style={styles.glassInner}>
+          <Icon icon={icon} size={24} color={pin.text} strokeWidth={2} />
+        </View>
+      </GlassSurface>
+    </Pressable>
+  );
+}
+
+function Poll({ post }: { post: ApiPost }) {
+  const vote = useVote();
+  const poll = post.poll!;
+  const voted = post.viewer?.votedOptionId ?? null;
+  const total = poll.options.reduce((sum, o) => sum + o.votes, 0);
+  return (
+    <View style={{ gap: 8 }}>
+      {poll.options.map((option) => {
+        const share = total ? Math.round((option.votes / total) * 100) : 0;
+        const mine = voted === option.id;
+        return (
+          <Pressable
+            key={option.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: mine, disabled: Boolean(voted) }}
+            disabled={Boolean(voted) || vote.isPending}
+            onPress={() => {
+              Haptics.selectionAsync();
+              vote.mutate({ postId: post.id, optionId: option.id });
+            }}
+            style={styles.pollOption}
+          >
+            {voted ? (
+              <View
+                style={[
+                  styles.pollFill,
+                  { width: `${share}%`, backgroundColor: mine ? ORANGE : pin.fill },
+                ]}
+              />
+            ) : null}
+            <Text style={styles.pollText}>{option.text}</Text>
+            {voted ? <Text style={styles.pollText}>{share}%</Text> : null}
+          </Pressable>
+        );
+      })}
+      <Text style={styles.muted}>
+        {formatCount(total)} {total === 1 ? "vote" : "votes"}
+      </Text>
+    </View>
+  );
+}
+
+/* -------------------------------------------------------------- screen ---- */
+
+export default function PostScreen() {
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const reduced = useReducedMotion();
+
+  const post = usePost(id);
+  const replies = useReplies(id);
+  useTrackPostScreen(id);
+  const explore = useExplore();
+  const like = useToggleLike();
+  const save = useToggleSave();
+
+  const [expanded, setExpanded] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [commenting, setCommenting] = useState(false);
+  const [actionsFor, setActionsFor] = useState<string | null>(null);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [reacting, setReacting] = useState(false);
+
+  const hidden = useHiddenPosts();
+  const p = post.data;
+  const topic = p?.topic ?? null;
+  const more = useMemo(() => {
+    const all = flattenPages(explore.data).filter((x) => x.id !== id && !hidden.has(x.id));
+    // Same topic first, then everything else.
+    return topic
+      ? [...all.filter((x) => x.topic === topic), ...all.filter((x) => x.topic !== topic)]
+      : all;
+  }, [explore.data, id, topic, hidden]);
+
+  if (post.isPending) {
+    return (
+      <View style={{ flex: 1, backgroundColor: pin.bg }}>
+        <PinHeader />
+        <SkeletonList rows={3} />
+      </View>
+    );
+  }
+  if (post.error || !p) {
+    return (
+      <View style={{ flex: 1, backgroundColor: pin.bg }}>
+        <PinHeader />
+        <ErrorState error={post.error} onRetry={post.refetch} title="That post is gone." />
+      </View>
+    );
+  }
+
+  const liked = Boolean(p.viewer?.liked);
+  const saved = Boolean(p.viewer?.saved);
+  const firstReply = flattenPages(replies.data)[0];
+  const showcase = hasShowcase(p);
+  const hasMedia = visualMedia(p).length > 0 || (showcase && p.format !== "lyric");
+  // A photo post's text is its title; a text post's title is its topic or kind.
+  const title =
+    showcase && p.format === "lyric"
+      ? `A poem by ${p.author?.displayName ?? "someone"}`
+      : hasMedia
+        ? slidesOf(p)[0]
+        : (p.topic ?? KIND_LABEL[p.kind]);
+
+  const header = (
+    <View>
+      <View style={{ paddingTop: insets.top }}>
+        {/* Where the feed card's zoom lands (iOS 18+). */}
+        <Link.AppleZoomTarget>
+          <View collapsable={false}>
+            <Hero post={p} width={width} />
+          </View>
+        </Link.AppleZoomTarget>
+        <View style={[styles.overlay, { top: insets.top + 12 }]}>
+          <GlassButton icon={ArrowLeft01Icon} label="Go back" onPress={() => goBack()} />
+          <GlassButton
+            icon={MoreHorizontalIcon}
+            label="More options"
+            onPress={() => {
+              setActionsFor(p.id);
+              setActionsOpen(true);
+            }}
+          />
+        </View>
+      </View>
+
+      <Animated.View entering={reduced ? undefined : FadeInUp.duration(420).delay(140)}>
+        {/* Action row; reactions open from the "+" chip or a long-press on the heart. */}
+        <ReactionBar post={p} open={reacting} onOpenChange={setReacting}>
+          <View style={styles.actions}>
+            <View style={styles.likeGroup}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={liked ? "Unlike" : "Like"}
+                accessibilityHint={p.viewer ? "Long-press for more reactions" : undefined}
+                onPress={() => like.mutate({ post: p, on: !liked })}
+                onLongPress={
+                  p.viewer
+                    ? () => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+                          () => undefined,
+                        );
+                        setReacting(true);
+                      }
+                    : undefined
+                }
+                delayLongPress={320}
+                style={styles.action}
+              >
+                <LikeHeart liked={liked} size={26} />
+                {p.kind === "prayer" ? (
+                  // On a prayer, the heart means "I'm praying for this".
+                  <Text style={styles.actionCount}>
+                    {liked ? "Praying" : "Pray"}
+                    {p.counts.likes ? ` · ${formatCount(p.counts.likes)}` : ""}
+                  </Text>
+                ) : p.counts.likes ? (
+                  <Text style={styles.actionCount}>{formatCount(p.counts.likes)}</Text>
+                ) : null}
+              </Pressable>
+              {p.viewer ? <ReactionChip post={p} onPress={() => setReacting(true)} /> : null}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Comments"
+              onPress={() => setCommenting(true)}
+              style={styles.action}
+            >
+              <Icon icon={Comment01Icon} size={26} color={pin.text} strokeWidth={1.7} />
+              {p.counts.replies ? (
+                <Text style={styles.actionCount}>{formatCount(p.counts.replies)}</Text>
+              ) : null}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Share"
+              onPress={() => setSharing(true)}
+              style={styles.action}
+            >
+              <Icon icon={SentIcon} size={26} color={pin.text} strokeWidth={1.7} />
+            </Pressable>
+
+            <View style={{ flex: 1 }} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setCommenting(true)}
+              style={[styles.pill, { backgroundColor: pin.fill }]}
+            >
+              <Text style={styles.pillLabel}>Reply</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={saved ? "Remove from saved" : "Save"}
+              onPress={() => {
+                Haptics.selectionAsync();
+                save.mutate({ post: p, on: !saved });
+              }}
+              style={[styles.pill, { backgroundColor: saved ? "#191917" : ORANGE }]}
+            >
+              <Text style={styles.pillLabel}>{saved ? "Saved" : "Save"}</Text>
+            </Pressable>
+          </View>
+        </ReactionBar>
+
+        {/* Author, title, comment preview */}
+        <View style={styles.body}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!p.author}
+            onPress={() => {
+              if (!p.author) return;
+              trackPost("profile_tap", p);
+              router.push({ pathname: "/member/[id]", params: { id: p.author.id } });
+            }}
+            style={styles.author}
+          >
+            <PinAvatar
+              name={p.author?.displayName ?? "?"}
+              color={p.author?.avatarColor ?? pin.fill}
+              url={p.author?.avatarUrl}
+              size={28}
+            />
+            <Text style={styles.authorName}>{p.author?.displayName ?? "Shared anonymously"}</Text>
+          </Pressable>
+
+          <View style={styles.titleRow}>
+            <Text numberOfLines={expanded ? undefined : 1} style={styles.title}>
+              {title}
+            </Text>
+            {hasMedia || p.scripture || p.topic ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={expanded ? "Show less" : "Show more"}
+                onPress={() => setExpanded((v) => !v)}
+                style={styles.expand}
+              >
+                <Icon
+                  icon={expanded ? ArrowUp01Icon : ArrowDown01Icon}
+                  size={20}
+                  color={pin.text}
+                  strokeWidth={2}
+                />
+              </Pressable>
+            ) : null}
+          </View>
+          {expanded ? (
+            <Text style={styles.muted}>
+              {[p.scripture, p.topic, relativeTime(p.createdAt)].filter(Boolean).join(" · ")}
+            </Text>
+          ) : null}
+
+          {p.poll ? <Poll post={p} /> : null}
+
+          <Pressable accessibilityRole="button" onPress={() => setCommenting(true)}>
+            {firstReply ? (
+              <Text numberOfLines={2} style={styles.preview}>
+                &ldquo;{firstReply.body}&rdquo;{"  "}
+                <Text style={styles.previewLink}>View all comments</Text>
+              </Text>
+            ) : (
+              <Text style={styles.previewLink}>Add the first comment</Text>
+            )}
+          </Pressable>
+        </View>
+      </Animated.View>
+
+      {more.length ? (
+        <Text accessibilityRole="header" style={styles.moreTitle}>
+          More to explore
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: pin.bg }}>
+      <PinGrid
+        posts={more}
+        header={header}
+        bottomInset={insets.bottom + 24}
+        onMore={(x) => {
+          setActionsFor(x.id);
+          setActionsOpen(true);
+        }}
+      />
+
+      <CommentsSheet
+        post={p}
+        visible={commenting}
+        onClose={() => setCommenting(false)}
+        onShare={() => {
+          setCommenting(false);
+          setTimeout(() => setSharing(true), 260);
+        }}
+      />
+      <ShareSheet post={p} visible={sharing} onClose={() => setSharing(false)} />
+      <PostActionsSheet
+        post={[p, ...more].find((x) => x.id === actionsFor) ?? null}
+        variant={actionsFor === p.id ? "detail" : "feed"}
+        visible={actionsOpen}
+        onClose={() => setActionsOpen(false)}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tile: {
+    minHeight: 420,
+    padding: 28,
+    paddingTop: 84,
+    gap: 16,
+    justifyContent: "space-between",
+    borderRadius: 28,
+    borderCurve: "continuous",
+  },
+  tileKind: { fontSize: 13, fontWeight: "600", opacity: 0.8 },
+  tileVerse: { fontFamily: SERIF, fontStyle: "italic", fontSize: 16, opacity: 0.9 },
+  tileBody: { fontSize: 28, lineHeight: 33, fontWeight: "700", letterSpacing: -0.6 },
+  overlay: {
+    position: "absolute",
+    left: 8,
+    right: 8,
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  glass: { width: 48, height: 48, borderRadius: 16 },
+  glassInner: { flex: 1, alignItems: "center", justifyContent: "center" },
+  actions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  action: { flexDirection: "row", alignItems: "center", gap: 6 },
+  likeGroup: { flexDirection: "row", alignItems: "center", gap: 8 },
+  actionCount: { color: pin.text, fontSize: 15, fontWeight: "500" },
+  pill: {
+    height: 48,
+    minWidth: 78,
+    paddingHorizontal: 18,
+    borderRadius: 18,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: -10,
+  },
+  pillLabel: { color: "#FFFFFF", fontSize: 17, fontWeight: "500" },
+  body: { paddingHorizontal: 16, gap: 10 },
+  author: { flexDirection: "row", alignItems: "center", gap: 8 },
+  authorName: { color: pin.text, fontSize: 15 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  title: { flex: 1, color: pin.text, fontSize: 19, fontWeight: "500", letterSpacing: -0.2 },
+  expand: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: pin.fill,
+  },
+  preview: { color: pin.muted, fontSize: 15, lineHeight: 21 },
+  previewLink: { color: pin.text, fontSize: 15, fontWeight: "600" },
+  muted: { color: pin.muted, fontSize: 13 },
+  moreTitle: {
+    color: pin.text,
+    fontSize: 20,
+    fontWeight: "600",
+    paddingHorizontal: 12,
+    paddingTop: 32,
+    paddingBottom: 14,
+  },
+  pollOption: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    borderWidth: 1.5,
+    borderColor: pin.hairline,
+    overflow: "hidden",
+  },
+  player: {
+    alignItems: "center",
+    paddingBottom: 28,
+    borderRadius: 28,
+    borderCurve: "continuous",
+    overflow: "hidden",
+  },
+  playerShade: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.35)",
+  },
+  artwork: {
+    borderRadius: 22,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    boxShadow: "0 18px 40px rgba(0,0,0,0.5)",
+  },
+  playerText: { alignItems: "center", gap: 4, marginTop: 22, paddingHorizontal: 24 },
+  playerTitle: { color: pin.text, fontSize: 24, fontWeight: "600", textAlign: "center", letterSpacing: -0.4 },
+  playerArtist: { color: "rgba(255,255,255,0.75)", fontSize: 15 },
+  times: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
+  time: { color: "rgba(255,255,255,0.7)", fontSize: 12, fontVariant: ["tabular-nums"] },
+  controls: { flexDirection: "row", alignItems: "center", gap: 40, marginTop: 14 },
+  bigPlay: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: ORANGE,
+  },
+  premiere: {
+    borderRadius: 28,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    backgroundColor: "#121211",
+  },
+  premiereShade: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    experimental_backgroundImage:
+      "linear-gradient(to bottom, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0) 35%, rgba(0,0,0,0.85) 100%)",
+  },
+  premiereBody: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: 20,
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  premiereChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 28,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: ORANGE,
+  },
+  premiereChipText: { color: "#FFFFFF", fontSize: 13, fontWeight: "600" },
+  countdown: { color: pin.text, fontSize: 28, fontWeight: "600", letterSpacing: -0.5, fontVariant: ["tabular-nums"] },
+  remind: {
+    height: 48,
+    paddingHorizontal: 20,
+    borderRadius: 16,
+    borderCurve: "continuous",
+    justifyContent: "center",
+    backgroundColor: ORANGE,
+  },
+  remindText: { color: "#FFFFFF", fontSize: 16, fontWeight: "600" },
+  watch: {
+    height: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 22,
+    borderRadius: 18,
+    borderCurve: "continuous",
+    backgroundColor: ORANGE,
+  },
+  lyric: {
+    minHeight: 460,
+    paddingHorizontal: 28,
+    paddingBottom: 32,
+    gap: 20,
+    borderRadius: 28,
+    borderCurve: "continuous",
+  },
+  lyricTitle: { color: "#FBEFE6", fontFamily: SERIF, fontSize: 28, lineHeight: 34 },
+  lyricLine: {
+    color: "rgba(251,239,230,0.9)",
+    fontFamily: SERIF,
+    fontStyle: "italic",
+    fontSize: 19,
+    lineHeight: 28,
+  },
+  lyricBy: { color: "rgba(251,239,230,0.65)", fontSize: 15, marginTop: 4 },
+  pollFill: { position: "absolute", left: 0, top: 0, bottom: 0, opacity: 0.6 },
+  pollText: { color: pin.text, fontSize: 15, fontWeight: "500" },
+});

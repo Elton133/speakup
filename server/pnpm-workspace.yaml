@@ -1,0 +1,4 @@
+# The API server. Its own workspace root so pnpm doesn't fold it into the website.
+allowBuilds:
+  msgpackr-extract: true
+  unrs-resolver: true

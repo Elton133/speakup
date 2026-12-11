@@ -1,0 +1,34 @@
+/* Staff dashboard: plain and dense on purpose. */
+.adm { min-height: 100svh; background: #f6f6f4; color: var(--text); font-size: 15px; }
+.adm--center { display: grid; place-content: center; gap: 16px; text-align: center; }
+.adm__top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 24px; padding: 14px 24px; background: #fff; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.adm__tabs { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+.adm__tabs button, .adm__chip { border: 0; background: transparent; padding: 8px 14px; border-radius: 999px; font: inherit; cursor: pointer; color: var(--text-2); text-transform: capitalize; }
+.adm__tabs button.is-on, .adm__chip.is-on { background: var(--text); color: #fff; }
+.adm__who { display: flex; gap: 12px; align-items: center; color: var(--text-2); }
+.adm__section { padding: 24px; display: grid; gap: 16px; }
+.adm__narrow { max-width: 560px; display: grid; gap: 12px; }
+.adm__bar { display: flex; gap: 8px; align-items: center; }
+.adm__cards { display: grid; gap: 12px; }
+.adm__card { background: #fff; border-radius: 16px; padding: 16px 18px; display: grid; gap: 10px; border: 1px solid var(--line); }
+.adm__card.is-urgent { border-color: #c0272d; box-shadow: inset 4px 0 0 #c0272d; }
+.adm__card blockquote { margin: 0; padding: 12px 14px; background: #f6f6f4; border-radius: 10px; white-space: pre-wrap; line-height: 1.5; }
+.adm__meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.adm__tag { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #eee; color: var(--text-2); }
+.adm__tag--urgent { background: #fde8e8; color: #c0272d; }
+.adm__muted { color: var(--text-3); font-size: 14px; }
+.adm__error { color: #c0272d; }
+.adm__actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+.adm__btn { display: inline-grid; place-items: center; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+.adm__btn:disabled { opacity: 0.5; cursor: default; }
+.adm__btn--quiet { background: #e9e9e6; color: var(--text); }
+.adm__btn--danger { background: #c0272d; }
+.adm__link { border: 0; background: none; padding: 0 4px; color: var(--accent-ink); font: inherit; cursor: pointer; text-decoration: underline; }
+.adm__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.adm__stat { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 4px; }
+.adm__stat strong { font-size: 26px; letter-spacing: -0.02em; }
+.adm__stat--wide { grid-column: 1 / -1; }
+.adm__field { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+.adm__field input { height: 42px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--line); font: inherit; background: #fff; }
+.adm__table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.adm__table td { padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }

@@ -1,0 +1,130 @@
+/**
+ * The wire shapes the API actually returns.
+ *
+ * These mirror `server/src/modules/posts/serialize.ts` and
+ * `server/src/modules/users/profile.ts`. Keep them in step with those files —
+ * they are the contract, not a convenience.
+ */
+
+export type ApiAuthor = {
+  id: string;
+  /** Display casing, e.g. "AmaOwusu". Render it with an @ in front. */
+  handle: string;
+  displayName: string;
+  bio: string;
+  avatarUrl: string | null;
+  avatarColor: string;
+};
+
+export type PostKind = "thought" | "question" | "prayer" | "testimony" | "poll" | "voice";
+export type ReplyAudience = "everyone" | "following" | "mentioned";
+
+/**
+ * Quiet reactions beyond the heart. The heart (like) stays its own thing;
+ * a viewer holds at most one of these per post, and picking another replaces it.
+ *
+ * - `with_you` — "I'm with you" (Agreement01Icon)
+ * - `helped`   — "This helped" (BulbIcon)
+ * - `needed`   — "Needed this" (Sun03Icon)
+ */
+export type ReactionType = "with_you" | "helped" | "needed";
+
+export type ApiMedia = {
+  /** `audio` is a finished track (music, spoken word); `voice` is a voice note. */
+  kind: "photo" | "video" | "voice" | "audio";
+  url: string;
+  posterUrl: string | null;
+  width: number | null;
+  height: number | null;
+  durationMs: number | null;
+  status: "processing" | "ready" | "failed";
+  alt: string;
+  /** Audio tracks: the track's name, shown on the player. */
+  title?: string | null;
+  /** Audio tracks: who made it, when it is not simply the post's author. */
+  artist?: string | null;
+  /** Audio tracks: square cover art. */
+  artworkUrl?: string | null;
+};
+
+/**
+ * Showcase formats for creative posts. Absent on ordinary posts.
+ *
+ * - `gallery`  — a set of artworks, swiped through.
+ * - `track`    — a song or spoken piece: one `audio` media item.
+ * - `premiere` — a video that unlocks at `premiereAt`; poster until then.
+ * - `lyric`    — a poem or lyric, set in serif on a deep colour.
+ */
+export type PostFormat = "gallery" | "track" | "premiere" | "lyric";
+
+export type ApiPoll = {
+  options: { id: string; text: string; votes: number }[];
+  endsAt: string | null;
+};
+
+export type ApiPost = {
+  id: string;
+  /**
+   * Null when the post is anonymous — the server never sends the identity.
+   * Every renderer has to handle this case; there is no fallback author.
+   */
+  author: ApiAuthor | null;
+  isAnonymous: boolean;
+  kind: PostKind;
+  body: string;
+  topic: string | null;
+  scripture: string | null;
+  media: ApiMedia[];
+  poll: ApiPoll | null;
+  parentId: string | null;
+  rootId: string | null;
+  replyAudience: ReplyAudience;
+  counts: { likes: number; replies: number; reposts: number };
+  /** Per-type reaction counts. Missing types (or a missing map) mean 0. */
+  reactions?: Partial<Record<ReactionType, number>>;
+  createdAt: string;
+  /** A creative showcase format; absent means an ordinary post. */
+  format?: PostFormat | null;
+  /** Premieres only: when the video goes live (ISO). */
+  premiereAt?: string | null;
+  /** Ranked feeds only: why this post is here, e.g. "Because you're into Prayer". */
+  reason?: string | null;
+  /** Ranked feeds only: the slot it was served in, echoed back with events. */
+  rank?: { source: string; position: number; session: string } | null;
+  /** Null when signed out. `isAuthor` is true even on your own anonymous post. */
+  viewer: {
+    liked: boolean;
+    saved: boolean;
+    isAuthor: boolean;
+    votedOptionId: string | null;
+    /** The viewer's own reaction, if any. Absent on older servers. */
+    reaction?: ReactionType | null;
+  } | null;
+};
+
+export type PostPage = { posts: ApiPost[]; nextCursor: string | null };
+
+export type ApiProfile = ApiAuthor & {
+  counts: { followers: number; following: number; posts: number };
+  viewer: {
+    isMe: boolean;
+    isFollowing: boolean;
+    followsYou: boolean;
+    isBlocked: boolean;
+  } | null;
+};
+
+export type UserPage = { users: ApiAuthor[]; nextCursor: string | null };
+
+export type CreatePostInput = {
+  kind?: PostKind;
+  body?: string;
+  topic?: string | null;
+  scripture?: string | null;
+  isAnonymous?: boolean;
+  replyAudience?: ReplyAudience;
+  media?: Omit<ApiMedia, "status">[];
+  pollOptions?: string[];
+  pollEndsAt?: string | null;
+  parentId?: string | null;
+};

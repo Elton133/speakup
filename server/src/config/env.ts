@@ -1,0 +1,121 @@
+import { z } from "zod";
+
+/**
+ * Fail at boot, not at the first request. A missing JWT secret should stop the
+ * process immediately — the alternative is a server that starts fine and signs
+ * tokens with `undefined`.
+ */
+const Env = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().default(4000),
+  MONGO_URL: z.string().min(1),
+  JWT_ACCESS_SECRET: z.string().min(32, "use at least 32 chars: openssl rand -base64 48"),
+  JWT_REFRESH_SECRET: z.string().min(32, "use at least 32 chars: openssl rand -base64 48"),
+  ACCESS_TOKEN_TTL: z.string().default("15m"),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().default(30),
+  CORS_ORIGINS: z
+    .string()
+    .default("")
+    .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+
+  // Every platform gets its own OAuth client id, and a token minted for one of
+  // ours is valid for all of ours. Comma-separated; empty disables the provider
+  // rather than failing at boot, so local dev works without credentials.
+  GOOGLE_CLIENT_IDS: z
+    .string()
+    .default("")
+    .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+  // The iOS bundle id, plus the Services ID if Apple sign-in is offered on web.
+  APPLE_CLIENT_IDS: z
+    .string()
+    .default("")
+    .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+
+  /* ------------------------------------------------------------- mail ---- */
+
+  APP_NAME: z.string().default("SpeakUp"),
+  /** Empty means no provider is configured; mail is logged instead of sent. */
+  RESEND_API_KEY: z.string().default(""),
+  MAIL_FROM: z.string().default("SpeakUp <onboarding@resend.dev>"),
+
+  /**
+   * Where a reset link points. The default is the app's own URL scheme, which
+   * works today with no domain set up but only if the app is installed and the
+   * mail client linkifies a custom scheme — many do not. Point this at a real
+   * https page before launch and the flow needs no code change.
+   */
+  PASSWORD_RESET_URL_BASE: z.string().default("speakup://reset-password"),
+  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().default(30),
+
+  /** The public website, used for shareable links (invites, posts). */
+  WEB_URL: z.string().default("http://localhost:3000"),
+
+  /* ------------------------------------------------------- moderation ---- */
+
+  /**
+   * Claude screens posts, replies, messages and profiles before they go live.
+   * Empty in development: everything is allowed and a warning is logged once.
+   * In production an empty key means new content is HELD for review rather
+   * than published unchecked — the app is open to teens.
+   */
+  ANTHROPIC_API_KEY: z.string().default(""),
+
+  /* ------------------------------------------------------------ media ---- */
+
+  // Any S3-compatible store: AWS S3, Cloudflare R2 (set S3_ENDPOINT), MinIO.
+  // Empty bucket disables uploads with a clear 503 instead of failing at boot.
+  S3_BUCKET: z.string().default(""),
+  S3_REGION: z.string().default("auto"),
+  S3_ENDPOINT: z.string().default(""),
+  S3_ACCESS_KEY_ID: z.string().default(""),
+  S3_SECRET_ACCESS_KEY: z.string().default(""),
+  /** Public base URL the stored objects are served from (CDN or bucket domain). */
+  MEDIA_PUBLIC_URL: z.string().default(""),
+
+  /* ------------------------------------------------------------ redis ---- */
+
+  /**
+   * Needed to run more than one server instance: shares background jobs
+   * (BullMQ), live-connection fan-out, presence and rate limits. Empty runs
+   * everything in-process, which is right for one instance and for dev.
+   */
+  REDIS_URL: z.string().default(""),
+
+  /* ------------------------------------------------------------ video ---- */
+
+  // Cloudflare Stream: transcoding, thumbnails and adaptive playback.
+  CF_ACCOUNT_ID: z.string().default(""),
+  /** API token with "Stream Write". */
+  CF_STREAM_TOKEN: z.string().default(""),
+  /** The `<CODE>` in customer-<CODE>.cloudflarestream.com. */
+  CF_STREAM_CUSTOMER_CODE: z.string().default(""),
+  /** Returned when the webhook is registered (PUT .../stream/webhook). */
+  CF_STREAM_WEBHOOK_SECRET: z.string().default(""),
+
+  /* ---------------------------------------------------------- consent ---- */
+
+  /**
+   * How parental consent for under-13s is obtained. "email" is a placeholder
+   * that is NOT verifiable consent; in production it keeps kids sign-up
+   * closed. "provider" hands off to a verifiable consent service, which calls
+   * back to POST /kids/consent/webhook signed with CONSENT_WEBHOOK_SECRET.
+   */
+  CONSENT_PROVIDER: z.enum(["email", "provider"]).default("email"),
+  /** The provider's start URL; the server appends ?reference=<id>&email=<parent>. */
+  CONSENT_PROVIDER_URL: z.string().default(""),
+  CONSENT_WEBHOOK_SECRET: z.string().default(""),
+
+  /* ------------------------------------------------------------- push ---- */
+
+  /** Optional. Only needed with "enhanced push security" on in Expo. */
+  EXPO_ACCESS_TOKEN: z.string().default(""),
+});
+
+const parsed = Env.safeParse(process.env);
+if (!parsed.success) {
+  console.error("Invalid environment:\n" + z.prettifyError(parsed.error));
+  process.exit(1);
+}
+
+export const env = parsed.data;
+export const isProd = env.NODE_ENV === "production";

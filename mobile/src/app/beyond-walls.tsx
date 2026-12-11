@@ -1,10 +1,13 @@
-import { ArrowLeft01Icon, ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { router } from "expo-router";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
-import { ScreenBackground } from "@/components/screen-background";
-import { radius, spacing, type, useColors } from "@/theme";
+import { PinHeader } from "@/components/pin-ui";
+import { pin } from "@/theme/pin";
+
+const ORANGE = "#EC5800";
 
 const PRINCIPLES = [
   ["Listen first", "The people serving alongside us define what is genuinely useful."],
@@ -13,126 +16,119 @@ const PRINCIPLES = [
 ] as const;
 
 export default function BeyondWallsScreen() {
-  const c = useColors();
+  const insets = useSafeAreaInsets();
   return (
-    <ScreenBackground>
+    <View style={{ flex: 1, backgroundColor: pin.bg }}>
+      <PinHeader title="Beyond the walls" />
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: spacing.lg, paddingBottom: 90, gap: spacing.xl }}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingBottom: insets.bottom + 32,
+          gap: 24,
+        }}
       >
-        <Pressable
-          accessibilityLabel="Go back"
-          onPress={() => router.back()}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: radius.full,
-            backgroundColor: c.white,
-            borderWidth: 1,
-            borderColor: c.line,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Icon icon={ArrowLeft01Icon} />
-        </Pressable>
-        <View style={{ gap: spacing.sm }}>
-          <Text style={[type.caption, { color: c.signal, fontWeight: "800", letterSpacing: 1.3 }]}>
-            BEYOND THE WALLS
-          </Text>
-          <Text selectable style={[type.display, { color: c.ink }]}>
+        <View style={{ gap: 8, paddingTop: 8 }}>
+          <Text accessibilityRole="header" style={styles.display}>
             Light must become useful.
           </Text>
-          <Text selectable style={[type.body, { color: c.grey }]}>
+          <Text style={styles.body}>
             SpeakUp is preparing its first service outreach with an orphanage home. We begin
             quietly, serve responsibly, and let trust grow from the work.
           </Text>
         </View>
-        <View
-          style={{
-            padding: spacing.lg,
-            gap: spacing.lg,
-            borderRadius: radius.lg,
-            backgroundColor: c.fill,
-          }}
-        >
-          <Text style={[type.caption, { color: c.emberSoft, fontWeight: "800", letterSpacing: 1 }]}>
-            FIRST STEP
+
+        <View style={styles.card}>
+          <Text style={styles.eyebrow}>First step</Text>
+          <Text style={styles.cardTitle}>
+            An orphanage outreach built around dignity, not publicity.
           </Text>
-          <Text
-            selectable
-            style={{ color: c.onFill, fontFamily: "Flexing", fontSize: 28, lineHeight: 32 }}
-          >
-            An orphanage outreach built around dignity—not publicity.
-          </Text>
-          <Text selectable style={[type.body, { color: c.onFill, opacity: 0.72 }]}>
+          <Text style={styles.body}>
             The home’s needs, safeguarding rules, and consent come before our programme or cameras.
           </Text>
         </View>
-        <View style={{ gap: spacing.md }}>
-          <Text selectable style={{ color: c.ink, fontSize: 20, fontWeight: "700" }}>
+
+        <View>
+          <Text accessibilityRole="header" style={styles.section}>
             How we will operate
           </Text>
-          {PRINCIPLES.map(([title, detail], index) => (
-            <View
-              key={title}
-              style={{
-                paddingVertical: spacing.md,
-                flexDirection: "row",
-                gap: spacing.md,
-                borderBottomWidth: 1,
-                borderBottomColor: c.line,
-              }}
-            >
-              <Text style={{ width: 24, color: c.signal, fontSize: 12, fontWeight: "800" }}>
-                0{index + 1}
-              </Text>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text selectable style={{ color: c.ink, fontWeight: "800" }}>
-                  {title}
-                </Text>
-                <Text selectable style={[type.body, { color: c.grey }]}>
-                  {detail}
-                </Text>
+          <View style={styles.group}>
+            {PRINCIPLES.map(([title, detail], index) => (
+              <View key={title} style={[styles.principle, index > 0 && styles.rule]}>
+                <Text style={styles.rank}>{index + 1}</Text>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={styles.rowTitle}>{title}</Text>
+                  <Text style={styles.body}>{detail}</Text>
+                </View>
               </View>
-            </View>
-          ))}
+            ))}
+          </View>
         </View>
-        <Pressable
-          onPress={() => router.push("/outreach")}
-          style={({ pressed }) => ({
-            minHeight: 54,
-            paddingHorizontal: spacing.lg,
-            borderRadius: radius.full,
-            backgroundColor: c.fill,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            opacity: pressed ? 0.72 : 1,
-          })}
-        >
-          <Text style={{ color: c.onFill, fontWeight: "800" }}>View outreach opportunities</Text>
-          <Icon icon={ArrowUpRight01Icon} size={18} color={c.onFill} />
-        </Pressable>
-        <Pressable
-          onPress={() => router.push({ pathname: "/search", params: { q: "Beyond the walls" } })}
-          style={({ pressed }) => ({
-            minHeight: 52,
-            paddingHorizontal: spacing.lg,
-            borderRadius: radius.full,
-            backgroundColor: c.cardWarm,
-            borderWidth: 1,
-            borderColor: c.line,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          <Text style={{ color: c.ink, fontWeight: "800" }}>Community reflections</Text>
-          <Icon icon={ArrowUpRight01Icon} size={18} color={c.ink} />
-        </Pressable>
+
+        <View style={{ gap: 10 }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="View outreach opportunities"
+            onPress={() => router.push("/outreach")}
+            style={({ pressed }) => [styles.button, styles.primary, pressed && { opacity: 0.8 }]}
+          >
+            <Text style={styles.buttonLabel}>View outreach opportunities</Text>
+            <Icon icon={ArrowRight01Icon} size={20} color={pin.text} strokeWidth={2} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Community reflections"
+            onPress={() => router.push({ pathname: "/search", params: { q: "Beyond the walls" } })}
+            style={({ pressed }) => [styles.button, styles.outlined, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={styles.buttonLabel}>Community reflections</Text>
+            <Icon icon={ArrowRight01Icon} size={20} color={pin.text} strokeWidth={2} />
+          </Pressable>
+        </View>
       </ScrollView>
-    </ScreenBackground>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  display: {
+    color: pin.text,
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: "600",
+    letterSpacing: -0.3,
+  },
+  body: { color: pin.muted, fontSize: 15, lineHeight: 22 },
+  card: {
+    padding: 20,
+    gap: 10,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    backgroundColor: pin.card,
+  },
+  eyebrow: { color: ORANGE, fontSize: 13, fontWeight: "600" },
+  cardTitle: { color: pin.text, fontSize: 20, lineHeight: 26, fontWeight: "600" },
+  section: { color: pin.text, fontSize: 18, fontWeight: "600", paddingBottom: 12 },
+  group: { borderRadius: 24, borderCurve: "continuous", backgroundColor: pin.card },
+  principle: { flexDirection: "row", gap: 14, padding: 18 },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#2A2A27" },
+  rank: {
+    width: 18,
+    color: pin.muted,
+    fontSize: 15,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  rowTitle: { color: pin.text, fontSize: 16, fontWeight: "600" },
+  button: {
+    height: 52,
+    paddingHorizontal: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 16,
+    borderCurve: "continuous",
+  },
+  primary: { backgroundColor: ORANGE },
+  outlined: { borderWidth: 1.5, borderColor: pin.hairline },
+  buttonLabel: { color: pin.text, fontSize: 16, fontWeight: "600" },
+});

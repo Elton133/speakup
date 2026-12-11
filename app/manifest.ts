@@ -2,11 +2,11 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    id: "/community",
+    id: "/",
     name: "SpeakUp — Truth, Unscripted",
     short_name: "SpeakUp",
     description: "A thoughtful Christian community carrying truth beyond the walls.",
-    start_url: "/community",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     background_color: "#e9e6df",

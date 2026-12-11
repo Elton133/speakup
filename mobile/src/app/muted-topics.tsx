@@ -1,90 +1,98 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
-import { FlatList, Pressable, View } from "react-native";
-import { loadMutedTopics, unmuteTopic } from "@/api/community";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useMutedTopics, useSetTopicMuted } from "@/api/account";
 import { AppText as Text } from "@/components/app-text";
-import { ScreenBackground } from "@/components/screen-background";
-import { radius, spacing, type, useColors } from "@/theme";
+import { PinHeader } from "@/components/pin-ui";
+import { EmptyState, ListState, SkeletonList } from "@/components/screen-state";
+import { pin } from "@/theme/pin";
 
 export default function MutedTopicsScreen() {
-  const c = useColors();
-  const queryClient = useQueryClient();
-  const topics = useQuery({ queryKey: ["muted-topics"], queryFn: loadMutedTopics });
-  const unmute = useMutation({
-    mutationFn: unmuteTopic,
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["muted-topics"] }),
-        queryClient.invalidateQueries({ queryKey: ["community-feed"] }),
-      ]);
-    },
-  });
+  const insets = useSafeAreaInsets();
+  const topics = useMutedTopics();
+  const setMuted = useSetTopicMuted();
+  const unmute = {
+    isPending: setMuted.isPending,
+    mutate: (topic: string) => setMuted.mutate({ topic, muted: false }),
+  };
   return (
-    <ScreenBackground>
+    <View style={{ flex: 1, backgroundColor: pin.bg }}>
+      <PinHeader title="Muted topics" />
       <FlatList
         data={topics.data || []}
         keyExtractor={(item) => item}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{
-          padding: spacing.lg,
-          paddingBottom: 80,
-          gap: spacing.md,
-          flexGrow: 1,
-        }}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32, flexGrow: 1 }}
         ListHeaderComponent={
-          <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
-            <Pressable onPress={() => router.back()}>
-              <Text style={{ color: c.ink, fontWeight: "800" }}>Back</Text>
-            </Pressable>
-            <Text selectable style={[type.display, { color: c.ink }]}>
-              Muted topics.
-            </Text>
-            <Text selectable style={[type.body, { color: c.grey }]}>
-              Muted conversations stay out of Home and search until you restore them.
-            </Text>
-          </View>
+          <Text selectable style={styles.intro}>
+            Muted conversations stay out of Home and search until you restore them.
+          </Text>
         }
+        refreshing={topics.isRefetching}
+        onRefresh={topics.refetch}
         ListEmptyComponent={
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <Text selectable style={[type.body, { color: c.grey }]}>
-              No muted topics.
-            </Text>
-          </View>
+          <ListState
+            isLoading={topics.isLoading}
+            error={topics.error}
+            onRetry={topics.refetch}
+            skeleton={<SkeletonList rows={3} />}
+            empty={
+              <EmptyState
+                title="No muted topics."
+                detail="Topics you mute stay out of Home and search until you restore them."
+              />
+            }
+          />
         }
         renderItem={({ item }) => (
-          <View
-            style={{
-              minHeight: 62,
-              padding: spacing.md,
-              borderRadius: radius.md,
-              borderWidth: 1,
-              borderColor: c.line,
-              backgroundColor: c.white,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.md,
-            }}
-          >
-            <Text selectable style={{ flex: 1, color: c.ink, fontWeight: "800" }}>
+          <View style={styles.row}>
+            <Text selectable numberOfLines={1} style={styles.topic}>
               {item}
             </Text>
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Unmute ${item}`}
               disabled={unmute.isPending}
               onPress={() => unmute.mutate(item)}
-              style={{
-                paddingHorizontal: spacing.md,
-                minHeight: 38,
-                borderRadius: radius.full,
-                borderWidth: 1,
-                borderColor: c.line,
-                justifyContent: "center",
-              }}
+              style={({ pressed }) => [
+                styles.restore,
+                (pressed || unmute.isPending) && { opacity: 0.6 },
+              ]}
             >
-              <Text style={{ color: c.ink, fontSize: 13, fontWeight: "700" }}>Restore</Text>
+              <Text style={styles.restoreLabel}>Restore</Text>
             </Pressable>
           </View>
         )}
       />
-    </ScreenBackground>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  intro: {
+    color: pin.muted,
+    fontSize: 15,
+    lineHeight: 21,
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 16,
+  },
+  row: {
+    minHeight: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  topic: { flex: 1, color: pin.text, fontSize: 17, fontWeight: "500" },
+  restore: {
+    height: 36,
+    paddingHorizontal: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 16,
+    borderCurve: "continuous",
+    backgroundColor: pin.fill,
+  },
+  restoreLabel: { color: pin.text, fontSize: 15, fontWeight: "500" },
+});

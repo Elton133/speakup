@@ -1,61 +1,42 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- NativeTabs requires static image sources. */
-import { NativeTabs } from "expo-router/unstable-native-tabs";
-import { useQuery } from "@tanstack/react-query";
-import { loadNotices } from "@/api/community";
-import { useColors } from "@/theme";
+import { Tabs, TabList, TabSlot, TabTrigger } from "expo-router/ui";
+import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TabPill, tabListStyle, type TabKind } from "@/components/tab-bar";
+import { TabBarScrollProvider } from "@/components/tab-bar-scroll";
+import { UndoToast } from "@/components/undo-toast";
+import { pin } from "@/theme/pin";
 
+const items: { name: string; href: "/" | "/search" | "/forums" | "/profile"; label: string; kind: TabKind }[] =
+  [
+    { name: "index", href: "/", label: "Home", kind: "home" },
+    { name: "search", href: "/search", label: "Search", kind: "search" },
+    { name: "forums", href: "/forums", label: "Forums", kind: "forums" },
+    { name: "profile", href: "/profile", label: "Saved", kind: "saved" },
+  ];
+
+/**
+ * Four floating pills over the content rather than a docked bar. A custom bar
+ * (expo-router/ui) instead of native tabs because the design separates the
+ * pills; each one is its own Liquid Glass surface on iOS 26, with a blur or a
+ * solid fallback elsewhere (see GlassSurface).
+ */
 export default function TabsLayout() {
-  // Resolved from the stored preference rather than DynamicColorIOS, so a manual
-  // Light/Dark override still tints the tab bar when it disagrees with the OS.
-  const c = useColors();
-  const notices = useQuery({
-    queryKey: ["notices"],
-    queryFn: loadNotices,
-    refetchInterval: 60_000,
-  });
-  const unread = (notices.data || []).filter((notice) => !notice.is_read).length;
+  const insets = useSafeAreaInsets();
   return (
-    <NativeTabs tintColor={c.ink} minimizeBehavior="onScrollDown">
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Icon
-          src={require("@/assets/images/native-tabs/home.png")}
-          renderingMode="template"
-        />
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="explore">
-        <NativeTabs.Trigger.Icon
-          src={require("@/assets/images/native-tabs/explore.png")}
-          renderingMode="template"
-        />
-        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="create">
-        <NativeTabs.Trigger.Icon
-          src={require("@/assets/images/native-tabs/create.png")}
-          renderingMode="template"
-        />
-        <NativeTabs.Trigger.Label>Speak</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="notices">
-        <NativeTabs.Trigger.Icon
-          src={require("@/assets/images/native-tabs/notices.png")}
-          renderingMode="template"
-        />
-        <NativeTabs.Trigger.Label>Notices</NativeTabs.Trigger.Label>
-        {unread > 0 ? (
-          <NativeTabs.Trigger.Badge>
-            {unread > 99 ? "99+" : String(unread)}
-          </NativeTabs.Trigger.Badge>
-        ) : null}
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Icon
-          src={require("@/assets/images/native-tabs/profile.png")}
-          renderingMode="template"
-        />
-        <NativeTabs.Trigger.Label>You</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <TabBarScrollProvider>
+      <View style={{ flex: 1, backgroundColor: pin.bg }}>
+        <Tabs>
+          <TabSlot style={{ flex: 1 }} />
+          <TabList style={{ ...tabListStyle, bottom: Math.max(insets.bottom, 12) }}>
+            {items.map((item) => (
+              <TabTrigger key={item.name} name={item.name} href={item.href} asChild>
+                <TabPill kind={item.kind} label={item.label} />
+              </TabTrigger>
+            ))}
+          </TabList>
+        </Tabs>
+        <UndoToast />
+      </View>
+    </TabBarScrollProvider>
   );
 }

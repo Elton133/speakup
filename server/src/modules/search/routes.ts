@@ -1,0 +1,82 @@
+import { Router } from "express";
+import { trusted } from "mongoose";
+import { z } from "zod";
+import { handler } from "../../lib/async-handler.ts";
+import { optionalAuth } from "../../middleware/auth.ts";
+import { BlockModel } from "../../models/block.ts";
+import { MutedTopicModel } from "../../models/safety.ts";
+import { PostModel, type PostDoc } from "../../models/post.ts";
+import { UserModel, publicUser } from "../../models/user.ts";
+import { serializePosts } from "../posts/serialize.ts";
+
+/**
+ *   GET /search?q=&type=all|people|topics|posts → { people, topics, posts }
+ *
+ * People: handle or name starts with q (discoverable accounts only — teens
+ * are not discoverable by default). Topics: topics in use that start with q.
+ * Posts: Mongo text search over body and topic, live and visible only.
+ */
+export const searchRouter = Router();
+
+const escape = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+searchRouter.get(
+  "/",
+  optionalAuth,
+  handler(async (req, res) => {
+    const { q, type } = z
+      .object({ q: z.string().trim().min(1).max(60), type: z.enum(["all", "people", "topics", "posts"]).default("all") })
+      .parse(req.query);
+    const prefix = `^${escape(q.toLowerCase())}`;
+    const hidden = req.userId
+      ? (await BlockModel.find({ $or: [{ blockerId: req.userId }, { blockedId: req.userId }] }).lean()).map((b) =>
+          String(b.blockerId) === req.userId ? b.blockedId : b.blockerId,
+        )
+      : [];
+    const muted = req.userId ? (await MutedTopicModel.find({ userId: req.userId }).lean()).map((m) => m.topicKey) : [];
+
+    const [people, topics, posts] = await Promise.all([
+      type === "all" || type === "people"
+        ? UserModel.find({
+            deletedAt: null,
+            isDiscoverable: true,
+            ...(hidden.length ? { _id: trusted({ $nin: hidden }) } : {}),
+            $or: [{ handle: trusted({ $regex: prefix }) }, { displayName: trusted({ $regex: prefix, $options: "i" }) }],
+          }).limit(type === "people" ? 30 : 6)
+        : [],
+      type === "all" || type === "topics"
+        ? PostModel.aggregate<{ _id: string; topic: string; count: number }>([
+            { $match: { topicKey: { $regex: prefix, ...(muted.length ? { $nin: muted } : {}) }, parentId: null, deletedAt: null, status: "live" } },
+            { $group: { _id: "$topicKey", topic: { $first: "$topic" }, count: { $sum: 1 } } },
+            { $sort: { count: -1 } },
+            { $limit: type === "topics" ? 30 : 6 },
+          ])
+        : [],
+      type === "all" || type === "posts"
+        ? // An aggregation, because query filters refuse $text under
+          // sanitizeFilter. `q` is a zod-validated plain string.
+          PostModel.aggregate([
+            {
+              $match: {
+                $text: { $search: q },
+                parentId: null,
+                deletedAt: null,
+                status: "live",
+                "media.status": { $nin: ["processing", "failed"] },
+                ...(hidden.length ? { authorId: { $nin: hidden } } : {}),
+                ...(muted.length ? { topicKey: { $nin: muted } } : {}),
+              },
+            },
+            { $sort: { score: { $meta: "textScore" } } },
+            { $limit: type === "posts" ? 40 : 12 },
+          ]).then((rows) => rows.map((r) => PostModel.hydrate(r)))
+        : [],
+    ]);
+
+    res.json({
+      people: people.map(publicUser),
+      topics: topics.map((t) => ({ topic: t.topic, count: t.count })),
+      posts: await serializePosts(posts as PostDoc[], req.userId),
+    });
+  }),
+);

@@ -1,234 +1,302 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles static image assets. */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useState } from "react";
-import { Image as RNImage, Pressable, View } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  ReduceMotion,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
-import { LightIgnitionCelebration } from "@/components/light-ignition-celebration";
-import { darkColors, radius, spacing, type } from "@/theme";
+import { MockAvatar } from "@/components/social-ui";
+import { people } from "@/data/mock-social";
+import { pin } from "@/theme/pin";
 
-export const ONBOARDED_KEY = "speakup.onboarded";
-// Keep the full onboarding available on every fresh development launch while
-// retaining one-time onboarding behavior in release builds.
+export const ONBOARDED_KEY = "speakup.onboarded.v2";
 const REPLAY_ONBOARDING_IN_DEVELOPMENT = true;
-
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+const ORANGE = "#EC5800";
+
+/* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles static image assets. */
+const STEP_INTO_LIGHT = require("@/assets/brand/step-into-light.png");
+const SHARE_THE_LIGHT = require("@/assets/brand/share-the-light.png");
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 /**
- * Five commitments, in the order someone needs them before they will speak.
- *
- * The register is the app's own — declarative, Scripture-shaped, doer-of-the-word.
- * SpeakUp is about bearing witness and living truth out, so this must not read
- * as a wellbeing app: no "you don't have to be fine", no invitations to disclose.
+ * The first three steps are introductions and carry a photo; the last two are
+ * choices, and give the photo's room to the chips and the people list.
  */
-const STEPS = [
+const steps = [
   {
-    marker: "MATTHEW 5:14–16",
-    title: "You are the light.",
-    body: "Jesus did not call us to hide. SpeakUp exists so truth can be seen, heard, and lived in the open.",
+    eyebrow: "Welcome to SpeakUp",
+    title: "Faith without pretending.",
+    body: "A Christian social space for honest questions, Scripture, prayer and conversations that go somewhere.",
+    photo: STEP_INTO_LIGHT,
   },
   {
-    marker: "TRUTH, UNSCRIPTED",
-    title: "Remove the smokescreen.",
-    body: "Bring honest questions, tested convictions, and the truth you have found—without performance or religious polish.",
+    eyebrow: "Join the conversation",
+    title: "Your voice belongs here.",
+    body: "Respond with a thought, testimony, prayer, audio or video and help faith-filled conversations grow.",
+    photo: SHARE_THE_LIGHT,
   },
   {
-    marker: "2 TIMOTHY 3:16",
-    title: "Scripture is our ground.",
-    body: "Thoughts may begin the conversation, but God’s Word anchors it. Read it, reference it, and carry it into your day.",
+    eyebrow: "Beyond the feed",
+    title: "Faith should move.",
+    body: "Find people and Circles carrying conviction into service, work and ordinary life.",
+    photo: STEP_INTO_LIGHT,
   },
   {
-    marker: "ONE BODY",
-    title: "Do not walk alone.",
-    body: "Find believers willing to listen, reason, encourage, and answer with grace. You may use your name or remain anonymous.",
+    eyebrow: "Make it yours",
+    title: "What strengthens your faith?",
+    body: "Choose a few so your first feed already feels meaningful.",
+    photo: null,
   },
   {
-    marker: "BEYOND THE WALLS",
-    title: "Let the world encounter it.",
-    body: "Our faith must become visible service. Speak the truth here, then carry the love of Christ into streets, homes, and communities.",
+    eyebrow: "People worth hearing",
+    title: "Start with honest voices.",
+    body: "Follow people who make room for truth, grace and thoughtful faith.",
+    photo: null,
   },
+] as const;
+
+const interests = [
+  "Scripture",
+  "Prayer",
+  "Purpose",
+  "Testimonies",
+  "Honest questions",
+  "Faith × culture",
+  "Church life",
+  "Relationships",
+  "Serving others",
+  "Worship",
 ];
 
-/**
- * Fades the foot of the photograph into the black below it. Banded rather than
- * a real gradient because no gradient library is installed, and kept to the
- * bottom of the image so it never dims the lantern itself.
- */
-function EdgeFade() {
-  return (
-    <View
-      pointerEvents="none"
-      style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "42%" }}
-    >
-      {Array.from({ length: 14 }).map((_, i) => (
-        <View
-          key={i}
-          style={{ flex: 1, backgroundColor: `rgba(0,0,0,${((i / 13) ** 1.4).toFixed(3)})` }}
-        />
-      ))}
-    </View>
-  );
-}
-
-/**
- * Rendered INSTEAD of the navigator on first launch, so there is no routing
- * timing to get wrong and no way to land in the app behind it.
- *
- * The lantern photograph carries its own light, so brightness IS the progress:
- * the scene lifts out of the dark as each commitment is read. No synthetic glow.
- */
 export function Onboarding({ onDone }: { onDone: () => void }) {
+  const insets = useSafeAreaInsets();
+  const { height: screen } = useWindowDimensions();
   const [step, setStep] = useState(0);
-  const [igniting, setIgniting] = useState(false);
-  const reducedMotion = useReducedMotion();
-  const light = useSharedValue(0);
-  const copy = useSharedValue(1);
+  const [selected, setSelected] = useState<string[]>(["Scripture", "Purpose", "Honest questions"]);
+  const [followed, setFollowed] = useState<string[]>([people[0].id]);
+  const current = steps[step];
+  const last = step === steps.length - 1;
+  const entering = useMemo(
+    () => FadeInDown.duration(280).easing(EASE_OUT).reduceMotion(ReduceMotion.System),
+    // A fresh animation per step, so each step's copy animates in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [step],
+  );
 
-  const last = step === STEPS.length - 1;
-  const progress = step / (STEPS.length - 1);
-
-  useEffect(() => {
-    light.set(withTiming(progress, { duration: reducedMotion ? 0 : 780, easing: EASE_OUT }));
-  }, [progress, light, reducedMotion]);
-
-  const sceneStyle = useAnimatedStyle(() => ({
-    opacity: 0.34 + light.get() * 0.66,
-    transform: [{ scale: reducedMotion ? 1 : 1.08 - light.get() * 0.08 }],
-  }));
-  const copyStyle = useAnimatedStyle(() => ({
-    opacity: copy.get(),
-    transform: [{ translateY: reducedMotion ? 0 : (1 - copy.get()) * 10 }],
-  }));
-
-  const advance = useCallback(() => {
-    if (last) {
-      setIgniting(true);
-      return;
-    }
+  function next() {
     Haptics.selectionAsync();
-    // Only the words change between beats; the light does the moving.
-    copy.set(
-      withTiming(0, { duration: reducedMotion ? 0 : 150 }, () => {
-        copy.set(withTiming(1, { duration: reducedMotion ? 0 : 280, easing: EASE_OUT }));
-      }),
-    );
-    setStep((current) => current + 1);
-  }, [last, copy, reducedMotion]);
-
-  const current = STEPS[step];
+    if (last) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      onDone();
+    } else setStep((value) => value + 1);
+  }
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#000000" }}>
+    <View style={[styles.root, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
       <StatusBar style="light" />
-
-      {/* The photograph gets its own upper stage: the source is landscape, so
-          full-bleed on a phone crops the lantern out of view entirely. */}
-      <View style={{ height: "58%", overflow: "hidden" }}>
-        <Animated.View style={[{ flex: 1 }, sceneStyle]}>
-          <RNImage
-            accessibilityIgnoresInvertColors
-            accessibilityLabel="A hand carrying a lit lantern through the dark"
-            source={require("@/assets/brand/carry-the-light.png")}
-            resizeMode="cover"
-            style={{ width: "100%", height: "100%" }}
-          />
-        </Animated.View>
-        <EdgeFade />
-      </View>
-
-      <View style={{ flex: 1 }} />
-
-      <Animated.View
-        style={[
-          { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, gap: spacing.md },
-          copyStyle,
-        ]}
-      >
-        <Text
-          style={{
-            color: darkColors.ember,
-            fontSize: 11,
-            lineHeight: 15,
-            fontWeight: "700",
-            letterSpacing: 1.4,
-          }}
-        >
-          {current.marker}
+      <View style={styles.topBar}>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.2} style={styles.wordmark}>
+          Speak<Text style={{ color: ORANGE }}>Up</Text>
         </Text>
-        <Text
-          selectable
-          accessibilityRole="header"
-          style={{
-            fontFamily: "Flexing",
-            color: darkColors.ink,
-            fontSize: 34,
-            lineHeight: 40,
-            letterSpacing: -0.4,
-          }}
-        >
-          {current.title}
-        </Text>
-        <Text selectable style={[type.body, { color: darkColors.charcoal, lineHeight: 26 }]}>
-          {current.body}
-        </Text>
-      </Animated.View>
-
-      <View style={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.sm }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={last ? "Light the lamp and enter SpeakUp" : "Continue"}
-          onPress={advance}
-          style={({ pressed }) => ({
-            minHeight: 56,
-            borderRadius: radius.full,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: last ? darkColors.ember : "rgba(255,255,255,.10)",
-            borderWidth: 1,
-            borderColor: last ? darkColors.ember : "rgba(255,255,255,.22)",
-            opacity: pressed ? 0.8 : 1,
-          })}
-        >
-          <Text
-            style={{
-              color: last ? "#1A1409" : darkColors.ink,
-              fontWeight: "800",
-              fontSize: 15,
-            }}
-          >
-            {last ? "Light the lamp" : "Continue"}
-          </Text>
-        </Pressable>
-
         {!last ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Skip the introduction"
+            accessibilityLabel="Skip"
             onPress={onDone}
             hitSlop={10}
-            style={{ minHeight: 40, alignItems: "center", justifyContent: "center" }}
           >
-            <Text style={[type.caption, { color: darkColors.grey }]}>Skip</Text>
+            <Text style={styles.skip}>Skip</Text>
           </Pressable>
-        ) : (
-          <View style={{ minHeight: 40 }} />
-        )}
+        ) : null}
       </View>
 
-      <LightIgnitionCelebration visible={igniting} moment="onboarding" onFinished={onDone} />
+      {current.photo ? (
+        <Animated.View
+          key={`photo-${step}`}
+          entering={FadeIn.duration(320).reduceMotion(ReduceMotion.System)}
+          exiting={FadeOut.duration(120)}
+          style={[styles.photo, { height: Math.min(360, screen * 0.4) }]}
+        >
+          <Image
+            source={current.photo}
+            alt=""
+            contentFit="cover"
+            contentPosition={step === 2 ? "bottom" : "center"}
+            transition={200}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+      ) : null}
+
+      <Animated.View
+        key={step}
+        entering={entering}
+        exiting={FadeOut.duration(120)}
+        style={styles.copy}
+      >
+        <Text style={styles.eyebrow}>{current.eyebrow}</Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          {current.title}
+        </Text>
+        <Text style={styles.body}>{current.body}</Text>
+        {step === 3 ? (
+          <View style={styles.interests}>
+            {interests.map((interest) => {
+              const active = selected.includes(interest);
+              return (
+                <Pressable
+                  key={interest}
+                  accessibilityRole="button"
+                  accessibilityLabel={interest}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    setSelected((items) =>
+                      active ? items.filter((item) => item !== interest) : [...items, interest],
+                    );
+                  }}
+                  style={({ pressed }) => [
+                    styles.interest,
+                    { backgroundColor: active ? ORANGE : pin.fill },
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <Text style={styles.interestLabel}>{interest}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : last ? (
+          <View style={{ gap: 8, paddingTop: 8 }}>
+            {people.slice(0, 3).map((person) => {
+              const active = followed.includes(person.id);
+              return (
+                <Pressable
+                  key={person.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${active ? "Unfollow" : "Follow"} ${person.name}`}
+                  accessibilityState={{ selected: active }}
+                  onPress={() =>
+                    setFollowed((items) =>
+                      active ? items.filter((item) => item !== person.id) : [...items, person.id],
+                    )
+                  }
+                  style={styles.person}
+                >
+                  <MockAvatar person={person} size={40} />
+                  <View style={{ flex: 1 }}>
+                    <Text numberOfLines={1} style={styles.personName}>
+                      {person.name}
+                    </Text>
+                    <Text numberOfLines={1} style={styles.personMeta}>
+                      @{person.handle} · {person.bio}
+                    </Text>
+                  </View>
+                  <View style={[styles.follow, { backgroundColor: active ? pin.fill : ORANGE }]}>
+                    <Text style={styles.followLabel}>{active ? "Following" : "Follow"}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+      </Animated.View>
+
+      <View style={{ gap: 18, paddingTop: 24 }}>
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          {steps.map((_, index) => (
+            <View
+              key={index}
+              style={[styles.progress, { backgroundColor: index <= step ? ORANGE : pin.fill }]}
+            />
+          ))}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={last ? "Enter SpeakUp" : "Continue"}
+          onPress={next}
+          style={({ pressed }) => [styles.primary, pressed && { opacity: 0.8 }]}
+        >
+          <Text style={styles.primaryLabel}>{last ? "Enter SpeakUp" : "Continue"}</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
-/** null while the stored flag is still being read, so nothing flashes. */
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: pin.bg, paddingHorizontal: 20 },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: 36,
+  },
+  wordmark: { color: pin.text, fontSize: 24, fontWeight: "600", letterSpacing: -0.6 },
+  skip: { color: pin.muted, fontSize: 16, fontWeight: "500" },
+  photo: {
+    marginTop: 20,
+    borderRadius: 28,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    backgroundColor: pin.card,
+  },
+  copy: { flex: 1, justifyContent: "flex-end", gap: 12 },
+  eyebrow: { color: ORANGE, fontSize: 13, fontWeight: "600" },
+  title: { color: pin.text, fontSize: 28, lineHeight: 34, fontWeight: "600", letterSpacing: -0.4 },
+  body: { color: pin.muted, fontSize: 16, lineHeight: 24 },
+  interests: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingTop: 8 },
+  interest: {
+    height: 38,
+    paddingHorizontal: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 12,
+    borderCurve: "continuous",
+  },
+  interestLabel: { color: pin.text, fontSize: 15, fontWeight: "500" },
+  person: {
+    minHeight: 64,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 20,
+    borderCurve: "continuous",
+    backgroundColor: pin.card,
+  },
+  personName: { color: pin.text, fontSize: 16, fontWeight: "600" },
+  personMeta: { color: pin.muted, fontSize: 13 },
+  follow: {
+    height: 34,
+    paddingHorizontal: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 14,
+    borderCurve: "continuous",
+  },
+  followLabel: { color: pin.text, fontSize: 14, fontWeight: "600" },
+  progress: { flex: 1, height: 3, borderRadius: 2 },
+  primary: {
+    height: 54,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 16,
+    borderCurve: "continuous",
+    backgroundColor: ORANGE,
+  },
+  primaryLabel: { color: pin.text, fontSize: 17, fontWeight: "600" },
+});
+
 export function useOnboarded() {
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   useEffect(() => {
@@ -238,7 +306,6 @@ export function useOnboarded() {
         if (!cancelled)
           setOnboarded(__DEV__ && REPLAY_ONBOARDING_IN_DEVELOPMENT ? false : value === "1");
       })
-      // If storage is unreadable, do not trap the person on the intro.
       .catch(() => {
         if (!cancelled) setOnboarded(true);
       });
@@ -248,7 +315,7 @@ export function useOnboarded() {
   }, []);
   const complete = useCallback(() => {
     setOnboarded(true);
-    AsyncStorage.setItem(ONBOARDED_KEY, "1").catch(() => {});
+    AsyncStorage.setItem(ONBOARDED_KEY, "1").catch(() => undefined);
   }, []);
   return { onboarded, complete };
 }
