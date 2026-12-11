@@ -59,6 +59,21 @@ const Env = z.object({
    * than published unchecked — the app is open to teens.
    */
   ANTHROPIC_API_KEY: z.string().default(""),
+  /**
+   * What production does when moderation can't run (no key, outage).
+   * "hold" (default): new content waits for a person. "allow": it goes live
+   * with only the built-in contact-details rule. Use "allow" only as a short
+   * bridge until ANTHROPIC_API_KEY is set — the app is open to teens.
+   */
+  MODERATION_UNAVAILABLE: z.enum(["hold", "allow"]).default("hold"),
+
+  /**
+   * The web session cookie's SameSite. "lax" (default) works when the site and
+   * the API share a domain (forooms.co + api.forooms.co). "none" is needed
+   * while the API lives on another domain (e.g. *.onrender.com); the
+   * X-Forooms-Web header and Origin check still stop cross-site forgery.
+   */
+  SESSION_COOKIE_SAMESITE: z.enum(["lax", "none"]).default("lax"),
 
   /* ------------------------------------------------------------ media ---- */
 

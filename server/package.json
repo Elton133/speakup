@@ -15,7 +15,8 @@
     "smoke": "node scripts/smoke.ts",
     "realtime-check": "node scripts/realtime-check.ts",
     "seed-demo": "node --env-file=.env scripts/seed-demo.ts",
-    "build": "tsc --noEmit"
+    "build": "tsc --noEmit",
+    "seed-content": "node --env-file=.env scripts/seed-content.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",

@@ -4,8 +4,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo } from "react";
 import { useExplore } from "../../lib/queries";
 import { PostGrid } from "../_ui/grid";
+import { TOPICS } from "../../lib/topics";
 
-const TOPICS = ["Identity", "Culture", "Family", "Media", "Faith", "Purpose", "Mental health", "Grief", "School", "Music", "Prayer", "Relationships"];
+
 
 function Topics() {
   const router = useRouter();

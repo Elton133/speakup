@@ -99,6 +99,13 @@ function fallback(why: string): ModerationResult {
     }
     return { decision: "allow", categories: [], crisis: false, by: "fallback" };
   }
+  if (env.MODERATION_UNAVAILABLE === "allow") {
+    if (!warned) {
+      logger.warn(`moderation is off (${why}); MODERATION_UNAVAILABLE=allow, publishing without review`);
+      warned = true;
+    }
+    return { decision: "allow", categories: [], crisis: false, by: "fallback" };
+  }
   logger.error({ why }, "moderation unavailable; holding content for review");
   return { decision: "hold", categories: [], crisis: false, by: "fallback" };
 }
