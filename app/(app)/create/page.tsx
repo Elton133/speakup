@@ -6,6 +6,7 @@ import { useState } from "react";
 import { api, useSession } from "../../lib/forooms-api";
 import { useCreatePost } from "../../lib/queries";
 import { ImageIcon } from "../_ui/icons";
+import { TOPICS } from "../../lib/topics";
 
 const KINDS = [
   { value: "thought", label: "Thought" },
@@ -131,7 +132,12 @@ export default function CreatePage() {
         )}
         <label className="fx-field">
           Topic
-          <input value={topic} maxLength={40} onChange={(e) => setTopic(e.target.value)} placeholder="Identity, Family, Media…" />
+          <input value={topic} maxLength={40} list="fx-topics" onChange={(e) => setTopic(e.target.value)} placeholder="Pick a topic or type your own" />
+          <datalist id="fx-topics">
+            {TOPICS.map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
         </label>
         <label className="fx-toggle">
           <span>

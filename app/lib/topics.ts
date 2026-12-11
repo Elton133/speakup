@@ -1,0 +1,23 @@
+/** The twenty topics of Forooms. Posts are tagged with these names. */
+export const TOPICS = [
+  "Religion & Spirituality",
+  "Politics & Governance",
+  "Relationships & Love",
+  "Family & Parenting",
+  "Education & Learning",
+  "Money & Finance",
+  "Culture & Traditions",
+  "Health & Well-being",
+  "Technology & Innovation",
+  "Human Behaviour",
+  "Society & Social Issues",
+  "Law, Justice & Rights",
+  "Business & Entrepreneurship",
+  "Personal Development",
+  "Environment & Nature",
+  "Sports & Recreation",
+  "Entertainment & Media",
+  "Philosophy & Morality",
+  "Work & Career",
+  "History & World Affairs",
+];

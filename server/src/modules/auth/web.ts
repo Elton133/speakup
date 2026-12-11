@@ -41,18 +41,22 @@ function readCookie(req: Request, name: string) {
   return null;
 }
 
+// SameSite=None requires Secure; browsers drop it otherwise.
+const SAME_SITE = env.SESSION_COOKIE_SAMESITE;
+const SECURE = isProd || SAME_SITE === "none";
+
 function setSession(res: Response, token: string) {
   res.cookie(COOKIE, token, {
     httpOnly: true,
-    secure: isProd,
-    sameSite: "lax",
+    secure: SECURE,
+    sameSite: SAME_SITE,
     path: PATH,
     maxAge: env.REFRESH_TOKEN_TTL_DAYS * 24 * 3600_000,
   });
 }
 
 function clearSession(res: Response) {
-  res.clearCookie(COOKIE, { httpOnly: true, secure: isProd, sameSite: "lax", path: PATH });
+  res.clearCookie(COOKIE, { httpOnly: true, secure: SECURE, sameSite: SAME_SITE, path: PATH });
 }
 
 function csrf(req: Request, _res: Response, next: NextFunction) {
