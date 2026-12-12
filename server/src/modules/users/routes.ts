@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { screen } from "../../lib/safety.ts";
+import { isOwnMediaUrl } from "../media/routes.ts";
 import { notify } from "../../lib/notify.ts";
 import { Types, trusted } from "mongoose";
 import { z } from "zod";
@@ -17,6 +19,8 @@ const patchSchema = z.object({
   bio: z.string().trim().max(160).optional(),
   avatarColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   isDiscoverable: z.boolean().optional(),
+  // A photo uploaded through /media/uploads (purpose "avatar"), or null to remove it.
+  avatarUrl: z.url({ protocol: /^https$/ }).max(2048).nullable().optional(),
 });
 
 const pageSchema = z.object({
@@ -49,6 +53,17 @@ usersRouter.patch(
   requireAuth,
   handler(async (req, res) => {
     const patch = patchSchema.parse(req.body);
+    if (patch.avatarUrl && !isOwnMediaUrl(patch.avatarUrl)) throw badRequest("Upload the photo through Forooms.");
+    // Names and bios are public: screened like posts. A hold here just refuses.
+    if (patch.displayName !== undefined || patch.bio !== undefined) {
+      const check = await screen([patch.displayName, patch.bio].filter(Boolean).join("\n"), {
+        kind: "profile",
+        authorId: req.userId!,
+        youthAudience: true,
+        imageUrls: patch.avatarUrl ? [patch.avatarUrl] : [],
+      });
+      if (check.status === "held") throw badRequest("Please choose a different name or bio.");
+    }
     const user = await UserModel.findOneAndUpdate(
       { _id: req.userId, deletedAt: null },
       { $set: patch },
@@ -171,8 +186,17 @@ function listRoute(path: string, key: "followeeId" | "followerId", other: "follo
       });
       const byId = new Map(users.map((u) => [String(u._id), u]));
 
+      // Whether the viewer follows each listed person, for Follow buttons.
+      const followed = req.userId
+        ? new Set(
+            (await FollowModel.find({ followerId: req.userId, followeeId: trusted({ $in: users.map((u) => u._id) }) }).select("followeeId").lean()).map((f) => String(f.followeeId)),
+          )
+        : new Set<string>();
       res.json({
-        users: page.map((e) => byId.get(String(e[other]))).filter(Boolean).map((u) => publicUser(u!)),
+        users: page
+          .map((e) => byId.get(String(e[other])))
+          .filter(Boolean)
+          .map((u) => ({ ...publicUser(u!), viewerFollowing: followed.has(String(u!._id)) })),
         nextCursor: edges.length > limit ? page.at(-1)?.createdAt.toISOString() : null,
       });
     }),

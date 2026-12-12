@@ -4,6 +4,7 @@ import { z } from "zod";
 import { handler } from "../../lib/async-handler.ts";
 import { optionalAuth } from "../../middleware/auth.ts";
 import { BlockModel } from "../../models/block.ts";
+import { FollowModel } from "../../models/follow.ts";
 import { MutedTopicModel } from "../../models/safety.ts";
 import { PostModel, type PostDoc } from "../../models/post.ts";
 import { UserModel, publicUser } from "../../models/user.ts";
@@ -73,8 +74,16 @@ searchRouter.get(
         : [],
     ]);
 
+    // Whether the viewer already follows each person, for the Follow buttons.
+    const followed = req.userId && people.length
+      ? new Set(
+          (await FollowModel.find({ followerId: req.userId, followeeId: trusted({ $in: people.map((p) => p._id) }) }).select("followeeId").lean()).map((f) => String(f.followeeId)),
+        )
+      : new Set<string>();
     res.json({
-      people: people.map(publicUser),
+      people: people
+        .filter((p) => String(p._id) !== req.userId)
+        .map((p) => ({ ...publicUser(p), viewerFollowing: followed.has(String(p._id)) })),
       topics: topics.map((t) => ({ topic: t.topic, count: t.count })),
       posts: await serializePosts(posts as PostDoc[], req.userId),
     });

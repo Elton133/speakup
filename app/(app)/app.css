@@ -252,13 +252,21 @@ html:has(.fx), body:has(.fx) { background: #000; }
   .fx-feed, .fx-feedwrap { height: calc(100dvh - 60px); }
   .fx-stagewrap { position: relative; width: 100%; }
   .fx-stage { width: 100%; max-width: none; aspect-ratio: auto; border-radius: 0; }
-  .fx-rail { position: absolute; right: 8px; bottom: 90px; }
+  .fx-slide .fx-rail { position: absolute; right: 8px; bottom: 90px; }
   .fx-stepper { display: none; }
-  .fx-comments { position: fixed; inset: auto 0 60px 0; width: 100%; height: 70dvh; border-radius: 18px 18px 0 0; z-index: 30; }
+  /* The feed's slide-in replies become a bottom sheet; a post page keeps them inline. */
+  .fx-panelwrap .fx-comments { position: fixed; inset: auto 0 60px 0; width: 100%; height: 70dvh; border-radius: 18px 18px 0 0; z-index: 30; }
   .fx-page { padding: 18px 14px 90px; }
   .fx-postpage, .fx-chat { flex-direction: column; height: auto; }
-  .fx-postpage__side, .fx-chat__channels { width: 100%; }
-  .fx-postpage__stage .fx-stage { height: 70dvh; }
+  .fx-postpage { padding-bottom: 70px; }
+  .fx-postpage__side, .fx-chat__channels { width: 100%; border-left: 0; }
+  .fx-postpage__stage { padding: 64px 12px 12px; }
+  .fx-postpage__stage .fx-stage { height: auto; width: 100%; max-width: 440px; aspect-ratio: 4 / 5; margin: 0 auto; }
+  .fx-postpage__actions .fx-rail { flex-wrap: wrap; gap: 10px; }
+  .fx-comments--inline .fx-comments__list { max-height: none; overflow: visible; }
+  .fx-comments--inline .fx-composer { position: sticky; bottom: 60px; background: var(--panel); }
+  .fx-chat { min-height: calc(100dvh - 60px); }
+  .fx-chat__main { min-height: calc(100dvh - 60px); }
 }
 
 /* -------------------------------------------------------------- motion ---- */
@@ -313,3 +321,12 @@ html:has(.fx), body:has(.fx) { background: #000; }
   .fx-topicbar { top: 10px; left: 10px; right: 160px; }
   .fx-slide { padding-top: 0; }
 }
+
+/* --------------------------------------------------------------- search ---- */
+.fx-searchbox { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; margin-bottom: 18px; border-radius: 16px; background: var(--raised); border: 1.5px solid var(--line); color: var(--muted); }
+.fx-searchbox:focus-within { border-color: var(--accent); }
+.fx-searchbox input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 17px; }
+.fx-searchbox button { border: 0; background: var(--fill); width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 16px; line-height: 1; }
+.fx-topicbar__search { display: grid; place-items: center; width: 36px; padding: 0; }
+.fx-btn--sm { height: 34px; padding: 0 14px; font-size: 14px; }
+.fx-list-row .fx-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

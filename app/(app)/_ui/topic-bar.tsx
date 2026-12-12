@@ -7,6 +7,7 @@ import { TOPICS } from "../../lib/topics";
 import { useSession } from "../../lib/forooms-api";
 import { useAuthPrompt } from "./providers";
 import { softSpring } from "./motion";
+import { SearchIcon } from "./icons";
 
 /**
  * The row over the Topics feed: For you (ranked), Following, then every topic.
@@ -29,6 +30,9 @@ export function TopicBar({ current }: { current: string }) {
 
   return (
     <div className="fx-topicbar" ref={row} role="tablist" aria-label="Topics">
+      <button className="fx-topicbar__chip fx-topicbar__search" aria-label="Search people, topics and posts" onClick={() => router.push("/search")}>
+        <SearchIcon size={18} />
+      </button>
       {chips.map((c) => {
         const on = c.key === current;
         return (

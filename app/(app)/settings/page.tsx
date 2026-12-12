@@ -58,6 +58,7 @@ export default function SettingsPage() {
           {note ? <p className="fx-notice">{note}</p> : null}
           <h2>Account</h2>
           <div className="fx-row" style={{ justifyContent: "flex-start" }}>
+            <Link className="fx-btn" href="/settings/profile">Edit profile</Link>
             {session.user?.role === "moderator" || session.user?.role === "admin" ? <Link className="fx-btn" href="/admin">Staff dashboard</Link> : null}
             <button className="fx-btn" onClick={() => signOut()}>Sign out</button>
             <button
