@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { api } from "../../lib/forooms-api";
+import { api, useSession } from "../../lib/forooms-api";
 import type { Author } from "../../lib/types";
 import { Avatar } from "./post-bits";
 import { FollowButton } from "./follow-button";
@@ -17,8 +17,11 @@ export function PeopleList({ kind }: { kind: "followers" | "following" }) {
   const raw = decodeURIComponent(useParams<{ handle: string }>().handle);
   if (!raw.startsWith("@")) notFound();
   const handle = raw.slice(1);
+  const session = useSession();
+  // Follow buttons depend on who is looking, so wait for the session.
   const list = useInfiniteQuery({
-    queryKey: ["profile", handle.toLowerCase(), kind],
+    queryKey: ["profile", handle.toLowerCase(), kind, session.user?.id ?? "anon"],
+    enabled: session.status !== "loading",
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => api<Page>(`/users/${encodeURIComponent(handle)}/${kind}${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`),
     getNextPageParam: (l: Page) => l.nextCursor ?? undefined,
