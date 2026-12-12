@@ -12,7 +12,7 @@
   --accent: #EC5800;
   --accent-hover: #FF6A14;
   --like: #ff3040;
-  --side: 240px;
+  --side: 264px;
   --radius: 16px;
   min-height: 100dvh;
   background: var(--bg);
@@ -56,6 +56,7 @@ html:has(.fx), body:has(.fx) { background: #000; }
 
 /* ------------------------------------------------------------- sidebar ---- */
 .fx-side { position: sticky; top: 0; height: 100dvh; width: var(--side); flex: none; display: flex; flex-direction: column; gap: 8px; padding: 14px 12px; border-right: 1px solid #161616; overflow-y: auto; }
+.fx-side > * { flex: none; }
 .fx-side__brand { padding: 0 10px; }
 .fx-search { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; margin: 4px 0 6px; border-radius: 999px; background: var(--raised); color: var(--muted); }
 .fx-search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 15px; }
@@ -70,6 +71,27 @@ html:has(.fx), body:has(.fx) { background: #000; }
 .fx-nav__item.is-active .fx-avatar { box-shadow: 0 0 0 2px var(--accent); }
 .fx-nav__icon { position: relative; display: grid; place-items: center; width: 28px; }
 .fx-side__cta { display: grid; gap: 12px; padding: 16px 10px; margin-top: 8px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; }
+.fx-extras { display: grid; gap: 6px; }
+.fx-extras__group { display: grid; gap: 2px; padding: 12px 0 6px; border-top: 1px solid var(--line); }
+.fx-extras__head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 10px 6px; }
+.fx-extras__head h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.fx-extras__head a { font-size: 12px; color: var(--accent); }
+.fx-extras__link, .fx-extras__forum { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 10px; border-radius: 9px; font-size: 15px; font-weight: 500; color: #d6d6d0; }
+.fx-extras__link:hover, .fx-extras__forum:hover, .fx-extras__person:hover { background: var(--raised); }
+.fx-extras__link.is-on, .fx-extras__forum.is-on { color: var(--accent); background: rgba(236,88,0,.08); }
+.fx-extras__count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; background: var(--accent); }
+.fx-extras__swatch { flex: none; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; }
+.fx-extras__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-extras__live { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 3px rgba(46,204,113,.18); }
+.fx-extras__empty { margin: 0; padding: 0 10px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.fx-extras__empty a { color: var(--accent); }
+.fx-extras__person { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 9px; }
+.fx-extras__who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.fx-extras__who > span { min-width: 0; display: grid; }
+.fx-extras__who strong, .fx-extras__who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-extras__who strong { font-size: 14px; }
+.fx-extras__who small { font-size: 12px; color: var(--muted); }
+.fx-extras__person .fx-btn--sm { height: 30px; padding: 0 10px; font-size: 13px; min-width: 0 !important; }
 .fx-side__foot { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 16px 10px 4px; font-size: 12px; color: #6f6f6a; }
 .fx-side__foot a:hover { color: var(--muted); }
 
@@ -238,7 +260,7 @@ html:has(.fx), body:has(.fx) { background: #000; }
   .fx-side { align-items: center; }
   .fx-side__brand .fx-wordmark { font-size: 0; }
   .fx-side__brand .fx-wordmark::before { content: "f"; font-size: 34px; }
-  .fx-search, .fx-nav__label, .fx-side__cta, .fx-side__foot { display: none; }
+  .fx-search, .fx-nav__label, .fx-side__cta, .fx-side__foot, .fx-extras { display: none; }
   .fx-nav__item { justify-content: center; padding: 0; width: 52px; }
   .fx-comments { width: 360px; }
 }

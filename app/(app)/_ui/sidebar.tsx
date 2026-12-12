@@ -10,6 +10,7 @@ import { useNotifications } from "../../lib/queries";
 import { Avatar } from "./post-bits";
 import { CompassIcon, ForumIcon, SearchIcon, UserIcon } from "./icons";
 import { useAuthPrompt } from "./providers";
+import { SidebarExtras } from "./sidebar-extras";
 
 /**
  * The left navigation, as on short-video sites: wordmark, search, the main
@@ -79,6 +80,8 @@ export function Sidebar() {
           );
         })}
       </nav>
+
+      <SidebarExtras />
 
       {session.status === "signedOut" ? (
         <div className="fx-side__cta">
