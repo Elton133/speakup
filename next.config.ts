@@ -3,7 +3,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // "Explore" was renamed "Topics"; keep old links working.
   async redirects() {
-    return [{ source: "/explore", destination: "/topics", permanent: true }];
+    // Explore and the Topics grid became the Topics feed at "/" (?topic= kept).
+    return [
+      { source: "/explore", destination: "/", permanent: true },
+      { source: "/topics", destination: "/", permanent: true },
+    ];
   },
   async headers() {
     return [

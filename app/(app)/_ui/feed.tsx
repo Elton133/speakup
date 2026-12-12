@@ -25,9 +25,12 @@ import { Sparks, softSpring, spring, useHeartBurst, useToast } from "./motion";
 export function Feed({
   query,
   empty,
+  overlay,
 }: {
   query: UseInfiniteQueryResult<InfiniteData<PostPage>>;
   empty: React.ReactNode;
+  /** Floats over the top of the feed (the topic row). */
+  overlay?: React.ReactNode;
 }) {
   const posts = useMemo(() => {
     const seen = new Set<string>();
@@ -92,7 +95,7 @@ export function Feed({
     return () => window.removeEventListener("keydown", onKey);
   }, [go]);
 
-  if (query.isPending) return <div className="fx-feed fx-feed--center"><div className="fx-spinner" /></div>;
+  if (query.isPending) return <div className="fx-feedwrap">{overlay}<div className="fx-feed fx-feed--center"><div className="fx-spinner" /></div></div>;
   if (query.isError) {
     return (
       <div className="fx-feed fx-feed--center">
@@ -101,10 +104,11 @@ export function Feed({
       </div>
     );
   }
-  if (!posts.length) return <div className="fx-feed fx-feed--center">{empty}</div>;
+  if (!posts.length) return <div className="fx-feedwrap">{overlay}<div className="fx-feed fx-feed--center">{empty}</div></div>;
 
   return (
     <div className={`fx-feedwrap ${comments ? "has-panel" : ""}`}>
+      {overlay}
       <div className="fx-feed" ref={scroller}>
         {posts.map((post, i) => (
           <section className="fx-slide" key={post.id} data-index={i} aria-label={`Post ${i + 1}`}>
@@ -120,7 +124,7 @@ export function Feed({
               <h2>You&apos;re all caught up.</h2>
               <p className="fx-muted">That&apos;s everything worth showing you right now. Come back later, or look around.</p>
               <div className="fx-row">
-                <Link className="fx-btn fx-btn--primary" href="/topics">Browse topics</Link>
+                <Link className="fx-btn fx-btn--primary" href="/">Browse topics</Link>
                 <Link className="fx-btn" href="/forums">Visit forums</Link>
               </div>
             </div>
@@ -212,7 +216,7 @@ function Slide({ post, active, onComments }: { post: Post; active: boolean; onCo
             </motion.p>
           ) : null}
           <div className="fx-caption__meta">
-            {post.topic ? <Link href={`/topics?topic=${encodeURIComponent(post.topic)}`} className="fx-chip">#{post.topic}</Link> : null}
+            {post.topic ? <Link href={`/?topic=${encodeURIComponent(post.topic)}`} className="fx-chip">#{post.topic}</Link> : null}
             {post.reason ? <span className="fx-reason">{post.reason}</span> : null}
           </div>
         </motion.div>

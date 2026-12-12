@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Titan_One } from "next/font/google";
 import { Providers } from "./_ui/providers";
 import { Sidebar } from "./_ui/sidebar";
+import { TopBar } from "./_ui/topbar";
 import "./app.css";
 
 /** The forooms wordmark: Titan One (Google Fonts, Open Font License). */
@@ -19,7 +20,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <div className={`fx ${wordmark.variable}`}>
       <Providers>
         <Sidebar />
-        <main className="fx-main">{children}</main>
+        <main className="fx-main">
+          <TopBar />
+          {children}
+        </main>
       </Providers>
     </div>
   );

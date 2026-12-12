@@ -8,7 +8,7 @@ import { spring } from "./motion";
 import { useSession } from "../../lib/forooms-api";
 import { useNotifications } from "../../lib/queries";
 import { Avatar } from "./post-bits";
-import { BellIcon, CircleIcon, CompassIcon, ForumIcon, HomeIcon, MenuIcon, PlusIcon, SearchIcon, UserIcon, UsersIcon } from "./icons";
+import { CompassIcon, ForumIcon, SearchIcon, UserIcon } from "./icons";
 import { useAuthPrompt } from "./providers";
 
 /**
@@ -27,16 +27,12 @@ export function Sidebar() {
   const notes = useNotifications(signedIn);
   const unread = notes.data?.unread ?? 0;
 
+  // Three destinations. Rooms, Circles and posting live in the top bar;
+  // activity and settings are reached from your profile.
   const items = [
-    { href: "/", label: "For You", icon: HomeIcon },
-    { href: "/topics", label: "Topics", icon: CompassIcon },
-    { href: "/following", label: "Following", icon: UsersIcon, auth: true },
+    { href: "/", label: "Topics", icon: CompassIcon },
     { href: "/forums", label: "Forums", icon: ForumIcon },
-    { href: "/circles", label: "Circles", icon: CircleIcon, auth: true },
-    { href: "/create", label: "Post", icon: PlusIcon, auth: true },
-    { href: "/activity", label: "Activity", icon: BellIcon, auth: true, badge: unread },
-    { href: me ? `/@${me.handle}` : "/profile", label: "Profile", icon: UserIcon, auth: true },
-    { href: "/settings", label: "More", icon: MenuIcon },
+    { href: me ? `/@${me.handle}` : "/profile", label: "Profile", icon: UserIcon, auth: true, badge: unread },
   ];
 
   return (
@@ -59,16 +55,16 @@ export function Sidebar() {
 
       <nav className="fx-nav" aria-label="Main">
         {items.map(({ href, label, icon: Icon, auth, badge }) => {
-          const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const active = href === "/" ? pathname === "/" || pathname === "/following" : label === "Profile" ? pathname.startsWith("/@") || pathname.startsWith("/activity") || pathname.startsWith("/settings") : pathname.startsWith(href);
           return (
             <Link
               key={label}
               href={href}
-              className={`fx-nav__item ${active ? "is-active" : ""} ${label === "Post" ? "fx-nav__item--post" : ""}`}
+              className={`fx-nav__item ${active ? "is-active" : ""} `}
               onClick={(e) => {
                 if (auth && !signedIn) {
                   e.preventDefault();
-                  prompt(label === "Post" ? "Sign in to post." : `Sign in to see ${label.toLowerCase()}.`);
+                  prompt(`Sign in to see your ${label.toLowerCase()}.`);
                 }
               }}
             >

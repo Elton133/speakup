@@ -113,11 +113,12 @@ function RootNavigator() {
         />
         <Stack.Screen name="notifications" options={{ presentation: "card" }} />
         <Stack.Screen name="circles" options={{ presentation: "card" }} />
-        <Stack.Screen name="circle/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="circles/[id]" options={{ presentation: "card" }} />
         <Stack.Screen name="edit-profile" options={{ presentation: "card" }} />
         <Stack.Screen name="connections" options={{ presentation: "card" }} />
-        <Stack.Screen name="messages" options={{ presentation: "card" }} />
-        <Stack.Screen name="messages/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="rooms" options={{ presentation: "card" }} />
+        <Stack.Screen name="rooms/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="search" options={{ presentation: "card" }} />
         <Stack.Screen name="speak-up/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="topic/[id]" options={{ presentation: "card" }} />
         {/* A secondary action panel, not a full-screen task: a real

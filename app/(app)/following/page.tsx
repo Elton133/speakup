@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSession } from "../../lib/forooms-api";
 import { useFollowingFeed } from "../../lib/queries";
 import { Feed } from "../_ui/feed";
+import { TopicBar } from "../_ui/topic-bar";
 
 /** People you follow, newest first. No ranking: always the plain alternative. */
 export default function FollowingPage() {
@@ -20,11 +21,12 @@ export default function FollowingPage() {
   return (
     <Feed
       query={query}
+      overlay={<TopicBar current="following" />}
       empty={
         <>
           <h2>Nobody to show yet.</h2>
           <p className="fx-muted">Follow people from their profiles and their posts will appear here, newest first.</p>
-          <Link className="fx-btn fx-btn--primary" href="/topics">Find people to follow</Link>
+          <Link className="fx-btn fx-btn--primary" href="/">Find people to follow</Link>
         </>
       }
     />

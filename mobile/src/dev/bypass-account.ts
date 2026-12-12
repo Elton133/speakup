@@ -17,7 +17,11 @@ const state = {
   blocked: [] as (ApiAuthor & { blockedAt: string })[],
   muted: ["Politics"] as string[],
   outreach: [] as OutreachEvent[],
+  rooms: [] as { id: string; with: ApiAuthor; messages: { id: string; authorId: string; body: string; createdAt: string }[] }[],
+  circles: [] as { id: string; name: string; description: string; color: string; members: ApiAuthor[]; invited: boolean; messages: { id: string; author: ApiAuthor; body: string; createdAt: string }[] }[],
 };
+let seq = 0;
+const nextId = (p: string) => `${p}-${++seq}`;
 
 function seed(people: ApiAuthor[]) {
   if (state.seeded) return;
@@ -30,6 +34,24 @@ function seed(people: ApiAuthor[]) {
     { id: "n4", type: "forum_invite", text: `${d?.displayName ?? "Dan"} invited you to a forum`, actors: d ? [d] : [], actorCount: 1, postId: null, forumId: null, channelId: null, read: true, createdAt: ago(60 * 26) },
   ];
   state.blocked = people.slice(5, 6).map((p) => ({ ...p, blockedAt: ago(60 * 24 * 3) }));
+  const [p0, p1, p2, p3] = people;
+  if (p0 && p1) {
+    state.rooms = [
+      { id: "r1", with: p0, messages: [
+        { id: "rm1", authorId: p0.id, body: "Hey! Loved what you shared about screens at dinner.", createdAt: ago(50) },
+        { id: "rm2", authorId: "me", body: "Thank you, it's been hard but worth it.", createdAt: ago(45) },
+        { id: "rm3", authorId: p0.id, body: "Want to swap ideas this week?", createdAt: ago(8) },
+      ] },
+      { id: "r2", with: p1, messages: [{ id: "rm4", authorId: p1.id, body: "Saw you joined the forum. Welcome!", createdAt: ago(60 * 20) }] },
+    ];
+    state.circles = [
+      { id: "c1", name: "Sunday walkers", description: "Walks, prayer and honest chats", color: "#EC5800", members: [p0, p1], invited: false, messages: [
+        { id: "cm1", author: p0, body: "Same time this Sunday?", createdAt: ago(90) },
+        { id: "cm2", author: p1, body: "I'm in. Bringing coffee.", createdAt: ago(70) },
+      ] },
+      ...(p2 && p3 ? [{ id: "c2", name: "Book club", description: "One chapter a week", color: "#2B6CB0", members: [p2, p3], invited: true, messages: [] }] : []),
+    ];
+  }
   const soon = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
   state.outreach = [
     {
@@ -133,6 +155,62 @@ export function accountRoute(
           : { ...e, volunteerStatus: "requested", volunteerCount: e.volunteerCount + 1 },
     );
     return method === "delete" ? { status: 204 } : { status: 201, data: { status: "requested" } };
+  }
+
+  // Rooms
+  const me = { id: "me" };
+  if (method === "get" && path === "/rooms") {
+    return { status: 200, data: { rooms: state.rooms.map((r) => { const last = r.messages.at(-1); return { id: r.id, with: r.with, lastMessageAt: last?.createdAt ?? null, lastMessagePreview: last?.body ?? "", lastFromMe: last?.authorId === me.id, unread: last ? last.authorId !== me.id : false }; }) } };
+  }
+  if (method === "get" && path === "/rooms/eligible") return { status: 200, data: { people: people.slice(0, 6) } };
+  if (method === "post" && path === "/rooms") {
+    const person = people.find((p) => p.id === input.userId);
+    if (!person) return { status: 404, data: { error: { code: "not_found", message: "Not found" } } };
+    let room = state.rooms.find((r) => r.with.id === person.id);
+    if (!room) state.rooms.unshift((room = { id: nextId("r"), with: person, messages: [] }));
+    return { status: 201, data: { room: { id: room.id, with: person, lastMessageAt: null, lastMessagePreview: "", lastFromMe: false, unread: false } } };
+  }
+  const roomMsgs = path.match(/^\/rooms\/([^/]+)\/messages$/);
+  if (roomMsgs) {
+    const room = state.rooms.find((r) => r.id === roomMsgs[1]);
+    if (!room) return { status: 404, data: { error: { code: "not_found", message: "Not found" } } };
+    if (method === "post") {
+      const m = { id: nextId("rm"), authorId: me.id, body: String(input.body ?? ""), createdAt: new Date().toISOString() };
+      room.messages.push(m);
+      return { status: 201, data: { message: { ...m, roomId: room.id, fromMe: true }, moderation: { status: "live", crisis: false } } };
+    }
+    return { status: 200, data: { room: { id: room.id, with: room.with }, messages: [...room.messages].reverse().map((m) => ({ ...m, roomId: room.id, fromMe: m.authorId === me.id })), nextCursor: null } };
+  }
+
+  // Circles
+  const circleOut = (c: (typeof state.circles)[number]) => ({ id: c.id, name: c.name, description: c.description, color: c.color, memberCount: c.members.length + 1, lastMessageAt: c.messages.at(-1)?.createdAt ?? null, viewerRole: c.invited ? null : "member", unread: false, invitedBy: c.invited ? c.members[0] : null, members: c.members.map((m) => ({ ...m, role: "member", status: "active" })) });
+  if (method === "get" && path === "/circles") {
+    return { status: 200, data: { circles: state.circles.filter((c) => !c.invited).map(circleOut), invites: state.circles.filter((c) => c.invited).map(circleOut) } };
+  }
+  if (method === "get" && path === "/circles/eligible") return { status: 200, data: { people: people.slice(0, 5) } };
+  if (method === "post" && path === "/circles") {
+    const c = { id: nextId("c"), name: String(input.name ?? "Circle"), description: String(input.description ?? ""), color: "#EC5800", members: [] as ApiAuthor[], invited: false, messages: [] };
+    state.circles.unshift(c);
+    return { status: 201, data: { circle: circleOut(c) } };
+  }
+  const circleAct = path.match(/^\/circles\/([^/]+)\/(accept|decline|membership|messages)$/);
+  const circleOne = path.match(/^\/circles\/([^/]+)$/);
+  if (circleAct || circleOne) {
+    const id = (circleAct ?? circleOne)![1];
+    const c = state.circles.find((x) => x.id === id);
+    if (!c) return { status: 404, data: { error: { code: "not_found", message: "Not found" } } };
+    const action = circleAct?.[2];
+    if (action === "accept") { c.invited = false; return { status: 200, data: { circle: circleOut(c) } }; }
+    if (action === "decline" || action === "membership" || (circleOne && method === "delete")) { state.circles = state.circles.filter((x) => x.id !== id); return { status: 204 }; }
+    if (action === "messages") {
+      if (method === "post") {
+        const m = { id: nextId("cm"), author: { ..._me }, body: String(input.body ?? ""), createdAt: new Date().toISOString() };
+        c.messages.push(m);
+        return { status: 201, data: { message: { ...m, circleId: c.id }, moderation: { status: "live", crisis: false } } };
+      }
+      return { status: 200, data: { messages: [...c.messages].reverse().map((m) => ({ ...m, circleId: c.id })), nextCursor: null } };
+    }
+    return { status: 200, data: { circle: circleOut(c) } };
   }
 
   // Uploads: no storage in dev; the app keeps using the local file.

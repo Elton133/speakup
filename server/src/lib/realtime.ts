@@ -32,7 +32,7 @@ import { presence } from "./presence.ts";
 
 let io: Server | null = null;
 
-const ROOM = /^(forum:[a-f0-9]{24}|channel:[a-f0-9]{24}:[a-f0-9]{24}|broadcast:[a-f0-9]{24}|circle:[a-f0-9]{24})$/;
+const ROOM = /^(forum:[a-f0-9]{24}|channel:[a-f0-9]{24}:[a-f0-9]{24}|broadcast:[a-f0-9]{24}|circle:[a-f0-9]{24}|dm:[a-f0-9]{24})$/;
 
 type Data = { userId: string; name: string; rooms: Set<string> };
 

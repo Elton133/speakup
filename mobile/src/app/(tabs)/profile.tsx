@@ -1,4 +1,4 @@
-import {
+import { Notification01Icon,
   Add01Icon,
   ArrowRight01Icon,
   Bookmark02Icon,
@@ -100,6 +100,7 @@ export default function SavedScreen() {
             label="Share profile"
             onPress={() => user && shareProfile(user.handle)}
           />
+          <HeaderIcon icon={Notification01Icon} label="Activity" onPress={() => router.push("/notifications")} />
           <HeaderIcon
             icon={Settings01Icon}
             label="Settings"

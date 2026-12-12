@@ -1,0 +1,38 @@
+import { Schema, model, type InferSchemaType, type HydratedDocument } from "mongoose";
+
+/**
+ * Rooms: one-on-one conversations. One room per pair of people, found by a
+ * sorted `key` so opening a chat twice lands in the same room.
+ */
+const roomSchema = new Schema(
+  {
+    key: { type: String, required: true }, // "<smallerId>:<largerId>"
+    participants: { type: [Schema.Types.ObjectId], ref: "User", required: true },
+    lastMessageAt: { type: Date, default: null },
+    lastMessagePreview: { type: String, default: "" },
+    lastAuthorId: { type: Schema.Types.ObjectId, default: null },
+    /** userId → when they last read it. */
+    readAt: { type: Map, of: Date, default: () => new Map() },
+    /** People who hid the room from their list; it returns on a new message. */
+    hiddenFor: { type: [Schema.Types.ObjectId], default: [] },
+  },
+  { timestamps: true },
+);
+roomSchema.index({ key: 1 }, { unique: true });
+roomSchema.index({ participants: 1, lastMessageAt: -1 });
+export type Room = InferSchemaType<typeof roomSchema>;
+export type RoomDoc = HydratedDocument<Room>;
+export const RoomModel = model("Room", roomSchema);
+
+const roomMessageSchema = new Schema(
+  {
+    roomId: { type: Schema.Types.ObjectId, ref: "Room", required: true },
+    authorId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    body: { type: String, required: true, maxlength: 2000 },
+    status: { type: String, enum: ["live", "held", "removed"], default: "live" },
+    deletedAt: { type: Date, default: null },
+  },
+  { timestamps: true, versionKey: false },
+);
+roomMessageSchema.index({ roomId: 1, _id: -1 });
+export const RoomMessageModel = model("RoomMessage", roomMessageSchema);

@@ -6,16 +6,18 @@ import { TabBarScrollProvider } from "@/components/tab-bar-scroll";
 import { UndoToast } from "@/components/undo-toast";
 import { pin } from "@/theme/pin";
 
-const items: { name: string; href: "/" | "/search" | "/forums" | "/profile"; label: string; kind: TabKind }[] =
-  [
-    { name: "index", href: "/", label: "Home", kind: "home" },
-    { name: "search", href: "/search", label: "Search", kind: "search" },
-    { name: "forums", href: "/forums", label: "Forums", kind: "forums" },
-    { name: "profile", href: "/profile", label: "Saved", kind: "saved" },
-  ];
+/**
+ * Three destinations. Topics is the ranked feed (For You and topics in one);
+ * Rooms, Circles and posting live in the top bar of Topics.
+ */
+const items: { name: string; href: "/" | "/forums" | "/profile"; label: string; kind: TabKind }[] = [
+  { name: "index", href: "/", label: "Topics", kind: "home" },
+  { name: "forums", href: "/forums", label: "Forums", kind: "forums" },
+  { name: "profile", href: "/profile", label: "Profile", kind: "saved" },
+];
 
 /**
- * Four floating pills over the content rather than a docked bar. A custom bar
+ * Floating pills over the content rather than a docked bar. A custom bar
  * (expo-router/ui) instead of native tabs because the design separates the
  * pills; each one is its own Liquid Glass surface on iOS 26, with a blur or a
  * solid fallback elsewhere (see GlassSurface).

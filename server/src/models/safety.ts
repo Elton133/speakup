@@ -1,7 +1,7 @@
 import { Schema, model, type InferSchemaType } from "mongoose";
 
 /** Everything that can be reported or held for review. */
-export const TARGET_TYPES = ["post", "message", "comment", "answer", "user", "forum", "channel", "update", "circle_message"] as const;
+export const TARGET_TYPES = ["post", "message", "comment", "answer", "user", "forum", "channel", "update", "circle_message", "room_message"] as const;
 export type TargetType = (typeof TARGET_TYPES)[number];
 
 /**

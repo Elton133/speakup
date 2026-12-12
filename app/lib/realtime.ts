@@ -106,3 +106,31 @@ export function useLiveCircle(key: readonly unknown[], circleId: string, enabled
     };
   }, [enabled, circleId, client, key]);
 }
+
+type DmMessage = { id: string; roomId: string; authorId: string; body: string; createdAt: string; held?: boolean };
+type DmPage = { room: unknown; messages: (DmMessage & { fromMe: boolean })[]; nextCursor: string | null };
+
+/** Live messages for one Room (participants only; the server checks). */
+export function useLiveRoom(key: readonly unknown[], roomId: string, meId: string | undefined) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!meId) return;
+    const s = getSocket();
+    const room = `dm:${roomId}`;
+    const join = () => s.emit("join", { room });
+    const onMessage = (m: DmMessage) => {
+      if (m.roomId !== roomId) return;
+      client.setQueryData<InfiniteData<DmPage>>(key, (d) =>
+        d ? { ...d, pages: d.pages.map((p, i) => (i === 0 ? { ...p, messages: [{ ...m, fromMe: m.authorId === meId }, ...p.messages.filter((x) => x.id !== m.id)] } : p)) } : d,
+      );
+    };
+    if (s.connected) join();
+    s.on("connect", join);
+    s.on("dm_message", onMessage);
+    return () => {
+      s.emit("leave", { room });
+      s.off("connect", join);
+      s.off("dm_message", onMessage);
+    };
+  }, [roomId, meId, client, key]);
+}
