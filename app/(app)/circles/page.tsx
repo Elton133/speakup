@@ -41,7 +41,7 @@ export default function CirclesPage() {
 
   return (
     <div className="fx-page fx-page--narrow">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div className="fx-page__head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h1>Circles</h1>
         <button className="fx-btn fx-btn--primary" onClick={() => setCreating(!creating)}>{creating ? "Cancel" : "New circle"}</button>
       </div>

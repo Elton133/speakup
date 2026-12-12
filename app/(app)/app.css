@@ -12,7 +12,7 @@
   --accent: #EC5800;
   --accent-hover: #FF6A14;
   --like: #ff3040;
-  --side: 240px;
+  --side: 264px;
   --radius: 16px;
   min-height: 100dvh;
   background: var(--bg);
@@ -56,6 +56,7 @@ html:has(.fx), body:has(.fx) { background: #000; }
 
 /* ------------------------------------------------------------- sidebar ---- */
 .fx-side { position: sticky; top: 0; height: 100dvh; width: var(--side); flex: none; display: flex; flex-direction: column; gap: 8px; padding: 14px 12px; border-right: 1px solid #161616; overflow-y: auto; }
+.fx-side > * { flex: none; }
 .fx-side__brand { padding: 0 10px; }
 .fx-search { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; margin: 4px 0 6px; border-radius: 999px; background: var(--raised); color: var(--muted); }
 .fx-search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 15px; }
@@ -70,6 +71,27 @@ html:has(.fx), body:has(.fx) { background: #000; }
 .fx-nav__item.is-active .fx-avatar { box-shadow: 0 0 0 2px var(--accent); }
 .fx-nav__icon { position: relative; display: grid; place-items: center; width: 28px; }
 .fx-side__cta { display: grid; gap: 12px; padding: 16px 10px; margin-top: 8px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.45; }
+.fx-extras { display: grid; gap: 6px; }
+.fx-extras__group { display: grid; gap: 2px; padding: 12px 0 6px; border-top: 1px solid var(--line); }
+.fx-extras__head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 10px 6px; }
+.fx-extras__head h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.fx-extras__head a { font-size: 12px; color: var(--accent); }
+.fx-extras__link, .fx-extras__forum { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 10px; border-radius: 9px; font-size: 15px; font-weight: 500; color: #d6d6d0; }
+.fx-extras__link:hover, .fx-extras__forum:hover, .fx-extras__person:hover { background: var(--raised); }
+.fx-extras__link.is-on, .fx-extras__forum.is-on { color: var(--accent); background: rgba(236,88,0,.08); }
+.fx-extras__count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; background: var(--accent); }
+.fx-extras__swatch { flex: none; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; }
+.fx-extras__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-extras__live { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; box-shadow: 0 0 0 3px rgba(46,204,113,.18); }
+.fx-extras__empty { margin: 0; padding: 0 10px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.fx-extras__empty a { color: var(--accent); }
+.fx-extras__person { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 9px; }
+.fx-extras__who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.fx-extras__who > span { min-width: 0; display: grid; }
+.fx-extras__who strong, .fx-extras__who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-extras__who strong { font-size: 14px; }
+.fx-extras__who small { font-size: 12px; color: var(--muted); }
+.fx-extras__person .fx-btn--sm { height: 30px; padding: 0 10px; font-size: 13px; min-width: 0 !important; }
 .fx-side__foot { margin-top: auto; display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 16px 10px 4px; font-size: 12px; color: #6f6f6a; }
 .fx-side__foot a:hover { color: var(--muted); }
 
@@ -238,7 +260,7 @@ html:has(.fx), body:has(.fx) { background: #000; }
   .fx-side { align-items: center; }
   .fx-side__brand .fx-wordmark { font-size: 0; }
   .fx-side__brand .fx-wordmark::before { content: "f"; font-size: 34px; }
-  .fx-search, .fx-nav__label, .fx-side__cta, .fx-side__foot { display: none; }
+  .fx-search, .fx-nav__label, .fx-side__cta, .fx-side__foot, .fx-extras { display: none; }
   .fx-nav__item { justify-content: center; padding: 0; width: 52px; }
   .fx-comments { width: 360px; }
 }
@@ -298,6 +320,7 @@ html:has(.fx), body:has(.fx) { background: #000; }
 .fx-topbar__btn.is-on { color: var(--accent); }
 .fx-topbar__btn.is-primary { background: var(--accent); color: #fff; border-color: transparent; }
 .fx-topbar__btn.is-primary:hover { background: var(--accent-hover); }
+.fx-topbar__brand { display: none; }
 .fx-topbar__dot { position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--like); box-shadow: 0 0 0 2px #000; }
 .fx-feedwrap { position: relative; }
 .fx-topicbar { position: absolute; top: 14px; left: 24px; right: 190px; z-index: 6; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; mask-image: linear-gradient(90deg, #000 85%, transparent); }
@@ -330,3 +353,54 @@ html:has(.fx), body:has(.fx) { background: #000; }
 .fx-topicbar__search { display: grid; place-items: center; width: 36px; padding: 0; }
 .fx-btn--sm { height: 34px; padding: 0 14px; font-size: 14px; }
 .fx-list-row .fx-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ------------------------------------------------------------ phones ---- */
+/* Everything here scales with the screen (vw + clamp) so a 320px phone and a
+   430px phone both see a full-size layout, never a zoomed-out page. The top
+   bar becomes a header strip; pages start below it instead of under it. */
+@media (max-width: 720px) {
+  .fx { --top: clamp(50px, 14vw, 58px); --bottom: 60px; }
+  .fx-main { padding-top: var(--top); overflow-x: clip; }
+
+  .fx-topbar { top: 0; left: 0; right: 0; height: var(--top); padding: 0 3.5vw; align-items: center; gap: 2.5vw; background: rgba(0,0,0,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid #161616; }
+  .fx-topbar__brand { display: block; margin-right: auto; }
+  .fx-topbar__brand .fx-wordmark { font-size: clamp(22px, 7vw, 28px); }
+  .fx-topbar > span { display: block; }
+  .fx-topbar__btn { width: clamp(34px, 10.5vw, 42px); height: clamp(34px, 10.5vw, 42px); }
+  .fx-topbar__btn svg { width: 52%; height: 52%; }
+  .fx-topbar__dot { top: 12%; right: 12%; width: 8px; height: 8px; }
+
+  /* The feed fills exactly the space between the two bars. */
+  .fx-feed, .fx-feedwrap, .fx-slide { height: calc(100dvh - var(--top) - var(--bottom)); }
+  .fx-topicbar { top: 2.5vw; left: 3vw; right: 3vw; }
+  .fx-topicbar__chip { height: clamp(32px, 9vw, 36px); padding: 0 3.8vw; font-size: clamp(13px, 3.6vw, 14px); }
+  .fx-slide .fx-rail { right: 2vw; bottom: 18%; }
+  .fx-panelwrap, .fx-panelwrap .fx-comments { bottom: var(--bottom); }
+  .fx-panelwrap .fx-comments { height: min(70dvh, calc(100dvh - var(--top) - var(--bottom))); }
+
+  /* Pages */
+  .fx-page { width: 100%; padding: 4vw 4vw 90px; }
+  .fx-page h1 { font-size: clamp(22px, 6.6vw, 28px); overflow-wrap: break-word; }
+  .fx-page__head { padding-right: 0 !important; flex-wrap: wrap; gap: 3vw; }
+  .fx-page h2 { font-size: clamp(16px, 4.8vw, 19px); }
+  .fx-btn { white-space: nowrap; }
+  .fx-row { flex-wrap: wrap; }
+  .fx-tabs { overflow-x: auto; scrollbar-width: none; }
+  .fx-tabs button { flex: 1 0 auto; padding: 12px 4vw; font-size: clamp(14px, 4vw, 16px); }
+
+  /* Profile: avatar above the details, everything wraps to the screen. */
+  .fx-profile { flex-direction: column; align-items: flex-start; gap: 4vw; }
+  .fx-profile > div { width: 100%; min-width: 0; }
+  .fx-profile .fx-avatar { width: clamp(72px, 24vw, 104px) !important; height: clamp(72px, 24vw, 104px) !important; font-size: clamp(28px, 9vw, 40px) !important; }
+  .fx-profile p { overflow-wrap: anywhere; }
+  .fx-stats { flex-wrap: wrap; gap: 2vw 6vw; }
+  .fx-profile .fx-row .fx-btn { flex: 1 1 auto; }
+
+  /* Post page and chats sit below the header. */
+  .fx-postpage__stage { padding: 3vw; }
+  .fx-chat, .fx-chat__main { min-height: calc(100dvh - var(--top) - var(--bottom)); }
+  .fx-chat__head { flex-wrap: wrap; padding: 3vw 4vw !important; }
+  .fx-comments--inline .fx-composer { bottom: var(--bottom); }
+  .fx-list-row { padding: 3vw; gap: 3vw; min-width: 0; }
+  .fx-list-row > *:not(.fx-avatar):not(button):not(a.fx-btn) { min-width: 0; }
+}

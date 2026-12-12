@@ -11,6 +11,7 @@ import { useAuthPrompt } from "./providers";
 /**
  * The top bar, floating top-right on every page: Rooms (one-on-one chats),
  * Circles (small groups) and Post. Dots mark unread rooms and circles.
+ * On phones it is a full-width header strip that pages sit below.
  */
 export function TopBar() {
   const pathname = usePathname();
@@ -29,6 +30,10 @@ export function TopBar() {
   ];
   return (
     <nav className="fx-topbar" aria-label="Rooms, circles and posting">
+      {/* Phones only: the top bar becomes a header strip with the wordmark. */}
+      <Link href="/" className="fx-topbar__brand" aria-label="Forooms home">
+        <span className="fx-wordmark">forooms</span>
+      </Link>
       {items.map(({ href, label, icon: Icon, dot, primary }) => (
         <motion.span key={href} whileHover={{ y: -2 }} whileTap={{ scale: 0.92 }}>
           <Link

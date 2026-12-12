@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { notFound, useParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { notFound, useParams, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { signOut } from "../../lib/forooms-api";
 import { useAuthorPosts, useNotifications, useProfile, useSaved } from "../../lib/queries";
 import { Avatar, compact } from "../_ui/post-bits";
@@ -14,13 +14,23 @@ export default function ProfilePage() {
   const raw = decodeURIComponent(useParams<{ handle: string }>().handle);
   if (!raw.startsWith("@")) notFound();
   const handle = raw.slice(1);
-  return <Profile handle={handle} />;
+  return (
+    <Suspense fallback={<div className="fx-spinner" />}>
+      <ProfileWithTab handle={handle} />
+    </Suspense>
+  );
 }
 
-function Profile({ handle }: { handle: string }) {
+/** ?tab=saved opens the Saved tab; a new value remounts so the link always works. */
+function ProfileWithTab({ handle }: { handle: string }) {
+  const tab = useSearchParams().get("tab") === "saved" ? "saved" : "posts";
+  return <Profile key={tab} handle={handle} initialTab={tab} />;
+}
+
+function Profile({ handle, initialTab }: { handle: string; initialTab: "posts" | "saved" }) {
   const profile = useProfile(handle);
   const isMe = Boolean(profile.data?.viewer?.isMe);
-  const [tab, setTab] = useState<"posts" | "saved">("posts");
+  const [tab, setTab] = useState<"posts" | "saved">(initialTab);
   const posts = useAuthorPosts(handle);
   const saved = useSaved(isMe && tab === "saved");
   const notes = useNotifications(isMe);

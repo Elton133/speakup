@@ -6,9 +6,10 @@ import { Types, trusted } from "mongoose";
 import { z } from "zod";
 import { handler } from "../../lib/async-handler.ts";
 import { optionalAuth, requireAuth } from "../../middleware/auth.ts";
-import { UserModel, privateUser, publicUser } from "../../models/user.ts";
+import { UserModel, isMinor, privateUser, publicUser } from "../../models/user.ts";
+import { PostModel } from "../../models/post.ts";
 import { FollowModel } from "../../models/follow.ts";
-import { isBlockedEitherWay } from "../../models/block.ts";
+import { BlockModel, isBlockedEitherWay } from "../../models/block.ts";
 import { badRequest, forbidden, notFound } from "../../lib/errors.ts";
 import { buildProfile, findByHandle } from "./profile.ts";
 
@@ -104,6 +105,48 @@ usersRouter.get(
       throw notFound("That profile does not exist.");
     }
     res.json({ profile: await buildProfile(user, req.userId) });
+  }),
+);
+
+/**
+ * GET /users/suggested → { people }: who to follow. Friends of friends first
+ * (people followed by those you follow), then active voices, never people you
+ * already follow, have blocked or who blocked you, and only discoverable
+ * accounts. Under-18s are only suggested to under-18s, and vice versa.
+ */
+usersRouter.get(
+  "/suggested",
+  requireAuth,
+  handler(async (req, res) => {
+    const me = await UserModel.findById(req.userId).select("birthYear").lean();
+    const iFollow = (await FollowModel.find({ followerId: req.userId }).select("followeeId").lean()).map((f) => f.followeeId);
+    const blocks = await BlockModel.find({ $or: [{ blockerId: req.userId }, { blockedId: req.userId }] }).lean();
+    const exclude = [new Types.ObjectId(req.userId), ...iFollow, ...blocks.map((b) => (String(b.blockerId) === req.userId ? b.blockedId : b.blockerId))];
+
+    const friendsOfFriends = iFollow.length
+      ? await FollowModel.aggregate<{ _id: Types.ObjectId; n: number }>([
+          { $match: { followerId: { $in: iFollow }, followeeId: { $nin: exclude } } },
+          { $group: { _id: "$followeeId", n: { $sum: 1 } } },
+          { $sort: { n: -1 } },
+          { $limit: 30 },
+        ])
+      : [];
+    const active = await PostModel.aggregate<{ _id: Types.ObjectId; n: number }>([
+      { $match: { parentId: null, deletedAt: null, status: "live", isAnonymous: false, authorId: { $nin: exclude }, createdAt: { $gte: new Date(Date.now() - 30 * 86_400_000) } } },
+      { $group: { _id: "$authorId", n: { $sum: 1 } } },
+      { $sort: { n: -1 } },
+      { $limit: 30 },
+    ]);
+    const order = [...new Set([...friendsOfFriends, ...active].map((r) => String(r._id)))];
+    const users = await UserModel.find({ _id: trusted({ $in: order.map((id) => new Types.ObjectId(id)) }), deletedAt: null, isDiscoverable: true });
+    const byId = new Map(users.map((u) => [String(u._id), u]));
+    const mutualCount = new Map(friendsOfFriends.map((r) => [String(r._id), r.n]));
+    const people = order
+      .map((id) => byId.get(id))
+      .filter((u): u is NonNullable<typeof u> => Boolean(u) && (!me || isMinor(me) === isMinor(u!)))
+      .slice(0, 8)
+      .map((u) => ({ ...publicUser(u), followedByYourFollows: mutualCount.get(String(u._id)) ?? 0 }));
+    res.json({ people });
   }),
 );
 

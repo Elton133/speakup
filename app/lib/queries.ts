@@ -1,7 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
-import { api } from "./forooms-api";
+import { api, useSession } from "./forooms-api";
 import type { Forum, Notification, Post, PostPage, Profile } from "./types";
 
 /**
@@ -51,8 +51,19 @@ export function usePost(id: string) {
   return useQuery({ queryKey: keys.post(id), queryFn: () => api<{ post: Post }>(`/posts/${id}`), select: (d) => d.post });
 }
 
+/**
+ * A profile depends on who is looking (isMe, isFollowing), so it waits for the
+ * session to be restored and is cached per viewer. Otherwise opening your own
+ * profile by URL shows it as a stranger would see it.
+ */
 export function useProfile(handle: string) {
-  return useQuery({ queryKey: keys.profile(handle), queryFn: () => api<{ profile: Profile }>(`/users/${encodeURIComponent(handle)}`), select: (d) => d.profile });
+  const session = useSession();
+  return useQuery({
+    queryKey: [...keys.profile(handle), session.user?.id ?? "anon"],
+    enabled: session.status !== "loading",
+    queryFn: () => api<{ profile: Profile }>(`/users/${encodeURIComponent(handle)}`),
+    select: (d) => d.profile,
+  });
 }
 
 /** Applies a change to one post in every cached list and detail. */
