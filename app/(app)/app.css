@@ -404,3 +404,26 @@ html:has(.fx), body:has(.fx) { background: #000; }
   .fx-list-row { padding: 3vw; gap: 3vw; min-width: 0; }
   .fx-list-row > *:not(.fx-avatar):not(button):not(a.fx-btn) { min-width: 0; }
 }
+
+/* ------------------------------------------- top-right buttons on desktop ---- */
+/* Rooms, Circles and Post float in the top-right corner on desktop. Pages
+   start below them and chat headers keep that corner clear, so a title row,
+   a "Join forum" button or a post's author never ends up underneath. */
+@media (min-width: 721px) {
+  .fx-page { padding-top: 84px; }
+  .fx-chat__head { padding-right: 200px; min-height: 72px; }
+  .fx-postpage__side { padding-top: 72px; }
+}
+
+/* ------------------------------------------- feed buttons on phones ---- */
+/* The like/reply/save/share column scales with the screen, and post text
+   leaves room for it, so the two never overlap. */
+@media (max-width: 720px) {
+  .fx { --rail: clamp(40px, 11.5vw, 46px); }
+  .fx-slide .fx-rail { right: 2vw; bottom: clamp(96px, 16dvh, 130px); gap: clamp(6px, 1.4dvh, 12px); padding-bottom: 0; }
+  .fx-slide .fx-rail__circle { width: var(--rail); height: var(--rail); }
+  .fx-slide .fx-rail__btn { font-size: 11px; gap: 2px; }
+  .fx-slide .fx-rail__avatar .fx-avatar { width: var(--rail) !important; height: var(--rail) !important; font-size: 16px !important; }
+  .fx-slide .fx-textcard { padding: 64px calc(var(--rail) + 2vw + 16px) 120px 6vw; }
+  .fx-slide .fx-caption { padding-right: calc(var(--rail) + 2vw + 12px); }
+}

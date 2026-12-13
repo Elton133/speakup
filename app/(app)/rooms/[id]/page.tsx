@@ -57,7 +57,7 @@ export default function RoomPage() {
   return (
     <div className="fx-chat">
       <section className="fx-chat__main">
-        <header className="fx-chat__head" style={{ paddingRight: 170 }}>
+        <header className="fx-chat__head">
           <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <Link href="/rooms" className="fx-btn fx-btn--ghost" style={{ padding: "0 8px" }}>←</Link>
             {other ? (

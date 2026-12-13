@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/forooms-api";
 import "../../account.css";
+import { Brand } from "../../components/brand";
 
 type Invite = {
   forum: { id: string; name: string; description: string; memberCount: number };
@@ -26,7 +27,7 @@ export default function InvitePage() {
   return (
     <main className="acct">
       <div className="acct__card">
-        <Link href="/" className="acct__brand">← Forooms</Link>
+        <Link href="/" className="acct__brand">← <Brand /></Link>
         {error ? (
           <>
             <h1>This invite doesn&apos;t work.</h1>

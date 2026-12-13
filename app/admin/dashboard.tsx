@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, bootstrap, signOut, useSession } from "../lib/forooms-api";
+import { Brand } from "../components/brand";
 
 /**
  * The staff dashboard: everything moderators and admins need, on the same API
@@ -56,7 +57,7 @@ export function Dashboard() {
   if (role !== "moderator" && role !== "admin") {
     return (
       <main className="adm adm--center">
-        <p>This area is for the Forooms team.</p>
+        <p>This area is for the <Brand /> team.</p>
         <button className="adm__btn adm__btn--quiet" onClick={() => signOut()}>Sign out</button>
       </main>
     );
@@ -65,7 +66,7 @@ export function Dashboard() {
   return (
     <main className="adm">
       <header className="adm__top">
-        <strong>Forooms staff</strong>
+        <strong><Brand /> staff</strong>
         <nav className="adm__tabs">
           {(["queue", "health", "editorial", "daily", "outreach"] as const).map((t) => (
             <button key={t} className={t === tab ? "is-on" : ""} onClick={() => setTab(t)}>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, signOut, useSession } from "../../lib/forooms-api";
+import { Brand } from "../../components/brand";
 
 /** More: feed controls, account, and the pages about Forooms. */
 export default function SettingsPage() {
@@ -81,7 +82,7 @@ export default function SettingsPage() {
       )}
       <h2>About</h2>
       <div style={{ display: "grid", gap: 4 }}>
-        <Link className="fx-list-row" href="/welcome">What Forooms is</Link>
+        <Link className="fx-list-row" href="/welcome">What <Brand /> is</Link>
         <Link className="fx-list-row" href="/about">The SpeakUp story</Link>
         <Link className="fx-list-row" href="/community-guidelines">Community guidelines</Link>
         <Link className="fx-list-row" href="/privacy">Privacy</Link>
