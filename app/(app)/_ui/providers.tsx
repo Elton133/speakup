@@ -8,6 +8,7 @@ import { bootstrap, useSession } from "../../lib/forooms-api";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { CloseIcon } from "./icons";
 import { ToastProvider, spring } from "./motion";
+import { refreshPushSubscription } from "../../lib/web-push";
 
 /**
  * App-wide state for the web app: the data cache, the restored session, and
@@ -34,6 +35,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (needsAge) router.replace("/signup/finish");
   }, [needsAge, router]);
+
+  // Browsers rotate push subscriptions now and then; keep the API's copy fresh.
+  const signedIn = session.status === "signedIn";
+  useEffect(() => {
+    if (signedIn) void refreshPushSubscription();
+  }, [signedIn]);
 
   return (
     <QueryClientProvider client={client}>

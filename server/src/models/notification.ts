@@ -63,3 +63,24 @@ const pushTokenSchema = new Schema(
 pushTokenSchema.index({ token: 1 }, { unique: true });
 pushTokenSchema.index({ userId: 1 });
 export const PushTokenModel = model("PushToken", pushTokenSchema);
+
+/**
+ * A browser's web push subscription: where to send (the push service's
+ * endpoint) and the two keys that encrypt the message for that browser only.
+ */
+const webPushSchema = new Schema(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    endpoint: { type: String, required: true },
+    keys: {
+      p256dh: { type: String, required: true },
+      auth: { type: String, required: true },
+    },
+    userAgent: { type: String, default: "" },
+    lastSeenAt: { type: Date, default: () => new Date() },
+  },
+  { versionKey: false },
+);
+webPushSchema.index({ endpoint: 1 }, { unique: true });
+webPushSchema.index({ userId: 1 });
+export const WebPushModel = model("WebPushSubscription", webPushSchema);

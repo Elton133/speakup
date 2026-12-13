@@ -441,3 +441,10 @@ html:has(.fx), body:has(.fx) { background: #000; }
   .fx-slide .fx-textcard { padding: 64px calc(var(--rail) + 2vw + 16px) 120px 6vw; }
   .fx-slide .fx-caption { padding-right: calc(var(--rail) + 2vw + 12px); }
 }
+
+/* ----------------------------------------------------- push prompt ---- */
+.fx-pushprompt { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 4px 0 18px; padding: 16px 18px; border-radius: 16px; background: linear-gradient(135deg, rgba(236,88,0,.16), rgba(236,88,0,.04)); border: 1px solid rgba(236,88,0,.28); }
+.fx-pushprompt > div:first-child { flex: 1 1 260px; }
+.fx-pushprompt strong { font-size: 16px; }
+.fx-pushprompt p { margin: 4px 0 0; color: #d6d5cf; font-size: 14px; line-height: 1.5; }
+.fx-pushprompt__actions { display: flex; gap: 8px; }

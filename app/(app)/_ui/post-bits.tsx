@@ -25,19 +25,8 @@ export function ago(iso: string) {
 }
 
 /** Deep, readable grounds for text posts, picked by post id. */
-const GROUNDS = [
-  ["#3A1408", "#EC5800"],
-  ["#0F2A3A", "#2B6CB0"],
-  ["#13281F", "#0F7A6C"],
-  ["#2A1033", "#7B3FA0"],
-  ["#3A1418", "#B83246"],
-  ["#2A2410", "#A27A12"],
-] as const;
-export function groundFor(id: string) {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 33 + id.charCodeAt(i)) | 0;
-  return GROUNDS[Math.abs(h) % GROUNDS.length]!;
-}
+import { groundFor } from "../../lib/grounds";
+export { groundFor };
 
 export function Avatar({ author, size = 40 }: { author: Pick<Author, "displayName" | "avatarUrl" | "avatarColor"> | null; size?: number }) {
   if (author?.avatarUrl) {

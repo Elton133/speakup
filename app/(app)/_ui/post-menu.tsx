@@ -6,14 +6,15 @@ import { spring } from "./motion";
 import type { Post } from "../../lib/types";
 import { api, useSession } from "../../lib/forooms-api";
 import { useFeedback } from "../../lib/queries";
-import { EyeOffIcon, FlagIcon, InfoIcon, SparkIcon } from "./icons";
+import { EyeOffIcon, FlagIcon, ImageIcon, InfoIcon, ShareIcon, SparkIcon } from "./icons";
+import { shareStoryCard } from "../../lib/share";
 import { useAuthPrompt } from "./providers";
 
 const REASONS = ["Spam", "Scam", "Sexual content", "Self-harm", "Bullying or harassment", "Hate", "Violence", "False information", "Something else"];
 
 /**
  * The "•••" menu: steer the feed ("More like this" / "Not interested"),
- * see why a post is here, or report it.
+ * share it as a Stories image or a link, see why it's here, or report it.
  */
 export function PostMenu({ post, onClose }: { post: Post; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -58,6 +59,26 @@ export function PostMenu({ post, onClose }: { post: Post; onClose: () => void })
           </button>
           <button role="menuitem" onClick={() => (feedback.mutate({ post, signal: "less" }), finish("Got it. Fewer posts like this."))}>
             <EyeOffIcon size={20} /> Not interested
+          </button>
+          <button
+            role="menuitem"
+            onClick={async () => {
+              setDone("Making your card…");
+              setView("done");
+              const result = await shareStoryCard(post.id);
+              finish(result === "shared" ? "Shared." : result === "downloaded" ? "Saved. Post it to your Story." : result === "cancelled" ? "Not shared." : "That didn't work. Try again.");
+            }}
+          >
+            <ImageIcon size={20} /> Share to Stories
+          </button>
+          <button
+            role="menuitem"
+            onClick={async () => {
+              await navigator.clipboard.writeText(`${location.origin}/post/${post.id}`).catch(() => undefined);
+              finish("Link copied.");
+            }}
+          >
+            <ShareIcon size={20} /> Copy link
           </button>
           {post.reason ? (
             <button role="menuitem" onClick={() => setView("why")}>
