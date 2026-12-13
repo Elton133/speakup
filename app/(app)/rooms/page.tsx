@@ -32,7 +32,7 @@ export default function RoomsPage() {
   }
   return (
     <div className="fx-page fx-page--narrow">
-      <div className="fx-page__head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingRight: 150 }}>
+      <div className="fx-page__head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h1>Rooms</h1>
         <button className="fx-btn fx-btn--primary" onClick={() => setPicking(!picking)}>{picking ? "Cancel" : "New message"}</button>
       </div>

@@ -37,18 +37,42 @@ function infinite(key: readonly unknown[], path: string, params: Record<string, 
   };
 }
 
-export const useForYou = () => useInfiniteQuery({ ...infinite(keys.feed("foryou"), "/feed", { limit: "10" }), staleTime: Infinity });
+/**
+ * Anything the server answers differently for a signed-in person (likes,
+ * saves, a personal feed, forum membership) waits until the session has been
+ * restored and is cached per viewer. Without this, a page opened by link
+ * loads as a signed-out visitor and keeps showing that.
+ */
+function useViewer() {
+  const s = useSession();
+  return { ready: s.status !== "loading", who: s.user?.id ?? "anon" };
+}
+
+export const useForYou = () => {
+  const v = useViewer();
+  return useInfiniteQuery({ ...infinite([...keys.feed("foryou"), v.who], "/feed", { limit: "10" }, v.ready), staleTime: Infinity });
+};
 export const useFollowingFeed = (enabled: boolean) => useInfiniteQuery(infinite(keys.feed("following"), "/feed/following", { limit: "10" }, enabled));
-export const useExplore = (topic: string | null) => useInfiniteQuery(infinite(keys.explore(topic), "/posts/explore", { topic: topic ?? undefined, limit: "24" }));
-export const useAuthorPosts = (handle: string) => useInfiniteQuery(infinite(keys.author(handle), `/posts/author/${encodeURIComponent(handle)}`, { limit: "24" }));
-export const useReplies = (id: string) => useInfiniteQuery(infinite(keys.replies(id), `/posts/${id}/replies`, { limit: "30" }));
+export const useExplore = (topic: string | null) => {
+  const v = useViewer();
+  return useInfiniteQuery(infinite([...keys.explore(topic), v.who], "/posts/explore", { topic: topic ?? undefined, limit: "24" }, v.ready));
+};
+export const useAuthorPosts = (handle: string) => {
+  const v = useViewer();
+  return useInfiniteQuery(infinite([...keys.author(handle), v.who], `/posts/author/${encodeURIComponent(handle)}`, { limit: "24" }, v.ready));
+};
+export const useReplies = (id: string) => {
+  const v = useViewer();
+  return useInfiniteQuery(infinite([...keys.replies(id), v.who], `/posts/${id}/replies`, { limit: "30" }, v.ready));
+};
 
 export function useSaved(enabled: boolean) {
   return useQuery({ queryKey: keys.saved, enabled, queryFn: () => api<{ posts: Post[] }>("/posts/saved/mine"), select: (d) => d.posts });
 }
 
 export function usePost(id: string) {
-  return useQuery({ queryKey: keys.post(id), queryFn: () => api<{ post: Post }>(`/posts/${id}`), select: (d) => d.post });
+  const v = useViewer();
+  return useQuery({ queryKey: [...keys.post(id), v.who], enabled: v.ready, queryFn: () => api<{ post: Post }>(`/posts/${id}`), select: (d) => d.post });
 }
 
 /**
@@ -57,10 +81,10 @@ export function usePost(id: string) {
  * profile by URL shows it as a stranger would see it.
  */
 export function useProfile(handle: string) {
-  const session = useSession();
+  const v = useViewer();
   return useQuery({
-    queryKey: [...keys.profile(handle), session.user?.id ?? "anon"],
-    enabled: session.status !== "loading",
+    queryKey: [...keys.profile(handle), v.who],
+    enabled: v.ready,
     queryFn: () => api<{ profile: Profile }>(`/users/${encodeURIComponent(handle)}`),
     select: (d) => d.profile,
   });
@@ -145,13 +169,16 @@ export function useNotifications(enabled: boolean) {
 }
 
 export function useForums(category: string | null) {
+  const v = useViewer();
   return useQuery({
-    queryKey: keys.forums(category),
+    queryKey: [...keys.forums(category), v.who],
+    enabled: v.ready,
     queryFn: () => api<{ forums: Forum[] }>(`/forums${category ? `?category=${category}` : ""}`),
     select: (d) => d.forums,
   });
 }
 
 export function useForum(id: string) {
-  return useQuery({ queryKey: keys.forum(id), queryFn: () => api<{ forum: Forum }>(`/forums/${id}`), select: (d) => d.forum, refetchInterval: 30_000 });
+  const v = useViewer();
+  return useQuery({ queryKey: [...keys.forum(id), v.who], enabled: v.ready, queryFn: () => api<{ forum: Forum }>(`/forums/${id}`), select: (d) => d.forum, refetchInterval: 30_000 });
 }
