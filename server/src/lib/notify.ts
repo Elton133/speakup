@@ -8,6 +8,7 @@ import { isBlockedEitherWay } from "../models/block.ts";
 import { emitTo } from "./realtime.ts";
 import { enqueue, registerJob } from "./jobs.ts";
 import { logger } from "./logger.ts";
+import { bump } from "./activity.ts";
 
 /**
  * The one way anything tells a person something. Decides, in order:
@@ -197,10 +198,12 @@ registerJob<{ userId: string; notificationId: string }>("push", async ({ userId,
     const payload = JSON.stringify({
       title: "Forooms",
       body: body.slice(0, 180),
-      url: linkFor(n),
+      // Tagged so the website can count opens (see modules/metrics).
+      url: `${linkFor(n)}?via=push`,
       tag: n.subjectKey ? `${n.type}:${n.subjectKey}` : `n:${notificationId}`,
       unread,
     });
+    bump("push_sent_web", browsers.length);
     const urgent = n.type === "room_message" || n.type === "reply" || n.type === "mention";
     await Promise.all(
       browsers.map((b) =>
@@ -232,6 +235,7 @@ registerJob<{ userId: string; notificationId: string }>("push", async ({ userId,
       },
     }));
 
+  bump("push_sent_phone", messages.length);
   for (const chunk of expo.chunkPushNotifications(messages)) {
     const tickets = await expo.sendPushNotificationsAsync(chunk);
     // A device that uninstalled the app: stop sending to it.

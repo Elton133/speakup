@@ -27,6 +27,7 @@ import { outreachRouter } from "./modules/outreach/routes.ts";
 import { searchRouter } from "./modules/search/routes.ts";
 import { circlesRouter } from "./modules/circles/routes.ts";
 import { roomsRouter } from "./modules/rooms/routes.ts";
+import { metricsRouter } from "./modules/metrics/routes.ts";
 
 export function createApp() {
   const app = express();
@@ -87,6 +88,7 @@ export function createApp() {
   app.use("/search", searchRouter);
   app.use("/circles", circlesRouter);
   app.use("/rooms", roomsRouter);
+  app.use("/metrics", metricsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

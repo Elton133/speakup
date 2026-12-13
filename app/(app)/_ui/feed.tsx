@@ -252,7 +252,7 @@ export function ActionRail({ post, onComments, active = true }: { post: Post; on
   const saved = Boolean(post.viewer?.saved);
 
   async function share() {
-    const url = `${location.origin}/post/${post.id}`;
+    const url = `${location.origin}/post/${post.id}?via=share`;
     trackPost("share", post);
     if (navigator.share) {
       await navigator.share({ url, text: post.body.slice(0, 100) }).catch(() => undefined);

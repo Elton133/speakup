@@ -3,6 +3,8 @@ import { Types } from "mongoose";
 import { verifyAccessToken } from "../lib/tokens.ts";
 import { SessionModel } from "../models/session.ts";
 import { unauthorized } from "../lib/errors.ts";
+import { markActive } from "../lib/activity.ts";
+import { deviceSubjectOf } from "../modules/feed/subject.ts";
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -54,6 +56,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
   if (!(await sessionIsLive(claims.sid))) return next(unauthorized("Please sign in again."));
   req.userId = claims.sub;
   req.sessionId = claims.sid;
+  markActive(`u:${claims.sub}`);
   next();
 }
 
@@ -73,5 +76,8 @@ export async function optionalAuth(req: Request, _res: Response, next: NextFunct
       // An expired token on an optional route is just an anonymous viewer.
     }
   }
+  // Counted once a day: a signed-in person, or else the signed-out device.
+  const subject = req.userId ? `u:${req.userId}` : deviceSubjectOf(req);
+  if (subject) markActive(subject);
   next();
 }

@@ -74,7 +74,7 @@ export function PostMenu({ post, onClose }: { post: Post; onClose: () => void })
           <button
             role="menuitem"
             onClick={async () => {
-              await navigator.clipboard.writeText(`${location.origin}/post/${post.id}`).catch(() => undefined);
+              await navigator.clipboard.writeText(`${location.origin}/post/${post.id}?via=share`).catch(() => undefined);
               finish("Link copied.");
             }}
           >
