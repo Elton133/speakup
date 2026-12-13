@@ -9,6 +9,7 @@ import type { Author } from "../../lib/types";
 import { Avatar } from "../_ui/post-bits";
 import { useToast, softSpring } from "../_ui/motion";
 import { CheckIcon } from "../_ui/icons";
+import { AuthButton } from "../_ui/auth-button";
 
 type Circle = { id: string; name: string; description: string; color: string; memberCount: number; lastMessageAt: string | null; unread: boolean; invitedBy?: Author | null };
 
@@ -34,7 +35,7 @@ export default function CirclesPage() {
       <div className="fx-page fx-page--narrow">
         <h1>Circles</h1>
         <p className="fx-muted">Small private groups with the people you trust.</p>
-        <Link className="fx-btn fx-btn--primary" href="/signin">Sign in</Link>
+        <AuthButton className="fx-btn fx-btn--primary">Sign in</AuthButton>
       </div>
     );
   }

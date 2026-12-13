@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { api, useSession, type Me } from "../../../lib/forooms-api";
 import { Avatar } from "../../_ui/post-bits";
 import { useToast } from "../../_ui/motion";
+import { AuthButton } from "../../_ui/auth-button";
 
 type Full = Me & { bio: string; isDiscoverable: boolean };
 
@@ -33,7 +34,7 @@ export default function EditProfilePage() {
     });
   }, [session.status]);
 
-  if (session.status === "signedOut") return <div className="fx-page"><Link className="fx-btn fx-btn--primary" href="/signin">Sign in</Link></div>;
+  if (session.status === "signedOut") return <div className="fx-page"><AuthButton className="fx-btn fx-btn--primary">Sign in</AuthButton></div>;
   if (!me) return <div className="fx-spinner" />;
 
   async function upload(file: File) {

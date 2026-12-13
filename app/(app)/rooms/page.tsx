@@ -9,6 +9,7 @@ import { api, useSession } from "../../lib/forooms-api";
 import type { Author } from "../../lib/types";
 import { Avatar, ago } from "../_ui/post-bits";
 import { softSpring, useToast } from "../_ui/motion";
+import { AuthButton } from "../_ui/auth-button";
 
 type Room = { id: string; with: Author; lastMessageAt: string | null; lastMessagePreview: string; lastFromMe: boolean; unread: boolean };
 
@@ -28,7 +29,7 @@ export default function RoomsPage() {
   });
 
   if (session.status === "signedOut") {
-    return <div className="fx-page fx-page--narrow"><h1>Rooms</h1><p className="fx-muted">Your one-on-one conversations.</p><Link className="fx-btn fx-btn--primary" href="/signin">Sign in</Link></div>;
+    return <div className="fx-page fx-page--narrow"><h1>Rooms</h1><p className="fx-muted">Your one-on-one conversations.</p><AuthButton className="fx-btn fx-btn--primary">Sign in</AuthButton></div>;
   }
   return (
     <div className="fx-page fx-page--narrow">

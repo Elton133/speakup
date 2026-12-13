@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ApiError, bootstrap, setBirthYear, signOut, useSession } from "../../lib/forooms-api";
-import { AuthShell } from "../../components/auth/auth-shell";
-import { AgeFields, isKidYear } from "../../components/auth/fields";
+import { ApiError, bootstrap, setBirthYear, signOut, useSession } from "../lib/forooms-api";
+import { AuthShell } from "../components/auth/auth-shell";
+import { AgeFields, isKidYear } from "../components/auth/fields";
 
 /**
  * Google and Apple don't tell us someone's age, and the kids rules depend on

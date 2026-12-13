@@ -1,4 +1,5 @@
 import { Schema, model, type InferSchemaType, type HydratedDocument } from "mongoose";
+import { isPlaceholderEmail } from "../lib/phone.ts";
 
 const userSchema = new Schema(
   {
@@ -7,7 +8,12 @@ const userSchema = new Schema(
     handleDisplay: { type: String, required: true, trim: true },
     displayName: { type: String, required: true, trim: true, maxlength: 40 },
     email: { type: String, required: true, lowercase: true, trim: true },
-    // Absent for accounts created purely through an OAuth provider.
+    // A verified phone number, E.164 ("+233241234567"). Accounts made with a
+    // phone alone have a stand-in email (lib/phone.ts) that is never shown.
+    phone: { type: String, default: null },
+    phoneVerifiedAt: { type: Date, default: null },
+    // Absent for accounts created purely through an OAuth provider, or with a
+    // phone or email code and no password.
     passwordHash: { type: String, default: null },
     bio: { type: String, default: "", maxlength: 160 },
     avatarUrl: { type: String, default: null },
@@ -20,6 +26,10 @@ const userSchema = new Schema(
     // behavioural profile) and the youth safety rules; under-13s get the kids
     // experience. Null for accounts made before ages were collected.
     birthYear: { type: Number, default: null },
+    // The full date when it was asked for (sign-ups from Dec 2026). The age
+    // rules still use birthYear, conservatively, so every account is judged
+    // the same way.
+    birthDate: { type: Date, default: null },
     // Kids (under 13) only. Consent is recorded here; the MECHANISM is a
     // placeholder (an emailed link) and must be replaced by a verifiable
     // parental consent provider (e.g. k-ID, PRIVO) before launch — an email
@@ -64,6 +74,7 @@ const userSchema = new Schema(
 // code — that race is how duplicate handles get created under concurrency.
 userSchema.index({ handle: 1 }, { unique: true });
 userSchema.index({ email: 1 }, { unique: true });
+userSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: "string" } } });
 
 export type User = InferSchemaType<typeof userSchema>;
 export type UserDoc = HydratedDocument<User>;
@@ -85,7 +96,10 @@ export function privateUser(u: UserDoc) {
   const ageGroup = ageGroupOf(u);
   return {
     ...publicUser(u),
-    email: u.email,
+    // A stand-in address (phone-only and some social accounts) is not shown.
+    email: isPlaceholderEmail(u.email) ? null : u.email,
+    phone: u.phone ?? null,
+    hasPassword: Boolean(u.passwordHash),
     isDiscoverable: u.isDiscoverable,
     standing: u.standing,
     // Your own role only; never on publicUser.

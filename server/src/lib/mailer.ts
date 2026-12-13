@@ -101,3 +101,21 @@ export function passwordResetMail(to: string, link: string, minutes: number): Ma
 </body></html>`,
   };
 }
+
+/** A one-time code for logging in or signing up. */
+export function otpMail(to: string, code: string): Mail {
+  const app = env.APP_NAME;
+  return {
+    to,
+    subject: `${code} is your ${app} code`,
+    text: [`Your ${app} code is ${code}.`, "", "It expires in 10 minutes. If you didn't ask for it, you can ignore this email."].join("\n"),
+    html: `<!doctype html>
+<html><body style="margin:0;padding:24px;background:#000;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <div style="max-width:440px;margin:0 auto;background:#121212;border-radius:16px;padding:32px;color:#fff">
+    <p style="margin:0 0 8px;font-size:15px;color:#a5a5a0">Your ${escapeHtml(app)} code</p>
+    <p style="margin:0 0 20px;font-size:40px;font-weight:700;letter-spacing:8px">${escapeHtml(code)}</p>
+    <p style="margin:0;font-size:14px;line-height:21px;color:#a5a5a0">It expires in 10 minutes. If you didn't ask for it, you can ignore this email. Never share this code with anyone.</p>
+  </div>
+</body></html>`,
+  };
+}

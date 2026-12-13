@@ -10,6 +10,7 @@ import { useLiveRoom } from "../../../lib/realtime";
 import type { Author } from "../../../lib/types";
 import { Avatar, ago } from "../../_ui/post-bits";
 import { spring } from "../../_ui/motion";
+import { AuthButton } from "../../_ui/auth-button";
 
 type Message = { id: string; roomId: string; authorId: string; fromMe: boolean; body: string; createdAt: string; held?: boolean };
 type Page = { room: { id: string; with: Author }; messages: Message[]; nextCursor: string | null };
@@ -51,7 +52,7 @@ export default function RoomPage() {
     onError: (err) => setNote(err instanceof Error ? err.message : "Couldn't send."),
   });
 
-  if (session.status === "signedOut") return <div className="fx-page"><Link className="fx-btn fx-btn--primary" href="/signin">Sign in</Link></div>;
+  if (session.status === "signedOut") return <div className="fx-page"><AuthButton className="fx-btn fx-btn--primary">Sign in</AuthButton></div>;
   if (messages.isError) return <div className="fx-page"><h1>This conversation isn&apos;t available.</h1><Link className="fx-btn" href="/rooms">All rooms</Link></div>;
 
   return (

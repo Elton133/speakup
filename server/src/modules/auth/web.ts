@@ -31,7 +31,7 @@ export const webAuthRouter = Router();
 
 const COOKIE = "forooms_session";
 const PATH = "/auth/web";
-const DELEGATED = new Set(["/register", "/login", "/google", "/apple", "/reset-password", "/refresh", "/logout"]);
+const DELEGATED = new Set(["/register", "/login", "/google", "/apple", "/reset-password", "/refresh", "/logout", "/otp/send", "/otp/verify", "/otp/complete"]);
 
 function readCookie(req: Request, name: string) {
   for (const part of (req.get("cookie") ?? "").split(";")) {
@@ -66,8 +66,9 @@ function csrf(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
-webAuthRouter.post("/:action", csrf, (req, res, next) => {
-  const action = `/${req.params.action}`;
+// One segment ("/login") or the code steps ("/otp/send", "/otp/verify", "/otp/complete").
+webAuthRouter.post(["/:action", "/otp/:step"], csrf, (req, res, next) => {
+  const action = req.params.step ? `/otp/${req.params.step}` : `/${req.params.action}`;
   if (!DELEGATED.has(action)) return next();
 
   // Refresh and logout take the token from the cookie, not the body.

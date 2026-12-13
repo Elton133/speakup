@@ -7,6 +7,7 @@ import { api, useSession } from "../../lib/forooms-api";
 import { useCreatePost } from "../../lib/queries";
 import { ImageIcon } from "../_ui/icons";
 import { TOPICS } from "../../lib/topics";
+import { AuthButton } from "../_ui/auth-button";
 
 const KINDS = [
   { value: "thought", label: "Thought" },
@@ -51,7 +52,7 @@ export default function CreatePage() {
   const [result, setResult] = useState<{ held: boolean; crisis: boolean; id: string } | null>(null);
 
   if (session.status === "signedOut") {
-    return <div className="fx-page fx-page--narrow"><h1>Write a post</h1><Link className="fx-btn fx-btn--primary" href="/signin">Sign in to post</Link></div>;
+    return <div className="fx-page fx-page--narrow"><h1>Write a post</h1><AuthButton className="fx-btn fx-btn--primary">Sign in to post</AuthButton></div>;
   }
   if (result) {
     return (
