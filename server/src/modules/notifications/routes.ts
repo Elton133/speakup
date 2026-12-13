@@ -3,8 +3,9 @@ import { Types, trusted } from "mongoose";
 import { z } from "zod";
 import { handler } from "../../lib/async-handler.ts";
 import { requireAuth } from "../../middleware/auth.ts";
-import { describe } from "../../lib/notify.ts";
-import { NotificationModel, PushTokenModel } from "../../models/notification.ts";
+import { describe, webPushOn } from "../../lib/notify.ts";
+import { NotificationModel, PushTokenModel, WebPushModel } from "../../models/notification.ts";
+import { env } from "../../config/env.ts";
 import { UserModel, publicUser } from "../../models/user.ts";
 
 /**
@@ -14,6 +15,9 @@ import { UserModel, publicUser } from "../../models/user.ts";
  *   PATCH  /notifications/preferences {...}  → { ...preferences }
  *   POST   /notifications/push-token { token, platform } → 204
  *   DELETE /notifications/push-token { token }           → 204   (sign-out on this device)
+ *   GET    /notifications/web-push/key                   → { publicKey }  (null: web push off)
+ *   POST   /notifications/web-push { endpoint, keys }    → 204   (this browser)
+ *   DELETE /notifications/web-push { endpoint }          → 204
  *
  * Each notification: { id, type, text, actors: ApiAuthor[], actorCount,
  *   postId, forumId, channelId, read, createdAt }. `text` is the ready-made
@@ -142,6 +146,43 @@ notificationsRouter.post(
       { $set: { userId: req.userId, platform, lastSeenAt: new Date() } },
       { upsert: true },
     );
+    res.status(204).end();
+  }),
+);
+
+/* ----------------------------------------------------------- web push ---- */
+
+const webPushSchema = z.object({
+  endpoint: z.string().url().max(1000).refine((u) => u.startsWith("https://"), "Push endpoints are https."),
+  keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }),
+});
+
+/** The public half of the VAPID pair, so the website can subscribe. Null when web push is off. */
+notificationsRouter.get("/web-push/key", (_req, res) => {
+  res.json({ publicKey: webPushOn ? env.VAPID_PUBLIC_KEY : null });
+});
+
+notificationsRouter.post(
+  "/web-push",
+  requireAuth,
+  handler(async (req, res) => {
+    const sub = webPushSchema.parse(req.body);
+    // A browser moves with whoever signs in on it.
+    await WebPushModel.updateOne(
+      { endpoint: sub.endpoint },
+      { $set: { userId: req.userId, keys: sub.keys, userAgent: (req.get("user-agent") ?? "").slice(0, 200), lastSeenAt: new Date() } },
+      { upsert: true },
+    );
+    res.status(204).end();
+  }),
+);
+
+notificationsRouter.delete(
+  "/web-push",
+  requireAuth,
+  handler(async (req, res) => {
+    const { endpoint } = z.object({ endpoint: z.string().max(1000) }).parse(req.body);
+    await WebPushModel.deleteOne({ endpoint, userId: req.userId });
     res.status(204).end();
   }),
 );

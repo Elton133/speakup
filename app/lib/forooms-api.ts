@@ -197,6 +197,9 @@ export async function setBirthYear(birthYear: number, parentEmail?: string) {
 }
 
 export async function signOut() {
+  // This browser stops getting the account's notifications. Done first,
+  // while the session can still tell the API to forget it.
+  await import("./web-push").then((m) => m.forgetPushOnSignOut()).catch(() => undefined);
   accessToken = null;
   setHint(false);
   set({ status: "signedOut", user: null });

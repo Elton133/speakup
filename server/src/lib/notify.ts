@@ -1,7 +1,8 @@
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
+import * as webpush from "web-push";
 import { Types, trusted } from "mongoose";
 import { env } from "../config/env.ts";
-import { NotificationModel, PushTokenModel, type NotificationType } from "../models/notification.ts";
+import { NotificationModel, PushTokenModel, WebPushModel, type NotificationType } from "../models/notification.ts";
 import { UserModel, isMinor } from "../models/user.ts";
 import { isBlockedEitherWay } from "../models/block.ts";
 import { emitTo } from "./realtime.ts";
@@ -120,6 +121,31 @@ export async function notify(input: NotifyInput): Promise<void> {
 
 const expo = new Expo(env.EXPO_ACCESS_TOKEN ? { accessToken: env.EXPO_ACCESS_TOKEN } : {});
 
+/**
+ * Web push is on when a valid VAPID pair is configured. A bad pair switches
+ * it off with a log line instead of stopping the server.
+ */
+export const webPushOn = (() => {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return false;
+  try {
+    webpush.setVapidDetails(env.VAPID_SUBJECT, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY);
+    return true;
+  } catch (err) {
+    logger.error({ err: (err as Error).message }, "web push is off: the VAPID keys are not valid");
+    return false;
+  }
+})();
+
+/** Where tapping a notification takes you on the website. */
+export function linkFor(n: { type: string; postId?: Types.ObjectId | null; forumId?: Types.ObjectId | null }) {
+  if (n.postId) return `/post/${n.postId}`;
+  if (n.type === "room_message") return "/rooms";
+  if (n.type === "circle_message" || n.type === "circle_invite") return "/circles";
+  if (n.forumId) return `/forums/${n.forumId}`;
+  if (n.type === "daily") return "/";
+  return "/activity";
+}
+
 /** The words on the lock screen. Short, plain, never guilt. */
 export async function describe(n: { type: string; actorIds: Types.ObjectId[]; actorCount: number; text: string }) {
   const actors = await UserModel.find({ _id: trusted({ $in: n.actorIds.slice(0, 1) }) })
@@ -156,13 +182,39 @@ export async function describe(n: { type: string; actorIds: Types.ObjectId[]; ac
 }
 
 registerJob<{ userId: string; notificationId: string }>("push", async ({ userId, notificationId }) => {
-  const [tokens, n] = await Promise.all([
+  const [tokens, browsers, n] = await Promise.all([
     PushTokenModel.find({ userId }).lean(),
+    webPushOn ? WebPushModel.find({ userId }).lean() : Promise.resolve([]),
     NotificationModel.findById(notificationId).lean(),
   ]);
-  if (!n || tokens.length === 0) return;
+  if (!n || (tokens.length === 0 && browsers.length === 0)) return;
   const body = await describe(n);
   const unread = await NotificationModel.countDocuments({ userId, readAt: null });
+
+  // Browsers. The tag makes a grouped notification ("Ada and 3 others liked
+  // your post") replace the earlier one instead of stacking up.
+  if (browsers.length) {
+    const payload = JSON.stringify({
+      title: "Forooms",
+      body: body.slice(0, 180),
+      url: linkFor(n),
+      tag: n.subjectKey ? `${n.type}:${n.subjectKey}` : `n:${notificationId}`,
+      unread,
+    });
+    const urgent = n.type === "room_message" || n.type === "reply" || n.type === "mention";
+    await Promise.all(
+      browsers.map((b) =>
+        webpush
+          .sendNotification({ endpoint: b.endpoint, keys: { p256dh: b.keys?.p256dh ?? "", auth: b.keys?.auth ?? "" } }, payload, { TTL: 24 * 3600, urgency: urgent ? "high" : "normal" })
+          .catch(async (err: { statusCode?: number }) => {
+            // 404/410: the browser unsubscribed or the subscription expired.
+            if (err.statusCode === 404 || err.statusCode === 410) await WebPushModel.deleteOne({ endpoint: b.endpoint });
+            else logger.warn({ status: err.statusCode }, "web push not delivered");
+          }),
+      ),
+    );
+  }
+  if (tokens.length === 0) return;
 
   const messages: ExpoPushMessage[] = tokens
     .filter((t) => Expo.isExpoPushToken(t.token))

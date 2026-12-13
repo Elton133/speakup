@@ -6,6 +6,7 @@ import { api, useSession } from "../../lib/forooms-api";
 import { keys, useNotifications } from "../../lib/queries";
 import type { Notification } from "../../lib/types";
 import { Avatar, ago } from "../_ui/post-bits";
+import { PushPrompt } from "../_ui/push-toggle";
 
 function href(n: Notification) {
   if (n.postId) return `/post/${n.postId}`;
@@ -31,6 +32,7 @@ export default function ActivityPage() {
         <h1>Activity</h1>
         {notes.data?.unread ? <button className="fx-btn fx-btn--ghost" onClick={() => read.mutate(undefined)}>Mark all read</button> : null}
       </div>
+      <PushPrompt />
       {notes.isPending ? <div className="fx-spinner" /> : null}
       {!notes.isPending && !list.length ? <p className="fx-muted">Nothing yet. When someone replies to you or follows you, it shows up here.</p> : null}
       {list.map((n) => (

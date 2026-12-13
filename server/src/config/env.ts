@@ -116,6 +116,16 @@ const Env = z.object({
 
   /** Optional. Only needed with "enhanced push security" on in Expo. */
   EXPO_ACCESS_TOKEN: z.string().default(""),
+
+  /**
+   * Web push (browsers). A VAPID key pair: generate one with
+   * `npx web-push generate-vapid-keys`. Empty turns web push off. The public
+   * key is handed to the website by GET /notifications/web-push/key.
+   */
+  VAPID_PUBLIC_KEY: z.string().default(""),
+  VAPID_PRIVATE_KEY: z.string().default(""),
+  /** A contact for push services: mailto: or https: address. */
+  VAPID_SUBJECT: z.string().default("https://www.forooms.co"),
 });
 
 const parsed = Env.safeParse(process.env);

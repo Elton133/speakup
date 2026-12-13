@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, signOut, useSession } from "../../lib/forooms-api";
 import { Brand } from "../../components/brand";
+import { PushToggle } from "../_ui/push-toggle";
 
 /** More: feed controls, account, and the pages about Forooms. */
 export default function SettingsPage() {
@@ -57,6 +58,8 @@ export default function SettingsPage() {
             </button>
           </div>
           {note ? <p className="fx-notice">{note}</p> : null}
+          <h2>Notifications</h2>
+          <PushToggle />
           <h2>Account</h2>
           <div className="fx-row" style={{ justifyContent: "flex-start" }}>
             <Link className="fx-btn" href="/settings/profile">Edit profile</Link>
