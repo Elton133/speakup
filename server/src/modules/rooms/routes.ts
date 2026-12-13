@@ -5,7 +5,7 @@ import rateLimit from "../../lib/rate-limit.ts";
 import { handler } from "../../lib/async-handler.ts";
 import { requireAuth } from "../../middleware/auth.ts";
 import { badRequest, forbidden, notFound } from "../../lib/errors.ts";
-import { screen } from "../../lib/safety.ts";
+import { screenAfterPublish } from "../../lib/safety.ts";
 import { notify } from "../../lib/notify.ts";
 import { emitTo, registerRoomCheck } from "../../lib/realtime.ts";
 import { FollowModel } from "../../models/follow.ts";
@@ -181,7 +181,7 @@ roomsRouter.post(
     const otherId = String(room.participants.find((p) => String(p) !== req.userId));
     await assertCanMessage(req.userId!, otherId);
     const { body } = z.object({ body: z.string().trim().min(1).max(2000) }).parse(req.body);
-    const check = await screen(body, { kind: "message", authorId: req.userId!, youthAudience: true });
+    const check = await screenAfterPublish(body, { kind: "message", authorId: req.userId!, youthAudience: true });
     const message = await RoomMessageModel.create({ roomId: room._id, authorId: req.userId, body, status: check.status });
     await check.afterSave("room_message", message._id);
     const base = { id: String(message._id), roomId: String(room._id), authorId: req.userId!, body, createdAt: message.createdAt.toISOString(), held: check.status === "held" };

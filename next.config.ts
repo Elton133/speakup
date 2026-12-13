@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/explore", destination: "/", permanent: true },
       { source: "/topics", destination: "/", permanent: true },
+      // The old SpeakUp story page became the Forooms welcome deck.
+      { source: "/about", destination: "/welcome", permanent: true },
     ];
   },
   async headers() {

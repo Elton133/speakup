@@ -5,7 +5,7 @@ import { z } from "zod";
 import { handler } from "../../lib/async-handler.ts";
 import { optionalAuth, requireAuth } from "../../middleware/auth.ts";
 import { badRequest, conflict, forbidden, notFound } from "../../lib/errors.ts";
-import { screen } from "../../lib/safety.ts";
+import { screenAfterPublish } from "../../lib/safety.ts";
 import { BlockModel } from "../../models/block.ts";
 import { UserModel, publicUser } from "../../models/user.ts";
 import { DailyAnswerLikeModel, DailyAnswerModel, DailyQuestionModel } from "../../models/daily.ts";
@@ -112,7 +112,7 @@ dailyRouter.post(
     // Only today's question takes answers; older ones are read-only.
     if (q.date !== today()) throw badRequest("That question has closed. Today's is open.");
     const { body } = z.object({ body: z.string().trim().min(1).max(280) }).parse(req.body);
-    const check = await screen(body, { kind: "answer", authorId: req.userId!, youthAudience: true });
+    const check = await screenAfterPublish(body, { kind: "answer", authorId: req.userId!, youthAudience: true });
     let answer;
     try {
       answer = await DailyAnswerModel.create({ questionId: q._id, authorId: req.userId, body, status: check.status });

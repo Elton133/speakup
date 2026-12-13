@@ -8,10 +8,11 @@ import type { ChannelMessage, Forum, ForumCategory, ForumChannel, ForumRole } fr
  */
 
 const CATEGORIES: ForumCategory[] = [
-  { id: "faith", name: "Faith & Scripture", description: "Bible study, theology and honest questions.", color: "#C2690A" },
-  { id: "family", name: "Family & Parenting", description: "Raising children, marriage, what kids are exposed to.", color: "#D9485F" },
-  { id: "culture", name: "Culture & Media", description: "What culture, school and media are teaching, and how to answer.", color: "#2B6CB0" },
-  { id: "youth", name: "Youth, Campus & Outreach", description: "Teens, students, and serving beyond the walls.", color: "#0F7A6C" },
+  { id: "religion", name: "Religion & Spirituality", description: "Faith, belief, doubt and meaning.", color: "#C2690A" },
+  { id: "family", name: "Family & Parenting", description: "Raising children and the people we come home to.", color: "#D9485F" },
+  { id: "technology", name: "Technology & Innovation", description: "Apps, AI and what's being built.", color: "#3D7BE0" },
+  { id: "society", name: "Society & Social Issues", description: "The issues shaping how we live together.", color: "#E06A3D" },
+  { id: "growth", name: "Personal Development", description: "Habits, purpose and becoming who you want to be.", color: "#EC5800" },
 ];
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -81,17 +82,17 @@ function seed(me: ApiAuthor, people: ApiAuthor[]): Store {
   };
 
   const forums = [
-    make("faith", "Honest Questions", "Ask the hard ones. Answer from Scripture, with grace.", "#C2690A", ama, [esi],
+    make("religion", "Honest Questions", "Ask the hard ones. Answer from Scripture, with grace.", "#C2690A", ama, [esi],
       [["general", "Start here"], ["doubt-and-faith", "When believing is hard"], ["bible-study", "This week: Romans 12"]], 1240),
-    make("faith", "Morning Light", "A verse and a reflection every morning, together.", "#B7791F", esi, [],
+    make("religion", "Morning Light", "A verse and a reflection every morning, together.", "#B7791F", esi, [],
       [["today", "Today's verse"], ["prayer-requests", "Bring them here"]], 860),
     make("family", "Parents Paying Attention", "What our kids are watching, and how we talk about it.", "#D9485F", kofi, [ama],
       [["general", "Introductions"], ["screens-and-shows", "Shows, games, apps"], ["conversations", "Scripts that worked"]], 2310),
-    make("culture", "Culture Watch", "Naming what the culture teaches, and answering it with truth.", "#2B6CB0", joel, [kofi],
+    make("society", "Culture Watch", "Naming what the culture teaches, and answering it with truth.", "#2B6CB0", joel, [kofi],
       [["general", "What are you seeing?"], ["school", "Curriculum and classrooms"], ["online", "Feeds and trends"]], 3105),
-    make("youth", "Campus Lights", "Students carrying faith into school, uni and online.", "#0F7A6C", esi, [joel],
+    make("growth", "Campus Lights", "Students carrying faith into school, uni and online.", "#0F7A6C", esi, [joel],
       [["general", "Who's here"], ["outreach", "Plans for this term"]], 980),
-    make("youth", "Teen Talk", "A moderated space for teens to ask and be heard.", "#2F855A", kofi, [esi, ama],
+    make("growth", "Teen Talk", "A moderated space for teens to ask and be heard.", "#2F855A", kofi, [esi, ama],
       [["general", "Say hi"], ["questions", "Anything on your mind"]], 640),
   ];
 

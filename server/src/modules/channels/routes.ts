@@ -5,7 +5,7 @@ import { z } from "zod";
 import { handler } from "../../lib/async-handler.ts";
 import { optionalAuth, requireAuth } from "../../middleware/auth.ts";
 import { badRequest, conflict, forbidden, notFound } from "../../lib/errors.ts";
-import { screen } from "../../lib/safety.ts";
+import { screen, screenAfterPublish } from "../../lib/safety.ts";
 import { notify } from "../../lib/notify.ts";
 import { emitTo } from "../../lib/realtime.ts";
 import { enqueue, registerJob } from "../../lib/jobs.ts";
@@ -358,7 +358,7 @@ channelsRouter.post(
     if (input.media.some((m) => !isOwnMediaUrl(m.url) || (m.posterUrl && !isOwnMediaUrl(m.posterUrl)))) {
       throw badRequest("Media must be uploaded through the app.");
     }
-    const check = await screen(input.body, {
+    const check = await screenAfterPublish(input.body, {
       kind: "post",
       authorId: req.userId!,
       youthAudience: true,
@@ -457,7 +457,7 @@ channelsRouter.post(
     const update = await BroadcastUpdateModel.findOne({ _id: oid(req.params.updateId, "update id"), channelId, deletedAt: null, status: "live" });
     if (!update) throw notFound("That update is no longer here.");
     const { body } = z.object({ body: z.string().trim().min(1).max(1000) }).parse(req.body);
-    const check = await screen(body, { kind: "comment", authorId: req.userId!, youthAudience: true });
+    const check = await screenAfterPublish(body, { kind: "comment", authorId: req.userId!, youthAudience: true });
     const comment = await BroadcastCommentModel.create({ updateId: update._id, channelId, authorId: req.userId, body, status: check.status });
     await check.afterSave("comment", comment._id);
     if (check.status === "live") {

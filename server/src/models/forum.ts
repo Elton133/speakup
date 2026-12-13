@@ -1,17 +1,41 @@
 import { Schema, model, type InferSchemaType, type HydratedDocument } from "mongoose";
 
-/** The fixed categories every forum belongs to. Mirrors the app. */
+/**
+ * Every forum sits in one of the twenty Forooms topics (the same list as the
+ * feed). A forum takes its colour from its topic.
+ */
 export const FORUM_CATEGORIES = [
-  { id: "faith", name: "Faith & Scripture", description: "Bible study, theology and honest questions.", color: "#C2690A" },
-  { id: "family", name: "Family & Parenting", description: "Raising children, marriage, what kids are exposed to.", color: "#D9485F" },
-  { id: "culture", name: "Culture & Media", description: "What culture, school and media are teaching, and how to answer.", color: "#2B6CB0" },
-  { id: "youth", name: "Youth, Campus & Outreach", description: "Teens, students, and serving beyond the walls.", color: "#0F7A6C" },
+  { id: "religion", name: "Religion & Spirituality", description: "Faith, belief, doubt and meaning.", color: "#C2690A" },
+  { id: "politics", name: "Politics & Governance", description: "Power, policy and how we're governed.", color: "#5B6EE1" },
+  { id: "relationships", name: "Relationships & Love", description: "Dating, friendship, marriage and heartbreak.", color: "#E0457B" },
+  { id: "family", name: "Family & Parenting", description: "Raising children and the people we come home to.", color: "#D9485F" },
+  { id: "education", name: "Education & Learning", description: "School, study and learning for life.", color: "#2B9FD8" },
+  { id: "money", name: "Money & Finance", description: "Earning, saving, spending and debt.", color: "#2FA36B" },
+  { id: "traditions", name: "Culture & Traditions", description: "Heritage, customs and where we come from.", color: "#C9892B" },
+  { id: "health", name: "Health & Well-being", description: "Body, mind and looking after yourself.", color: "#27A79A" },
+  { id: "technology", name: "Technology & Innovation", description: "Apps, AI and what's being built.", color: "#3D7BE0" },
+  { id: "behaviour", name: "Human Behaviour", description: "Why people do what they do.", color: "#9B6BE0" },
+  { id: "society", name: "Society & Social Issues", description: "The issues shaping how we live together.", color: "#E06A3D" },
+  { id: "law", name: "Law, Justice & Rights", description: "Rights, fairness and the justice system.", color: "#6C7BD1" },
+  { id: "business", name: "Business & Entrepreneurship", description: "Starting, running and growing a business.", color: "#D4A21B" },
+  { id: "growth", name: "Personal Development", description: "Habits, purpose and becoming who you want to be.", color: "#EC5800" },
+  { id: "environment", name: "Environment & Nature", description: "Climate, the outdoors and the world around us.", color: "#4CAF50" },
+  { id: "sports", name: "Sports & Recreation", description: "Teams, games and staying active.", color: "#E8513A" },
+  { id: "entertainment", name: "Entertainment & Media", description: "Music, film, shows and what we watch.", color: "#B648C9" },
+  { id: "philosophy", name: "Philosophy & Morality", description: "Right, wrong and the big questions.", color: "#7C5CD6" },
+  { id: "work", name: "Work & Career", description: "Jobs, careers and the work we do.", color: "#2E86AB" },
+  { id: "history", name: "History & World Affairs", description: "The past, and what's happening around the world.", color: "#A0784B" },
 ] as const;
+
+/** The first four categories (SpeakUp) and where their forums now live. */
+const LEGACY_CATEGORIES: Record<string, string> = { faith: "religion", culture: "entertainment", youth: "growth" };
+
 export const CATEGORY_IDS = FORUM_CATEGORIES.map((c) => c.id) as [string, ...string[]];
 
 const forumSchema = new Schema(
   {
-    categoryId: { type: String, enum: CATEGORY_IDS, required: true },
+    // Old category ids stay valid so existing forums load until they're moved.
+    categoryId: { type: String, enum: [...CATEGORY_IDS, ...Object.keys(LEGACY_CATEGORIES)], required: true },
     name: { type: String, required: true, trim: true, maxlength: 60 },
     description: { type: String, default: "", trim: true, maxlength: 280 },
     coverUrl: { type: String, default: null },
@@ -96,3 +120,13 @@ const inviteSchema = new Schema(
 inviteSchema.index({ code: 1 }, { unique: true });
 inviteSchema.index({ forumId: 1, invitedBy: 1, expiresAt: -1 });
 export const ForumInviteModel = model("ForumInvite", inviteSchema);
+
+/**
+ * Moves forums from the first four categories onto the twenty topics. Runs at
+ * boot; once nothing is left in an old category it changes nothing.
+ */
+export async function migrateForumCategories() {
+  for (const [from, to] of Object.entries(LEGACY_CATEGORIES)) {
+    await ForumModel.updateMany({ categoryId: from }, { $set: { categoryId: to } });
+  }
+}

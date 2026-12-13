@@ -209,8 +209,8 @@ for (const p of posts) {
 // Forums: spaces run by creators and brands.
 const FORUMS = [
   { owner: "naa_ama", categoryId: "family", name: "Raising kids in a loud world", description: "Parents comparing notes on screens, values and what our kids are learning.", channels: ["general", "screens-and-media", "wins-this-week"] },
-  { owner: "kwame.thinks", categoryId: "culture", name: "Tech, attention and us", description: "How apps, AI and the internet shape what we think and want.", channels: ["general", "ai", "digital-habits"] },
-  { owner: "dela_m", categoryId: "youth", name: "Young and figuring it out", description: "Career, money, faith, relationships: the big questions of your twenties.", channels: ["general", "careers", "honest-questions"] },
+  { owner: "kwame.thinks", categoryId: "technology", name: "Tech, attention and us", description: "How apps, AI and the internet shape what we think and want.", channels: ["general", "ai", "digital-habits"] },
+  { owner: "dela_m", categoryId: "growth", name: "Young and figuring it out", description: "Career, money, faith, relationships: the big questions of your twenties.", channels: ["general", "careers", "honest-questions"] },
 ];
 for (const f of FORUMS) {
   const forum = await ForumModel.create({ categoryId: f.categoryId, name: f.name, description: f.description, ownerId: by(f.owner)._id, memberCount: voices.length, activity: 8 });

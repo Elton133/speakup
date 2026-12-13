@@ -3,24 +3,24 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "SpeakUp — Truth, Unscripted",
-    short_name: "SpeakUp",
-    description: "A thoughtful Christian community carrying truth beyond the walls.",
+    name: "Forooms",
+    short_name: "Forooms",
+    description: "Rooms for real conversation. A product of SpeakUp.",
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#e9e6df",
-    theme_color: "#0b0b0b",
+    background_color: "#000000",
+    theme_color: "#000000",
     categories: ["social", "education", "lifestyle"],
     icons: [
       {
-        src: "/speakup-app-icon-192.png",
+        src: "/forooms-icon-192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "maskable",
       },
       {
-        src: "/speakup-app-icon-512.png",
+        src: "/forooms-icon-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

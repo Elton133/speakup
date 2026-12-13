@@ -7,7 +7,7 @@ import { env } from "../../config/env.ts";
 import { handler } from "../../lib/async-handler.ts";
 import { optionalAuth, requireAuth } from "../../middleware/auth.ts";
 import { badRequest, forbidden, notFound } from "../../lib/errors.ts";
-import { screen } from "../../lib/safety.ts";
+import { screen, screenAfterPublish } from "../../lib/safety.ts";
 import { notify } from "../../lib/notify.ts";
 import { emitTo, markActive } from "../../lib/realtime.ts";
 import { BlockModel, isBlockedEitherWay } from "../../models/block.ts";
@@ -444,7 +444,7 @@ forumsRouter.post(
       if (await isBlockedEitherWay(req.userId!, String(replyTo.authorId))) throw forbidden("You can't reply to them.");
     }
 
-    const check = await screen(input.body, { kind: "message", authorId: req.userId!, youthAudience: true });
+    const check = await screenAfterPublish(input.body, { kind: "message", authorId: req.userId!, youthAudience: true });
     const message = await ChannelMessageModel.create({
       forumId,
       channelId,
