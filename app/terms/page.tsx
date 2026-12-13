@@ -1,57 +1,74 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Brand } from "../components/brand";
 import { LegalPage } from "../components/legal-page";
+
 export const metadata: Metadata = { title: "Terms" };
+
 export default function TermsPage() {
   return (
     <LegalPage
       eyebrow="Terms"
-      title="Talk responsibly."
-      intro={<><Brand /> is a place for honest questions and good conversation. It is run by SpeakUp. These terms cover how you use it.</>}
+      title="The deal, in plain words."
+      intro={
+        <>
+          <Brand /> is a place for honest questions and good conversation. It is made by SpeakUp. By using it, you agree to
+          these terms.
+        </>
+      }
     >
       <section>
-        <h2>Using <Brand /></h2>
+        <h2>Who can join</h2>
         <p>
-          You must be at least 13 years old and legally able to accept these terms. Keep account
-          access secure and provide accurate information where requested.
+          You need to be 13 or older. Children under 13 can join only through the kids sign-up, with a parent or guardian
+          saying yes first. Use your real age: it decides what you see and who can reach you, and it can only be set once.
         </p>
       </section>
       <section>
-        <h2>Your content</h2>
+        <h2>Your account</h2>
         <p>
-          You retain ownership of content you create. You grant SpeakUp, which runs <Brand />, a worldwide, non-exclusive
-          license to host, reproduce, display, format, and distribute it only as necessary to
-          operate and share the service. You must have the right to post what you submit.
+          Keep your password to yourself and tell us if you think someone else is using your account. One person, one
+          account. Don&apos;t pretend to be someone you&apos;re not.
         </p>
       </section>
       <section>
-        <h2>Conduct</h2>
+        <h2>What you post</h2>
         <p>
-          Do not post threats, harassment, hateful content, sexual exploitation, unlawful material,
-          impersonation, spam, malicious misinformation, privacy violations, or content that
-          infringes another person’s rights. Anonymous participation does not remove accountability.
+          What you post stays yours. You give SpeakUp permission to store it, show it and share it inside{" "}
+          <Brand /> (and in links you choose to share), only so the service can work. Only post things you have the
+          right to share. If you delete a post, it stops being shown.
         </p>
       </section>
       <section>
-        <h2>Moderation</h2>
+        <h2>How we keep it safe</h2>
         <p>
-          We may review reports, limit distribution, remove content, suspend interactions, or
-          terminate accounts to protect members and the service. Context matters, and disagreement
-          alone is not a violation.
+          Everything follows the <Link href="/community-guidelines">community guidelines</Link>. Posts and messages go
+          live straight away and are then checked automatically against them. Anything that breaks them is taken down,
+          and we tell you why. People can also report things to us. Depending on how serious it is, we may remove
+          content, limit how far it reaches, restrict features or close an account. Disagreeing with someone is never a
+          reason on its own.
         </p>
       </section>
       <section>
-        <h2>Service availability</h2>
+        <h2>What we can&apos;t promise</h2>
         <p>
-          <Brand /> is provided as available and may change over time. Nothing on the platform is
-          professional medical, legal, financial, or other advice. To the extent permitted by
-          law, SpeakUp is not liable for indirect losses arising from use of the service.
+          <Brand /> is offered as it is and will keep changing. Conversations here are not professional medical, legal,
+          financial or other advice. As far as the law allows, SpeakUp isn&apos;t responsible for indirect losses from
+          using the service.
         </p>
       </section>
       <section>
-        <h2>Contact</h2>
+        <h2>Leaving</h2>
         <p>
-          Questions about these terms or moderation decisions can be sent to support@speakup.forum.
+          You can delete your account at any time from Settings in the <Brand /> app. We can close accounts that
+          seriously or repeatedly break these terms.
+        </p>
+      </section>
+      <section>
+        <h2>Changes and contact</h2>
+        <p>
+          If these terms change in a way that matters, we&apos;ll tell you in the app first. Questions, or a decision
+          you think we got wrong: support@speakup.forum.
         </p>
       </section>
     </LegalPage>

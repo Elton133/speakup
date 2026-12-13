@@ -1,55 +1,61 @@
 import type { Metadata } from "next";
+import { Brand } from "../components/brand";
 import { LegalPage } from "../components/legal-page";
+
 export const metadata: Metadata = { title: "Community guidelines" };
+
 export default function GuidelinesPage() {
   return (
     <LegalPage
-      eyebrow="Community safety"
-      title="Add light, not heat."
-      intro="Truth can be direct without dehumanizing people. These standards protect honest conversation while leaving room for disagreement and growth."
+      eyebrow="Community guidelines"
+      title="Disagree well."
+      intro={
+        <>
+          <Brand /> works when people can say what they really think and still be treated like people. These are the
+          few rules that make that possible. They apply everywhere: the feed, forums, Circles and Rooms.
+        </>
+      }
     >
       <section>
-        <h2>Speak with dignity</h2>
+        <h2>Always welcome</h2>
         <p>
-          Challenge ideas, interpretations, institutions, and systems without harassment,
-          humiliation, threats, or attacks based on protected characteristics.
+          Hard questions, doubt, strong opinions, disagreement, criticism of ideas, beliefs, institutions and leaders, and
+          talking honestly about struggles like grief, mental health or addiction. Honest is the point.
         </p>
       </section>
       <section>
-        <h2>Share responsibly</h2>
-        <p>
-          Give context to quotations, distinguish fact from opinion, correct significant errors,
-          respect copyright, and do not coordinate deception or dangerous misinformation.
-        </p>
+        <h2>Go after ideas, not people</h2>
+        <p>No harassment, bullying, threats or insults aimed at a person. No hate against people for who they are.</p>
       </section>
       <section>
         <h2>Protect people</h2>
         <p>
-          Never expose private information, sexualize minors, encourage self-harm or violence,
-          impersonate others, or use the platform to exploit vulnerable people.
+          No sexual content. Nothing that sexualises anyone under 18, ever. Don&apos;t share anyone&apos;s private
+          details, ask younger members for their age, location or photos, or try to move them to other apps. Don&apos;t
+          encourage self-harm or violence.
         </p>
       </section>
       <section>
-        <h2>Keep the space useful</h2>
+        <h2>Keep it real</h2>
         <p>
-          Avoid repetitive promotion, scams, engagement manipulation, irrelevant advertising, and
-          automated spam. Streaks and light points reward meaningful contribution, not volume.
+          Don&apos;t pretend to be someone else, spread things you know are false, post spam or scams, or sell things. Only
+          share what you have the right to share.
         </p>
       </section>
       <section>
-        <h2>Report and block</h2>
+        <h2>What happens if something breaks them</h2>
         <p>
-          Every member can report a post, block its author, or hide content. Reports enter the
-          moderation queue. Blocking removes that member’s posts from your feed. Immediate danger
-          should be reported to local emergency services.
+          Posts and messages are checked automatically right after they go live. If something breaks these guidelines,
+          it&apos;s taken down and you&apos;re told why. Repeated or serious problems can limit your account or close it.
+          If you think we got it wrong, write to support@speakup.forum.
         </p>
       </section>
       <section>
-        <h2>Enforcement</h2>
+        <h2>If you need help</h2>
         <p>
-          Actions may include warnings, content removal, reduced visibility, temporary restrictions,
-          or account deletion. Severity, context, intent, and prior behavior inform decisions.
-          Appeals can be sent to support@speakup.forum.
+          Report anything that worries you, and block anyone you don&apos;t want to hear from. If someone is in danger
+          right now, contact your local emergency services. If you&apos;re struggling, free and confidential support lines
+          are listed at findahelpline.com.
         </p>
       </section>
     </LegalPage>
