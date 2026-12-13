@@ -184,6 +184,18 @@ export async function signUp(input: {
   return adopt(await raw("/auth/web/register", { method: "POST", json: input }));
 }
 
+/** Google or Apple: the browser got an ID token, the API turns it into a session. */
+export async function signInWithProvider(provider: "google" | "apple", idToken: string, displayName?: string | null) {
+  return adopt(await raw(`/auth/web/${provider}`, { method: "POST", json: { idToken, ...(displayName ? { displayName } : {}) } }));
+}
+
+/** Social sign-ups arrive without a birth year; it is set once, here. */
+export async function setBirthYear(birthYear: number, parentEmail?: string) {
+  const { user } = await api<{ user: Me }>("/users/me/age", { method: "PUT", json: { birthYear, ...(parentEmail ? { parentEmail } : {}) } });
+  set({ status: "signedIn", user });
+  return user;
+}
+
 export async function signOut() {
   accessToken = null;
   setHint(false);

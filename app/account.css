@@ -1,53 +1,120 @@
-/* Sign-in, sign-up, parent consent and invite pages: one centred card. */
+/* Sign in, sign up, the finish step, parent consent and invites. Forooms dark:
+   black, one orange, DM Sans, the wordmark in Titan One. */
 .acct {
+  --bg: #000;
+  --surface: #121212;
+  --raised: #1d1d1b;
+  --line: #2e2e2b;
+  --text: #fff;
+  --text-2: #a5a5a0;
+  --text-3: #6f6f6a;
+  --accent: #EC5800;
+  --accent-hover: #FF6A14;
   min-height: 100svh;
   display: grid;
-  place-items: center;
-  padding: 48px var(--gutter);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   background: var(--bg);
-}
-.acct__card {
-  width: 100%;
-  max-width: 420px;
-  display: grid;
-  gap: 20px;
-}
-.acct__brand { font-weight: 700; font-size: 15px; color: var(--text-2); text-decoration: none; }
-.acct h1 { font-size: clamp(28px, 4vw, 36px); line-height: 1.1; letter-spacing: -0.02em; margin: 0; }
-.acct p { color: var(--text-2); line-height: 1.5; margin: 0; }
-.acct form { display: grid; gap: 14px; }
-.acct label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; color: var(--text); }
-.acct input,
-.acct select {
-  height: 50px;
-  padding: 0 16px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid var(--line);
-  font: inherit;
-  font-size: 16px;
-  background: var(--surface);
   color: var(--text);
+  font-family: var(--font-dm-sans), system-ui, sans-serif;
 }
-.acct input:focus,
-.acct select:focus { outline: none; border-color: var(--accent); }
+html:has(.acct), body:has(.acct) { background: #000; color-scheme: dark; }
+.acct a { color: inherit; }
+
+/* Pages that only render a card (consent, invites) get it centred. */
+.acct:has(> .acct__card) { grid-template-columns: 1fr; place-items: center; padding: 48px clamp(20px, 5vw, 40px); }
+
+/* ---------------------------------------------------------- brand side ---- */
+.acct__brandside {
+  position: sticky; top: 0; height: 100svh;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: clamp(28px, 4vw, 48px);
+  background: radial-gradient(120% 90% at 0% 100%, #3a1500 0%, #160800 38%, #000 72%);
+  border-right: 1px solid #161616;
+}
+.acct__wordmark { font-family: var(--font-wordmark), sans-serif; font-size: 30px; line-height: 1.2; text-decoration: none; }
+.acct__pitch { display: grid; gap: 6px; font-size: clamp(30px, 3.4vw, 52px); font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; }
+.acct .acct__pitch p { margin: 0; color: var(--text); line-height: 1.08; }
+.acct__struck s { color: var(--text-3); text-decoration-color: var(--accent); text-decoration-thickness: 0.08em; }
+.acct__promise em { font-style: normal; color: var(--accent); }
+.acct__maker { margin: 0; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
+
+/* ----------------------------------------------------------- form side ---- */
+.acct__formside { display: grid; place-items: center; padding: clamp(32px, 6vh, 64px) clamp(20px, 5vw, 56px); }
+.acct__card { width: 100%; max-width: 420px; display: grid; gap: 22px; }
+.acct__wordmark--top { display: none; }
+.acct__head { display: grid; gap: 8px; }
+.acct h1 { margin: 0; font-size: clamp(30px, 4vw, 40px); font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; }
+.acct p { margin: 0; color: var(--text-2); line-height: 1.5; }
+.acct__you { font-size: 15px; }
+.acct__you strong { color: var(--text); }
+
+/* Social */
+.acct__social { display: grid; gap: 10px; }
+/* Google's button tops out at 400px, so Apple matches it. */
+.acct__social > .acct__provider, .acct__google .acct__provider { max-width: 400px; justify-self: center; }
+.acct__google { min-height: 44px; display: grid; justify-items: center; }
+.acct__google > div { width: 100%; display: flex; justify-content: center; }
+.acct__provider {
+  width: 100%; height: 44px; display: flex; align-items: center; justify-content: center; gap: 10px;
+  border: 0; border-radius: 999px; background: #fff; color: #1f1f1f;
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: background .15s;
+}
+.acct__provider:hover { background: #ececec; }
+.acct__provider:disabled { opacity: .6; cursor: default; }
+.acct__or { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 13px; color: var(--text-3); }
+.acct__or::before, .acct__or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* Fields */
+.acct form, .acct__form { display: grid; gap: 14px; }
+.acct__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.acct__field, .acct label { display: grid; gap: 7px; font-size: 14px; font-weight: 600; color: var(--text); min-width: 0; }
+.acct__field small, .acct__note { font-size: 13px; font-weight: 400; color: var(--text-3); }
+.acct input, .acct select {
+  width: 100%; height: 48px; padding: 0 14px;
+  border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--text);
+  font: inherit; font-size: 16px; font-weight: 400; transition: border-color .15s, background .15s;
+}
+.acct input::placeholder { color: #55554f; }
+.acct input:hover, .acct select:hover { border-color: #3d3d39; }
+.acct input:focus, .acct select:focus { outline: none; border-color: var(--accent); background: #161310; }
+.acct select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, #8a8a84 50%), linear-gradient(135deg, #8a8a84 50%, transparent 50%); background-position: calc(100% - 20px) 21px, calc(100% - 15px) 21px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; }
+.acct select:invalid { color: #55554f; }
+.acct__affix { position: relative; display: block; }
+.acct__affix--at input { padding-left: 32px; }
+.acct__affix--at i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-style: normal; color: var(--text-3); pointer-events: none; }
+.acct__affix input[type="password"], .acct__affix input[type="text"] { padding-right: 64px; }
+.acct__peek { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.acct__peek:hover { background: var(--raised); color: var(--text); }
+
+/* Buttons and text */
 .acct__button {
-  height: 52px;
-  border: 0;
-  border-radius: 26px;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  background: var(--accent);
-  color: #fff;
+  height: 50px; margin-top: 4px; border: 0; border-radius: 999px;
+  background: var(--accent); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; transition: background .15s;
 }
 .acct__button:hover { background: var(--accent-hover); }
-.acct__button:disabled { opacity: 0.6; cursor: default; }
-.acct__button--quiet { background: var(--line); color: var(--text); }
-.acct__button--quiet:hover { background: #dedede; }
+.acct__button:disabled { opacity: .55; cursor: default; }
+.acct__button--quiet { background: var(--raised); color: var(--text); }
+.acct__button--quiet:hover { background: #2a2a27; }
+.acct__textbtn { justify-self: center; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; }
+.acct__textbtn:hover { color: var(--text); }
 .acct__row { display: flex; gap: 12px; }
 .acct__row > * { flex: 1; }
-.acct__error { color: #c0272d; font-size: 14px; }
+.acct__error { padding: 10px 12px; border-radius: 10px; background: rgba(255, 64, 64, .1); color: #ff8a80 !important; font-size: 14px; }
+.acct__legal { font-size: 12.5px !important; color: var(--text-3) !important; text-align: center; }
+.acct__legal a { color: var(--text-2); }
 .acct__switch { font-size: 14px; color: var(--text-2); text-align: center; }
-.acct__switch a { color: var(--accent-ink); font-weight: 600; }
-.acct__note { font-size: 13px; color: var(--text-3); }
+.acct__switch a { color: var(--accent); font-weight: 700; text-decoration: none; }
+.acct__switch a:hover { text-decoration: underline; }
+.acct__brand { font-weight: 700; font-size: 15px; color: var(--text-2); text-decoration: none; }
+
+/* --------------------------------------------------------------- phones ---- */
+@media (max-width: 900px) {
+  .acct { grid-template-columns: 1fr; }
+  .acct__brandside { display: none; }
+  .acct__formside { place-items: start center; padding: clamp(24px, 6vw, 40px) clamp(18px, 5vw, 32px) 40px; }
+  .acct__wordmark--top { display: block; justify-self: start; font-size: clamp(24px, 7vw, 30px); }
+  .acct__card { gap: 18px; }
+}
+@media (max-width: 380px) {
+  .acct__pair { grid-template-columns: 1fr; }
+}

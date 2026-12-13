@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans } from "next/font/google";
+import { DM_Sans, Titan_One } from "next/font/google";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -8,6 +8,9 @@ const dmSans = DM_Sans({
   display: "swap",
   axes: ["opsz"],
 });
+
+/** The forooms wordmark: Titan One (Google Fonts, Open Font License). */
+const wordmark = Titan_One({ weight: "400", subsets: ["latin"], variable: "--font-wordmark", display: "swap" });
 
 export const metadata: Metadata = {
   title: {
@@ -34,7 +37,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={dmSans.variable}>
+    <html lang="en" className={`${dmSans.variable} ${wordmark.variable}`}>
       <body>{children}</body>
     </html>
   );

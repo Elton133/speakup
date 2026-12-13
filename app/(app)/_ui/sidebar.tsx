@@ -11,6 +11,7 @@ import { Avatar } from "./post-bits";
 import { CompassIcon, ForumIcon, SearchIcon, UserIcon } from "./icons";
 import { useAuthPrompt } from "./providers";
 import { SidebarExtras } from "./sidebar-extras";
+import { Brand } from "../../components/brand";
 
 /**
  * The left navigation, as on short-video sites: wordmark, search, the main
@@ -93,7 +94,7 @@ export function Sidebar() {
       ) : null}
 
       <footer className="fx-side__foot">
-        <Link href="/welcome">About Forooms</Link>
+        <Link href="/welcome">About <Brand /></Link>
         <Link href="/community-guidelines">Guidelines</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>

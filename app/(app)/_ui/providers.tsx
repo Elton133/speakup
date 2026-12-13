@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createContext, use, useEffect, useState } from "react";
-import { bootstrap } from "../../lib/forooms-api";
+import { useRouter } from "next/navigation";
+import { bootstrap, useSession } from "../../lib/forooms-api";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { CloseIcon } from "./icons";
 import { ToastProvider, spring } from "./motion";
@@ -24,6 +25,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void bootstrap();
   }, []);
+
+  // Google and Apple sign-ups have no birth year yet, and the kids rules need
+  // one, so they finish that step before using the app.
+  const router = useRouter();
+  const session = useSession();
+  const needsAge = Boolean(session.user?.needsAge);
+  useEffect(() => {
+    if (needsAge) router.replace("/signup/finish");
+  }, [needsAge, router]);
 
   return (
     <QueryClientProvider client={client}>

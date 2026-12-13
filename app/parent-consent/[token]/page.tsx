@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "../../lib/forooms-api";
 import "../../account.css";
+import { Brand } from "../../components/brand";
 
 /**
  * Where the parental consent email lands. No account needed: the link itself
@@ -49,9 +50,9 @@ export default function ParentConsentPage() {
         ) : null}
         {state === "ready" ? (
           <>
-            <h1>{child} would like to use Forooms Kids.</h1>
+            <h1>{child} would like to use <Brand /> Kids.</h1>
             <p>
-              Forooms Kids is a space with short stories, quizzes and picture guides about noticing what screens and
+              <Brand /> Kids is a space with short stories, quizzes and picture guides about noticing what screens and
               adverts teach. Kids accounts cannot post publicly, message anyone, follow strangers or comment. Nothing
               your child does is shown to other people.
             </p>
