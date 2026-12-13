@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { BrandLogo } from "./brand-logo";
+import { Brand } from "./brand";
 import "../legal.css";
 
 export function LegalPage({
@@ -11,22 +11,22 @@ export function LegalPage({
 }: {
   eyebrow: string;
   title: string;
-  intro: string;
+  intro: ReactNode;
   children: ReactNode;
 }) {
   return (
     <main className="legal-page">
       <header>
-        <Link href="/" aria-label="SpeakUp home">
-          <BrandLogo />
+        <Link href="/" aria-label="Forooms home" className="legal-wordmark">
+          forooms
         </Link>
-        <Link href="/">Home ↗</Link>
+        <Link href="/">Open <Brand /> ↗</Link>
       </header>
       <article>
         <p className="legal-eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
         <p className="legal-intro">{intro}</p>
-        <p className="legal-date">Last updated August 17, 2026</p>
+        <p className="legal-date">Last updated December 13, 2026</p>
         {children}
       </article>
       <footer>

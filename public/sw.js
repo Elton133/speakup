@@ -2,11 +2,11 @@ self.addEventListener("push", (event) => {
   if (!event.data) return;
   const data = event.data.json();
   event.waitUntil(
-    self.registration.showNotification(data.title || "SpeakUp", {
+    self.registration.showNotification(data.title || "Forooms", {
       body: data.body,
-      icon: "/speakup-app-icon-192.png",
-      badge: "/speakup-app-icon-192.png",
-      tag: data.tag || "speakup-community",
+      icon: "/forooms-icon-192.png",
+      badge: "/forooms-icon-192.png",
+      tag: data.tag || "forooms",
       data: { url: data.url || "/activity" },
     }),
   );

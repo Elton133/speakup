@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
+import { Brand } from "../components/brand";
 import { LegalPage } from "../components/legal-page";
-export const metadata: Metadata = { title: "Terms — SpeakUp" };
+export const metadata: Metadata = { title: "Terms" };
 export default function TermsPage() {
   return (
     <LegalPage
       eyebrow="Terms"
-      title="Carry truth responsibly."
-      intro="SpeakUp exists for honest Christian thought, scripture, questions, and constructive conversation beyond church walls."
+      title="Talk responsibly."
+      intro={<><Brand /> is a place for honest questions and good conversation. It is run by SpeakUp. These terms cover how you use it.</>}
     >
       <section>
-        <h2>Using SpeakUp</h2>
+        <h2>Using <Brand /></h2>
         <p>
           You must be at least 13 years old and legally able to accept these terms. Keep account
           access secure and provide accurate information where requested.
@@ -18,7 +19,7 @@ export default function TermsPage() {
       <section>
         <h2>Your content</h2>
         <p>
-          You retain ownership of content you create. You grant SpeakUp a worldwide, non-exclusive
+          You retain ownership of content you create. You grant SpeakUp, which runs <Brand />, a worldwide, non-exclusive
           license to host, reproduce, display, format, and distribute it only as necessary to
           operate and share the service. You must have the right to post what you submit.
         </p>
@@ -42,8 +43,8 @@ export default function TermsPage() {
       <section>
         <h2>Service availability</h2>
         <p>
-          SpeakUp is provided as available and may change over time. Nothing on the platform is
-          professional medical, legal, financial, or pastoral advice. To the extent permitted by
+          <Brand /> is provided as available and may change over time. Nothing on the platform is
+          professional medical, legal, financial, or other advice. To the extent permitted by
           law, SpeakUp is not liable for indirect losses arising from use of the service.
         </p>
       </section>

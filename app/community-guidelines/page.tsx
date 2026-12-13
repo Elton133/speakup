@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "../components/legal-page";
-export const metadata: Metadata = { title: "Community Guidelines — SpeakUp" };
+export const metadata: Metadata = { title: "Community guidelines" };
 export default function GuidelinesPage() {
   return (
     <LegalPage

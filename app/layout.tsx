@@ -14,15 +14,15 @@ const wordmark = Titan_One({ weight: "400", subsets: ["latin"], variable: "--fon
 
 export const metadata: Metadata = {
   title: {
-    default: "SpeakUp — Truth, unscripted",
-    template: "%s · SpeakUp",
+    default: "Forooms",
+    template: "%s · Forooms",
   },
   description:
-    "SpeakUp is a Christian community that helps every generation see what the culture is teaching and answer it with truth.",
-  applicationName: "SpeakUp",
+    "Rooms for real conversation: explore topics, join forums, keep small private circles and talk one-on-one. Forooms is a product of SpeakUp.",
+  applicationName: "Forooms",
   appleWebApp: {
     capable: true,
-    title: "SpeakUp",
+    title: "Forooms",
     statusBarStyle: "default",
   },
   formatDetection: { telephone: false },
@@ -32,7 +32,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#000000",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

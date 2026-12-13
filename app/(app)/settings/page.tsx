@@ -83,7 +83,6 @@ export default function SettingsPage() {
       <h2>About</h2>
       <div style={{ display: "grid", gap: 4 }}>
         <Link className="fx-list-row" href="/welcome">What <Brand /> is</Link>
-        <Link className="fx-list-row" href="/about">The SpeakUp story</Link>
         <Link className="fx-list-row" href="/community-guidelines">Community guidelines</Link>
         <Link className="fx-list-row" href="/privacy">Privacy</Link>
         <Link className="fx-list-row" href="/terms">Terms</Link>

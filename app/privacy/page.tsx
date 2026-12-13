@@ -1,25 +1,26 @@
 import type { Metadata } from "next";
+import { Brand } from "../components/brand";
 import { LegalPage } from "../components/legal-page";
-export const metadata: Metadata = { title: "Privacy — SpeakUp" };
+export const metadata: Metadata = { title: "Privacy" };
 export default function PrivacyPage() {
   return (
     <LegalPage
       eyebrow="Privacy"
       title="Your trust matters."
-      intro="This policy explains what SpeakUp collects, why we use it, and the choices you have—including when you participate anonymously."
+      intro={<>This policy explains what <Brand /> (run by SpeakUp) collects, why we use it, and the choices you have—including when you participate anonymously.</>}
     >
       <section>
         <h2>Information we collect</h2>
         <p>
           We collect account identifiers, optional display names, posts, comments, reactions,
-          reports, saved posts, device push tokens, and media you choose to upload. Google sign-in
-          provides basic account information with your permission.
+          reports, saved posts, device push tokens, and media you choose to upload. Google and Apple
+          sign-in provide basic account information with your permission.
         </p>
       </section>
       <section>
         <h2>Anonymous participation</h2>
         <p>
-          An anonymous post hides your public identity from other members. SpeakUp still associates
+          An anonymous post hides your public identity from other members. <Brand /> still associates
           activity with an internal account so interactions, safety controls, deletion, and abuse
           prevention work correctly.
         </p>
