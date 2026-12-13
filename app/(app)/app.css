@@ -448,3 +448,96 @@ html:has(.fx), body:has(.fx) { background: #000; }
 .fx-pushprompt strong { font-size: 16px; }
 .fx-pushprompt p { margin: 4px 0 0; color: #d6d5cf; font-size: 14px; line-height: 1.5; }
 .fx-pushprompt__actions { display: flex; gap: 8px; }
+
+/* ======================================================== liquid glass ==== */
+/* Minimal, and only on controls that float over content, where glass reads
+   as glass: the top-right buttons, the topic chips, the post's action
+   buttons, the feed arrows, the ••• menu and the phone's floating dock.
+   Built from a faint top-lit gradient, a strong blur with a little extra
+   saturation, a hairline edge and a bright inner line along the top that
+   catches light. Pages and cards stay solid. */
+.fx {
+  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 55%, rgba(255, 255, 255, 0.09) 100%);
+  --glass-edge: rgba(255, 255, 255, 0.16);
+  --glass-light: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  --glass-drop: 0 10px 30px rgba(0, 0, 0, 0.32);
+  --glass-blur: blur(18px) saturate(170%);
+}
+.fx-topbar__btn:not(.is-primary),
+.fx-topicbar__chip,
+.fx-slide .fx-rail__circle,
+.fx-stepper .fx-icon-btn,
+.fx-menu {
+  background: var(--glass-fill);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-light), var(--glass-drop);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+.fx-topbar__btn:not(.is-primary):hover,
+.fx-slide .fx-rail__btn:hover .fx-rail__circle,
+.fx-stepper .fx-icon-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.1) 100%);
+}
+/* Post: orange glass. */
+.fx-topbar__btn.is-primary {
+  background: linear-gradient(180deg, rgba(255, 140, 64, 0.96) 0%, rgba(236, 88, 0, 0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(0, 0, 0, 0.15), 0 10px 26px rgba(236, 88, 0, 0.35);
+}
+/* The chosen chip keeps its white pill; it just sits on glass. */
+.fx-topicbar__chip { border-color: rgba(255, 255, 255, 0.12); }
+.fx-menu { background: linear-gradient(180deg, rgba(48, 48, 46, 0.72) 0%, rgba(30, 30, 28, 0.78) 100%); }
+.fx-menu button:hover { background: rgba(255, 255, 255, 0.1); }
+
+/* Phones: the bottom bar becomes a floating glass dock, and the feed runs
+   underneath it, so the blur has something to bend. */
+@media (max-width: 720px) {
+  .fx {
+    --dock: 62px;
+    --dock-gap: 10px;
+    --bottom: calc(var(--dock) + var(--dock-gap) + env(safe-area-inset-bottom));
+  }
+  .fx-side {
+    left: 12px;
+    right: 12px;
+    bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom));
+    width: auto;
+    height: var(--dock);
+    padding: 0 6px;
+    border: 1px solid var(--glass-edge);
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(40, 40, 38, 0.62) 0%, rgba(18, 18, 17, 0.7) 100%);
+    box-shadow: var(--glass-light), 0 12px 34px rgba(0, 0, 0, 0.5);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+  }
+  .fx-nav__item { border-radius: 999px; }
+  .fx-nav__pill { border-radius: 999px; background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+  /* The feed fills down to the screen's edge, behind the dock. */
+  .fx-feed, .fx-feedwrap, .fx-slide { height: calc(100dvh - var(--top)); }
+  .fx-slide .fx-caption { padding-bottom: calc(var(--bottom) + 14px); }
+  .fx-slide .fx-rail { bottom: calc(var(--bottom) + clamp(70px, 11dvh, 100px)); }
+  .fx-slide .fx-textcard { padding-bottom: calc(var(--bottom) + 120px); }
+  .fx-page { padding-bottom: calc(var(--bottom) + 28px); }
+  .fx-toasts { bottom: calc(var(--bottom) + 12px); }
+}
+
+/* No blur available, or the person asked for less transparency: solid. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .fx-topbar__btn:not(.is-primary), .fx-topicbar__chip, .fx-slide .fx-rail__circle, .fx-stepper .fx-icon-btn { background: var(--raised); }
+  .fx-menu { background: #262624; }
+  @media (max-width: 720px) { .fx-side { background: #121212; } }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .fx-topbar__btn:not(.is-primary), .fx-topicbar__chip, .fx-slide .fx-rail__circle, .fx-stepper .fx-icon-btn { background: var(--raised); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .fx-menu { background: #262624; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (max-width: 720px) and (prefers-reduced-transparency: reduce) {
+  .fx-side { background: #121212; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* A masked row would stop the chips' blur from seeing the post behind it
+   (it shows as a flat band); without the mask they simply run off the edge. */
+.fx-topicbar { mask-image: none; -webkit-mask-image: none; }
+/* The chip row scrolls sideways, which clips children's shadows to its box:
+   a drop shadow per chip would merge into a dark band. Light edge only. */
+.fx-topicbar__chip { box-shadow: var(--glass-light); }

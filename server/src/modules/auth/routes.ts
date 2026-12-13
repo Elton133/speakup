@@ -28,10 +28,19 @@ import {
   forgotPasswordSchema,
   loginSchema,
   oauthSchema,
+  otpCompleteSchema,
+  otpSendSchema,
+  otpVerifySchema,
   refreshSchema,
   registerSchema,
   resetPasswordSchema,
 } from "./schemas.ts";
+import { issueOtp, redeemTicket, releaseTicket, ticketFor, verifyOtp, type OtpChannel } from "../../lib/otp.ts";
+import { SmsError, sendSms } from "../../lib/sms.ts";
+import { normalizeGhanaPhone, placeholderEmailForPhone } from "../../lib/phone.ts";
+import { otpMail } from "../../lib/mailer.ts";
+import type { Request, Response } from "express";
+import type { UserDoc } from "../../models/user.ts";
 import { verifyAppleIdToken, verifyGoogleIdToken } from "./oauth.ts";
 import { resolveProviderUser } from "./link-identity.ts";
 
@@ -98,13 +107,19 @@ authRouter.post(
   strict,
   handler(async (req, res) => {
     const input = loginSchema.parse(req.body);
-    const user = await UserModel.findOne({ email: input.email.toLowerCase(), deletedAt: null });
+    // An email, a phone number or an @handle.
+    const id = input.identifier.replace(/^@/, "");
+    const phone = id.includes("@") ? null : normalizeGhanaPhone(id);
+    const user = await UserModel.findOne({
+      deletedAt: null,
+      ...(id.includes("@") ? { email: id.toLowerCase() } : phone ? { phone } : { handle: id.toLowerCase() }),
+    });
 
     // Same error and roughly the same work whether the account exists or not,
-    // so this endpoint cannot be used to enumerate registered emails.
+    // so this endpoint cannot be used to enumerate registered accounts.
     const ok =
       user?.passwordHash != null && (await verifyPassword(input.password, user.passwordHash));
-    if (!user || !ok) throw unauthorized("That email or password is not right.");
+    if (!user || !ok) throw unauthorized("That account or password is not right.");
 
     const { token: refreshToken, sessionId } = await issueRefreshToken(
       user.id as string,
@@ -121,6 +136,136 @@ authRouter.post(
       accessToken: signAccessToken(user.id as string, sessionId),
       refreshToken,
     });
+  }),
+);
+
+/* -------------------------------------------------- one-time codes ---- */
+
+/** Signs someone in: the same session as every other way in. */
+async function startSession(req: Request, res: Response, user: UserDoc, status = 200, extra: Record<string, unknown> = {}) {
+  const { token: refreshToken, sessionId } = await issueRefreshToken(user.id as string, req.get("user-agent") ?? undefined);
+  // A guest who signs in keeps the feed they trained while signed out.
+  const guest = deviceSubjectOf(req);
+  if (guest) void mergeGuestTaste(guest, user.id as string);
+  res.status(status).json({ user: privateUser(user), accessToken: signAccessToken(user.id as string, sessionId), refreshToken, ...extra });
+}
+
+/** A phone (Ghana for now) or an email, in the one form it is stored in. */
+function targetOf(channel: OtpChannel, to: string) {
+  if (channel === "sms") {
+    const phone = normalizeGhanaPhone(to);
+    if (!phone) throw badRequest("Enter a Ghana mobile number, like 024 123 4567.");
+    return phone;
+  }
+  const email = to.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw badRequest("Enter a valid email.");
+  return email;
+}
+
+const accountFor = (channel: OtpChannel, target: string) =>
+  UserModel.findOne({ deletedAt: null, ...(channel === "sms" ? { phone: target } : { email: target }) });
+
+/**
+ * POST /auth/otp/send { channel: "sms" | "email", to } → { sent, expiresIn, resendIn }
+ *
+ * Sent whether or not an account exists: the next step decides between
+ * logging in and signing up, and the answer here never reveals which.
+ */
+authRouter.post(
+  "/otp/send",
+  strict,
+  handler(async (req, res) => {
+    const { channel, to } = otpSendSchema.parse(req.body);
+    const target = targetOf(channel, to);
+    const { code, expiresIn, resendIn } = await issueOtp(channel, target, req.ip ?? null);
+    const text = `${code} is your Forooms code. It expires in 10 minutes. Don't share it with anyone.`;
+    if (channel === "sms") {
+      try {
+        await sendSms(target, text);
+      } catch (err) {
+        if (err instanceof SmsError) throw badRequest(err.message);
+        throw err;
+      }
+    } else {
+      await sendMail(otpMail(target, code));
+    }
+    res.json({ sent: true, expiresIn, resendIn });
+  }),
+);
+
+/**
+ * POST /auth/otp/verify { channel, to, code }
+ *   → an existing account: a session, like /login
+ *   → no account yet:      { needsSignup: true, ticket } for /otp/complete
+ */
+authRouter.post(
+  "/otp/verify",
+  strict,
+  handler(async (req, res) => {
+    const { channel, to, code } = otpVerifySchema.parse(req.body);
+    const target = targetOf(channel, to);
+    const otp = await verifyOtp(channel, target, code);
+    const user = await accountFor(channel, target);
+    if (user) {
+      // Proving the number or inbox again keeps it marked verified.
+      if (channel === "sms") user.phoneVerifiedAt = new Date();
+      else user.emailVerifiedAt ??= new Date();
+      await user.save();
+      return startSession(req, res, user);
+    }
+    res.json({ needsSignup: true, ticket: await ticketFor(otp), channel, to: target });
+  }),
+);
+
+/**
+ * POST /auth/otp/complete { ticket, displayName, handle, birthDate, parentEmail?, password? }
+ * Creates the account for a verified phone or email, and signs in.
+ */
+authRouter.post(
+  "/otp/complete",
+  strict,
+  handler(async (req, res) => {
+    const input = otpCompleteSchema.parse(req.body);
+    const birthYear = Number(input.birthDate.slice(0, 4));
+    if (ageGroupOf({ birthYear }) === "kids") assertKidsSignupOpen();
+    const handleTaken = await UserModel.exists({ handle: input.handle.toLowerCase() });
+    if (handleTaken) throw conflict("That username is taken. Try another.");
+
+    const proof = await redeemTicket(input.ticket);
+    const email = proof.channel === "email" ? proof.target : placeholderEmailForPhone(proof.target);
+    if (input.parentEmail && input.parentEmail.toLowerCase() === email) {
+      await releaseTicket(input.ticket);
+      throw badRequest("Use a grown-up's email, not your own.");
+    }
+    if (await accountFor(proof.channel, proof.target)) {
+      await releaseTicket(input.ticket);
+      throw conflict("There's already an account with that. Log in instead.");
+    }
+
+    let user;
+    try {
+      user = await UserModel.create({
+        email,
+        phone: proof.channel === "sms" ? proof.target : null,
+        phoneVerifiedAt: proof.channel === "sms" ? new Date() : null,
+        emailVerifiedAt: proof.channel === "email" ? new Date() : null,
+        handle: input.handle.toLowerCase(),
+        handleDisplay: input.handle,
+        displayName: input.displayName,
+        passwordHash: input.password ? await hashPassword(input.password) : null,
+        birthYear,
+        birthDate: new Date(`${input.birthDate}T00:00:00Z`),
+        parentEmail: input.parentEmail?.toLowerCase() ?? null,
+        // Teens start private: not suggested to strangers, not searchable.
+        isDiscoverable: !isMinor({ birthYear }),
+      });
+    } catch (err) {
+      await releaseTicket(input.ticket);
+      if ((err as { code?: number }).code === 11000) throw conflict("That username is taken. Try another.");
+      throw err;
+    }
+    if (ageGroupOf(user) === "kids") await requestParentConsent(user);
+    return startSession(req, res, user, 201);
   }),
 );
 

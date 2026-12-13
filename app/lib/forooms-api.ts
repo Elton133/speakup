@@ -22,7 +22,10 @@ export type Me = {
   displayName: string;
   avatarUrl: string | null;
   avatarColor: string;
-  email: string;
+  /** Null for accounts made with a phone number alone. */
+  email: string | null;
+  phone?: string | null;
+  hasPassword?: boolean;
   role?: "member" | "moderator" | "admin";
   ageGroup?: "kids" | "teens" | "young_adults" | "adults";
   needsAge?: boolean;
@@ -169,8 +172,32 @@ function adopt(body: { user: Me; accessToken: string }) {
   return body.user;
 }
 
-export async function signIn(email: string, password: string) {
-  return adopt(await raw("/auth/web/login", { method: "POST", json: { email, password } }));
+/** Password log-in with a phone number, an email or an @handle. */
+export async function signIn(identifier: string, password: string) {
+  return adopt(await raw("/auth/web/login", { method: "POST", json: { identifier, password } }));
+}
+
+/* ------------------------------------------------- one-time codes ---- */
+
+export type CodeChannel = "sms" | "email";
+
+/** Sends a 6-digit code by text or email. */
+export async function sendCode(channel: CodeChannel, to: string): Promise<{ expiresIn: number; resendIn: number }> {
+  return raw("/auth/web/otp/send", { method: "POST", json: { channel, to } });
+}
+
+/**
+ * Checks a code. An existing account is signed in; a new number or address
+ * gets a ticket to finish signing up with {@link completeSignup}.
+ */
+export async function verifyCode(channel: CodeChannel, to: string, code: string): Promise<{ user: Me } | { needsSignup: true; ticket: string }> {
+  const body = await raw("/auth/web/otp/verify", { method: "POST", json: { channel, to, code } });
+  if (body?.needsSignup) return { needsSignup: true, ticket: body.ticket };
+  return { user: adopt(body) };
+}
+
+export async function completeSignup(input: { ticket: string; displayName: string; handle: string; birthDate: string; parentEmail?: string; password?: string }) {
+  return adopt(await raw("/auth/web/otp/complete", { method: "POST", json: input }));
 }
 
 export async function signUp(input: {

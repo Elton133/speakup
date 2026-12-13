@@ -9,6 +9,7 @@ import { useLiveCircle } from "../../../lib/realtime";
 import type { Author } from "../../../lib/types";
 import { Avatar, ago } from "../../_ui/post-bits";
 import { useToast } from "../../_ui/motion";
+import { AuthButton } from "../../_ui/auth-button";
 
 type Member = Author & { role: "owner" | "member"; status: "invited" | "active" };
 type Circle = { id: string; name: string; description: string; color: string; memberCount: number; viewerRole: "owner" | "member" | null; members: Member[] };
@@ -57,7 +58,7 @@ export default function CirclePage() {
     },
   });
 
-  if (session.status === "signedOut") return <div className="fx-page"><Link className="fx-btn fx-btn--primary" href="/signin">Sign in</Link></div>;
+  if (session.status === "signedOut") return <div className="fx-page"><AuthButton className="fx-btn fx-btn--primary">Sign in</AuthButton></div>;
   if (circle.isPending) return <div className="fx-spinner" />;
   if (!circle.data) return <div className="fx-page"><h1>This circle isn&apos;t available.</h1><Link className="fx-btn" href="/circles">Your circles</Link></div>;
   const c = circle.data;

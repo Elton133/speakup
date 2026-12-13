@@ -7,6 +7,7 @@ import { keys, useNotifications } from "../../lib/queries";
 import type { Notification } from "../../lib/types";
 import { Avatar, ago } from "../_ui/post-bits";
 import { PushPrompt } from "../_ui/push-toggle";
+import { AuthButton } from "../_ui/auth-button";
 
 function href(n: Notification) {
   if (n.postId) return `/post/${n.postId}`;
@@ -24,7 +25,7 @@ export default function ActivityPage() {
     mutationFn: (ids?: string[]) => api("/notifications/read", { method: "POST", json: ids ? { ids } : {} }),
     onSettled: () => client.invalidateQueries({ queryKey: keys.notifications }),
   });
-  if (session.status === "signedOut") return <div className="fx-page"><h1>Activity</h1><Link className="fx-btn fx-btn--primary" href="/signin">Sign in to see your activity</Link></div>;
+  if (session.status === "signedOut") return <div className="fx-page"><h1>Activity</h1><AuthButton className="fx-btn fx-btn--primary">Sign in to see your activity</AuthButton></div>;
   const list = notes.data?.notifications ?? [];
   return (
     <div className="fx-page fx-page--narrow">

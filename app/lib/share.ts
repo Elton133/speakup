@@ -12,7 +12,7 @@ export async function shareStoryCard(postId: string): Promise<"shared" | "downlo
     if (!res.ok) return "failed";
     const blob = await res.blob();
     const file = new File([blob], `forooms-${postId}.jpg`, { type: blob.type || "image/jpeg" });
-    const link = `${location.origin}/post/${postId}`;
+    const link = `${location.origin}/post/${postId}?via=share`;
     // Phones and tablets: the share sheet. Computers: a download, which is
     // what people want there (and desktop share sheets rarely reach Stories).
     const touch = window.matchMedia("(pointer: coarse)").matches;

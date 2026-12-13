@@ -54,10 +54,60 @@ export const setAgeSchema = withAgeRules(
   z.object({ birthYear: birthYearSchema, parentEmail: z.email("Enter a valid email.").nullish() }),
 );
 
-export const loginSchema = z.object({
-  email: z.email("Enter a valid email."),
-  password: z.string().min(1, "Enter your password."),
+/**
+ * Password log-in. `identifier` is an email, a phone number or an @handle;
+ * `email` is still accepted from older app versions.
+ */
+export const loginSchema = z
+  .object({
+    identifier: z.string().trim().min(1, "Enter your phone, email or username.").max(200).optional(),
+    email: z.string().trim().max(200).optional(),
+    password: z.string().min(1, "Enter your password."),
+  })
+  .transform((v) => ({ identifier: (v.identifier ?? v.email ?? "").trim(), password: v.password }))
+  .refine((v) => v.identifier.length > 0, { message: "Enter your phone, email or username.", path: ["identifier"] });
+
+/* ------------------------------------------------- one-time codes ---- */
+
+const channel = z.enum(["sms", "email"]);
+
+export const otpSendSchema = z.object({
+  channel,
+  /** A phone number (any common Ghana format) or an email address. */
+  to: z.string().trim().min(3).max(200),
 });
+
+export const otpVerifySchema = z.object({
+  channel,
+  to: z.string().trim().min(3).max(200),
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code."),
+});
+
+/** YYYY-MM-DD, a real date, between 4 and 120 years ago. */
+export const birthDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter your birthday.")
+  .refine((v) => {
+    const d = new Date(`${v}T00:00:00Z`);
+    const year = Number(v.slice(0, 4));
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && year >= thisYear - 120 && year <= thisYear - 4;
+  }, "Enter your birthday.");
+
+/** Finishing a sign-up after a verified code. */
+export const otpCompleteSchema = z
+  .object({
+    ticket: z.string().min(10),
+    displayName: z.string().trim().min(1, "Enter a name.").max(40),
+    handle,
+    birthDate: birthDateSchema,
+    parentEmail: z.email("Enter a valid email.").nullish(),
+    /** Optional: people can always log in with a code instead. */
+    password: password.optional(),
+  })
+  .superRefine((v, ctx) => {
+    const youngest = thisYear - Number(v.birthDate.slice(0, 4)) - 1;
+    if (youngest < 13 && !v.parentEmail) ctx.addIssue({ code: "custom", path: ["parentEmail"], message: "A parent or guardian's email is needed." });
+  });
 
 export const refreshSchema = z.object({ refreshToken: z.string().min(1) });
 

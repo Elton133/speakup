@@ -5,6 +5,7 @@ import { useSession } from "../../lib/forooms-api";
 import { useFollowingFeed } from "../../lib/queries";
 import { Feed } from "../_ui/feed";
 import { TopicBar } from "../_ui/topic-bar";
+import { AuthButton } from "../_ui/auth-button";
 
 /** People you follow, newest first. No ranking: always the plain alternative. */
 export default function FollowingPage() {
@@ -14,7 +15,7 @@ export default function FollowingPage() {
     return (
       <div className="fx-feed fx-feed--center">
         <h2>See posts from people you follow.</h2>
-        <Link className="fx-btn fx-btn--primary" href="/signin">Sign in</Link>
+        <AuthButton className="fx-btn fx-btn--primary">Sign in</AuthButton>
       </div>
     );
   }

@@ -12,6 +12,7 @@ import { CompassIcon, ForumIcon, SearchIcon, UserIcon } from "./icons";
 import { useAuthPrompt } from "./providers";
 import { SidebarExtras } from "./sidebar-extras";
 import { Brand } from "../../components/brand";
+import { AuthButton } from "./auth-button";
 
 /**
  * The left navigation, as on short-video sites: wordmark, search, the main
@@ -87,9 +88,9 @@ export function Sidebar() {
       {session.status === "signedOut" ? (
         <div className="fx-side__cta">
           <p className="fx-muted">Sign in to follow people, like posts and join forums.</p>
-          <Link className="fx-btn fx-btn--primary fx-btn--block" href="/signin">
+          <AuthButton className="fx-btn fx-btn--primary fx-btn--block">
             Sign in
-          </Link>
+          </AuthButton>
         </div>
       ) : null}
 

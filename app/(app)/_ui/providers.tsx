@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createContext, use, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { bootstrap, useSession } from "../../lib/forooms-api";
+import { createContext, use, useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { api, bootstrap, useSession, type Me } from "../../lib/forooms-api";
+import { AuthFlow, type AuthMode } from "../../components/auth/auth-flow";
+import { destinationFor } from "../../components/auth/social-buttons";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { CloseIcon } from "./icons";
 import { ToastProvider, spring } from "./motion";
@@ -12,16 +13,18 @@ import { refreshPushSubscription } from "../../lib/web-push";
 
 /**
  * App-wide state for the web app: the data cache, the restored session, and
- * the "sign in to do that" prompt any action can raise.
+ * the log in / sign up modal any action can open ("Sign in to follow Ada").
  */
-const AuthPromptContext = createContext<(reason?: string) => void>(() => undefined);
+const AuthPromptContext = createContext<(reason?: string, mode?: AuthMode) => void>(() => undefined);
 export const useAuthPrompt = () => use(AuthPromptContext);
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } } }),
   );
-  const [reason, setReason] = useState<string | null>(null);
+  const [auth, setAuth] = useState<{ reason: string | null; mode: AuthMode } | null>(null);
+  // Stable, so pages can open it from an effect without looping.
+  const openAuth = useCallback((r?: string, mode: AuthMode = "login") => setAuth({ reason: r ?? null, mode }), []);
 
   useEffect(() => {
     void bootstrap();
@@ -30,11 +33,40 @@ export function Providers({ children }: { children: React.ReactNode }) {
   // Google and Apple sign-ups have no birth year yet, and the kids rules need
   // one, so they finish that step before using the app.
   const router = useRouter();
+  const pathname = usePathname();
   const session = useSession();
+  // /signin and /signup are the same modal over the feed; closing it there goes home.
+  const onAuthPage = pathname === "/signin" || pathname === "/signup";
+  function closeAuth() {
+    setAuth(null);
+    if (onAuthPage) router.replace("/");
+  }
+  function afterSignIn(user: Me) {
+    setAuth(null);
+    if (user.needsAge) router.push("/complete-profile");
+    else if (onAuthPage) router.replace(destinationFor(user));
+  }
+  useEffect(() => {
+    if (!auth) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeAuth();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
   const needsAge = Boolean(session.user?.needsAge);
   useEffect(() => {
-    if (needsAge) router.replace("/signup/finish");
+    if (needsAge) router.replace("/complete-profile");
   }, [needsAge, router]);
+
+  // Someone arriving from a push notification or a shared link: counted once
+  // for the team's growth numbers, then the tag is tidied out of the address.
+  useEffect(() => {
+    const url = new URL(location.href);
+    const via = url.searchParams.get("via");
+    if (via !== "push" && via !== "share") return;
+    void api("/metrics/arrival", { method: "POST", json: { via } }).catch(() => undefined);
+    url.searchParams.delete("via");
+    history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  }, []);
 
   // Browsers rotate push subscriptions now and then; keep the API's copy fresh.
   const signedIn = session.status === "signedIn";
@@ -47,44 +79,36 @@ export function Providers({ children }: { children: React.ReactNode }) {
       {/* "user": every animation follows the system's reduce-motion setting. */}
       <MotionConfig reducedMotion="user">
       <ToastProvider>
-      <AuthPromptContext value={(r) => setReason(r ?? "Sign in to join the conversation.")}>
+      <AuthPromptContext value={openAuth}>
         {children}
         <AnimatePresence>
-        {reason ? (
-          <motion.div
-            key="auth"
-            className="fx-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Sign in"
-            onClick={() => setReason(null)}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
+          {auth ? (
             <motion.div
-              className="fx-modal__card"
-              onClick={(e) => e.stopPropagation()}
-              initial={{ opacity: 0, y: 30, scale: 0.94 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 16, scale: 0.97 }}
-              transition={spring}
+              key="auth"
+              className="au-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-label={auth.mode === "login" ? "Log in" : "Sign up"}
+              onClick={closeAuth}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
             >
-              <button className="fx-icon-btn fx-modal__close" aria-label="Close" onClick={() => setReason(null)}>
-                <CloseIcon />
-              </button>
-              <p className="fx-wordmark fx-wordmark--lg">forooms</p>
-              <h2>{reason}</h2>
-              <p className="fx-muted">Follow people and topics, like and save posts, and talk in forums.</p>
-              <Link className="fx-btn fx-btn--primary fx-btn--block" href="/signup" onClick={() => setReason(null)}>
-                Create an account
-              </Link>
-              <Link className="fx-btn fx-btn--block" href="/signin" onClick={() => setReason(null)}>
-                Sign in
-              </Link>
+              <motion.div
+                className="au-card"
+                onClick={(e) => e.stopPropagation()}
+                initial={{ opacity: 0, y: 24, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 12, scale: 0.98 }}
+                transition={spring}
+              >
+                <button className="au-close" aria-label="Close" onClick={closeAuth}>
+                  <CloseIcon />
+                </button>
+                <AuthFlow key={`${auth.mode}:${auth.reason ?? ""}`} initialMode={auth.mode} reason={auth.reason} onDone={afterSignIn} />
+              </motion.div>
             </motion.div>
-          </motion.div>
-        ) : null}
+          ) : null}
         </AnimatePresence>
       </AuthPromptContext>
       </ToastProvider>

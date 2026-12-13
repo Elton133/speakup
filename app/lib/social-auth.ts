@@ -52,13 +52,13 @@ declare global {
  * Renders Google's own button into `el` (their branding rules require it for
  * the ID-token flow) and calls `onToken` with the ID token after sign-in.
  */
-export async function mountGoogleButton(el: HTMLElement, opts: { text: "signin_with" | "signup_with" | "continue_with"; onToken: (idToken: string) => void }) {
+export async function mountGoogleButton(el: HTMLElement, opts: { text: "signin_with" | "signup_with" | "continue_with"; theme?: "outline" | "filled_black"; onToken: (idToken: string) => void }) {
   await loadScript("https://accounts.google.com/gsi/client");
   const id = window.google?.accounts.id;
   if (!id) throw new Error("Google sign-in didn't load.");
   id.initialize({ client_id: GOOGLE_CLIENT_ID, ux_mode: "popup", itp_support: true, callback: (r) => r.credential && opts.onToken(r.credential) });
   el.replaceChildren();
-  id.renderButton(el, { type: "standard", theme: "outline", size: "large", shape: "pill", text: opts.text, logo_alignment: "center", width: Math.min(400, Math.round(el.clientWidth) || 360) });
+  id.renderButton(el, { type: "standard", theme: opts.theme ?? "outline", size: "large", shape: "pill", text: opts.text, logo_alignment: "center", width: Math.min(400, Math.round(el.clientWidth) || 360) });
 }
 
 /* --------------------------------------------------------------- Apple ---- */

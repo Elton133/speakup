@@ -6,6 +6,7 @@ import { useState } from "react";
 import { api, signOut, useSession } from "../../lib/forooms-api";
 import { Brand } from "../../components/brand";
 import { PushToggle } from "../_ui/push-toggle";
+import { AuthButton } from "../_ui/auth-button";
 
 /** More: feed controls, account, and the pages about Forooms. */
 export default function SettingsPage() {
@@ -79,8 +80,8 @@ export default function SettingsPage() {
         </>
       ) : (
         <div className="fx-row" style={{ justifyContent: "flex-start" }}>
-          <Link className="fx-btn fx-btn--primary" href="/signin">Sign in</Link>
-          <Link className="fx-btn" href="/signup">Create an account</Link>
+          <AuthButton className="fx-btn fx-btn--primary">Sign in</AuthButton>
+          <AuthButton mode="signup" className="fx-btn">Create an account</AuthButton>
         </div>
       )}
       <h2>About</h2>

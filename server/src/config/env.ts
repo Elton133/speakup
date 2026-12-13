@@ -124,6 +124,15 @@ const Env = z.object({
    */
   VAPID_PUBLIC_KEY: z.string().default(""),
   VAPID_PRIVATE_KEY: z.string().default(""),
+  /**
+   * Text messages (phone sign-in codes). "moolre" sends through Moolre
+   * (Ghana) and needs MOOLRE_API_KEY (the SMS "VAS key") and an approved
+   * MOOLRE_SENDER_ID (at most 11 characters). Unset: codes are printed in the
+   * log in development and phone sign-in is off in production.
+   */
+  SMS_PROVIDER: z.enum(["", "moolre"]).default(""),
+  MOOLRE_API_KEY: z.string().default(""),
+  MOOLRE_SENDER_ID: z.string().max(11).default(""),
   /** A contact for push services: mailto: or https: address. */
   VAPID_SUBJECT: z.string().default("https://www.forooms.co"),
 });
