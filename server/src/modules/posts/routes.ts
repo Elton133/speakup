@@ -13,7 +13,7 @@ import { findByHandle } from "../users/profile.ts";
 import { serializePost, serializePosts } from "./serialize.ts";
 import { recordSignal } from "../feed/signals.ts";
 import { MEANINGFUL_REPLY_BONUS, isMeaningful } from "../feed/score.ts";
-import { screen } from "../../lib/safety.ts";
+import { screenAfterPublish } from "../../lib/safety.ts";
 import { isOwnMediaUrl, resolveStreamMedia } from "../media/routes.ts";
 import { forYouPage } from "../feed/routes.ts";
 import type { InteractionType } from "../../models/interaction.ts";
@@ -95,9 +95,9 @@ postsRouter.post(
       rootId = parent.rootId ?? parent._id;
     }
 
-    // Screened before saving: a block throws with a reason the author sees; a
-    // hold saves the post hidden and opens a review case.
-    const check = await screen([input.body, input.topic, ...(input.pollOptions ?? [])].filter(Boolean).join("\n"), {
+    // Published at once and checked against the guidelines right after
+    // (lib/safety.ts): a post that breaks them is taken down and its author told.
+    const check = await screenAfterPublish([input.body, input.topic, ...(input.pollOptions ?? [])].filter(Boolean).join("\n"), {
       kind: parentId ? "reply" : "post",
       authorId: viewerId,
       youthAudience: true,

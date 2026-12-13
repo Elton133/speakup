@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { env, isProd } from "../config/env.ts";
+import { env } from "../config/env.ts";
 import { logger } from "./logger.ts";
 
 /**
@@ -67,7 +67,7 @@ const Verdict = z.object({
   reason_for_author: z.string(),
 });
 
-const SYSTEM = `You moderate a social app for people of every age, including teens, built around honest conversation about faith, culture and life.
+const SYSTEM = `You moderate Forooms, a social app for people of every age, including teens, built around honest conversation across twenty topics: faith, politics, relationships, family, money, culture, health, technology, work, society and more.
 
 Decide for each piece of text:
 - "allow": fine to publish.
@@ -76,7 +76,7 @@ Decide for each piece of text:
 
 Block: harassment or bullying of a person; hate against a group; sexual content of any kind; anything sexualising minors; threats or glorified violence; encouragement or instructions for self-harm or suicide; attempts to move someone to private chat, ask their age/location/photos, or otherwise groom; sharing someone's phone, address, school or other personal details; spam, scams, selling.
 
-Always allow (do not hold): doubt, disagreement, criticism of churches or leaders, anger at God, questions about sexuality or identity asked honestly, describing struggles with mental health, grief, addiction or abuse, and strong opinions about culture. Honest struggle is the point of the app.
+Always allow (do not hold): doubt, disagreement, criticism of religions, churches, governments or leaders, anger at God, political opinions argued in good faith, questions about sexuality or identity asked honestly, describing struggles with mental health, grief, addiction or abuse, and strong opinions about culture. Honest struggle is the point of the app.
 
 "crisis" is true when the writer seems to be at risk themselves (suicidal thoughts, self-harm, abuse happening now), even if the decision is "allow" — the app will show them support resources.
 
@@ -91,27 +91,21 @@ function claude() {
 }
 
 /** When the check cannot run: allow in development, hold in production. */
+/**
+ * When the model can't run (no key yet, an outage), content is allowed: Forooms
+ * publishes first and checks after, so nothing waits on a person. The quick
+ * rules below still apply, and reports remain the safety net.
+ */
 function fallback(why: string): ModerationResult {
-  if (!isProd) {
-    if (!warned) {
-      logger.warn(`moderation is off (${why}); allowing content in development`);
-      warned = true;
-    }
-    return { decision: "allow", categories: [], crisis: false, by: "fallback" };
+  if (!warned) {
+    logger.warn(`moderation is off (${why}); publishing without the guidelines check`);
+    warned = true;
   }
-  if (env.MODERATION_UNAVAILABLE === "allow") {
-    if (!warned) {
-      logger.warn(`moderation is off (${why}); MODERATION_UNAVAILABLE=allow, publishing without review`);
-      warned = true;
-    }
-    return { decision: "allow", categories: [], crisis: false, by: "fallback" };
-  }
-  logger.error({ why }, "moderation unavailable; holding content for review");
-  return { decision: "hold", categories: [], crisis: false, by: "fallback" };
+  return { decision: "allow", categories: [], crisis: false, by: "fallback" };
 }
 
 /** Cheap checks that need no model: contact details aimed at moving people off-platform. */
-function rules(text: string): ModerationResult | null {
+export function rules(text: string): ModerationResult | null {
   const phone = /(?:\+?\d[\s-.]?){9,}/;
   const handles = /\b(snap(chat)?|whats\s?app|telegram|kik|insta(gram)?)\s*[:@]?\s*@?[a-z0-9_.]{3,}/i;
   if (phone.test(text) || handles.test(text)) {

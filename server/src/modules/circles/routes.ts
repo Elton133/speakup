@@ -5,7 +5,7 @@ import rateLimit from "../../lib/rate-limit.ts";
 import { handler } from "../../lib/async-handler.ts";
 import { requireAuth } from "../../middleware/auth.ts";
 import { badRequest, forbidden, notFound } from "../../lib/errors.ts";
-import { screen } from "../../lib/safety.ts";
+import { screen, screenAfterPublish } from "../../lib/safety.ts";
 import { notify } from "../../lib/notify.ts";
 import { emitTo, registerRoomCheck } from "../../lib/realtime.ts";
 import { FollowModel } from "../../models/follow.ts";
@@ -362,7 +362,7 @@ circlesRouter.post(
     const circle = await liveCircle(id);
     await requireMember(id, req.userId!);
     const { body } = z.object({ body: z.string().trim().min(1).max(2000) }).parse(req.body);
-    const check = await screen(body, { kind: "message", authorId: req.userId!, youthAudience: true });
+    const check = await screenAfterPublish(body, { kind: "message", authorId: req.userId!, youthAudience: true });
     const message = await CircleMessageModel.create({ circleId: id, authorId: req.userId, body, status: check.status });
     await check.afterSave("circle_message", message._id);
     const me = await UserModel.findById(req.userId);
