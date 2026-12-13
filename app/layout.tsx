@@ -13,6 +13,10 @@ const dmSans = DM_Sans({
 const wordmark = Titan_One({ weight: "400", subsets: ["latin"], variable: "--font-wordmark", display: "swap" });
 
 export const metadata: Metadata = {
+  // Link previews need absolute URLs for their images.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.forooms.co"),
+  openGraph: { siteName: "Forooms", type: "website" },
+  twitter: { card: "summary_large_image" },
   title: {
     default: "Forooms",
     template: "%s · Forooms",
