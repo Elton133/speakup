@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/forooms-api";
 import { useForums } from "../../lib/queries";
 import type { Forum } from "../../lib/types";
+import { Avatar, compact } from "../_ui/post-bits";
 
 type Category = { id: string; name: string; description: string; color: string };
 
@@ -26,18 +27,46 @@ export default function ForumsPage() {
       </div>
       {forums.isPending ? <div className="fx-spinner" /> : null}
       {forums.data && !forums.data.length ? <p className="fx-muted">No forums here yet. Forums can be started from the app.</p> : null}
-      <div className="fx-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}>
+      <div className="fx-forums">
         {forums.data?.map((f: Forum) => (
-          <Link key={f.id} href={`/forums/${f.id}`} className="fx-forum-card" style={{ ["--c" as string]: f.color }}>
-            <h3>{f.name}</h3>
-            {f.description ? <p>{f.description}</p> : null}
-            <span className="fx-muted" style={{ fontSize: 13 }}>
-              {f.memberCount} member{f.memberCount === 1 ? "" : "s"} · {f.channels.length} room{f.channels.length === 1 ? "" : "s"}
-              {f.activeNow ? <span className="fx-live"> · {f.activeNow} here now</span> : null}
-            </span>
-          </Link>
+          <ForumCard key={f.id} forum={f} />
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * A forum at a glance: its colour as a badge with its initial, who leads it,
+ * what it's about, and whether anyone is in there right now.
+ */
+function ForumCard({ forum: f }: { forum: Forum }) {
+  const leads = f.moderators.slice(0, 3);
+  const owner = f.moderators.find((m) => m.role === "owner") ?? f.moderators[0];
+  return (
+    <Link href={`/forums/${f.id}`} className="fx-forumcard" style={{ ["--c" as string]: f.color }}>
+      <div className="fx-forumcard__head">
+        <span className="fx-forumcard__badge" aria-hidden>{f.name.trim().charAt(0).toLowerCase()}</span>
+        <div className="fx-forumcard__title">
+          <h3>{f.name}</h3>
+          {owner ? <span>led by {owner.displayName}</span> : null}
+        </div>
+        {f.viewerRole ? <span className="fx-forumcard__joined">Joined</span> : null}
+      </div>
+      {f.description ? <p className="fx-forumcard__about">{f.description}</p> : null}
+      <div className="fx-forumcard__foot">
+        {leads.length ? (
+          <span className="fx-forumcard__faces" aria-hidden>
+            {leads.map((m) => (
+              <Avatar key={m.id} author={m} size={22} />
+            ))}
+          </span>
+        ) : null}
+        <span>
+          {compact(f.memberCount)} member{f.memberCount === 1 ? "" : "s"} · {f.channels.length} room{f.channels.length === 1 ? "" : "s"}
+        </span>
+        {f.activeNow ? <span className="fx-forumcard__live">{f.activeNow} here now</span> : null}
+      </div>
+    </Link>
   );
 }

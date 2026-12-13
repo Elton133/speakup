@@ -45,12 +45,13 @@ function membersLabel(count: number) {
   return `${formatCount(count)} ${count === 1 ? "member" : "members"}`;
 }
 
-/** A soft wash of the forum's colour: solid base, lighter glow, darker foot. */
-function CoverBand({ color, height }: { color: string; height: number }) {
+/** A forum's colour as a rounded badge with its initial in the wordmark font. */
+function ForumBadge({ color, name, size }: { color: string; name: string; size: number }) {
   return (
-    <View style={{ height, backgroundColor: color, overflow: "hidden" }}>
-      <View style={[styles.glow, { width: height * 2.2, height: height * 2.2, borderRadius: height * 1.1 }]} />
-      <View style={styles.foot} />
+    <View style={[styles.forumBadge, { width: size, height: size, borderRadius: size * 0.3, backgroundColor: color }]}>
+      <Text maxFontSizeMultiplier={1} style={[styles.forumBadgeText, { fontSize: size * 0.52 }]}>
+        {name.trim().charAt(0).toLowerCase()}
+      </Text>
     </View>
   );
 }
@@ -109,8 +110,8 @@ function MyForumCard({ forum }: { forum: Forum }) {
       onPress={() => router.push({ pathname: "/forum/[id]", params: { id: forum.id } })}
       style={({ pressed }) => [styles.mine, pressed && { opacity: 0.8 }]}
     >
-      <CoverBand color={forum.color} height={44} />
       <View style={styles.mineBody}>
+        <ForumBadge color={forum.color} name={forum.name} size={34} />
         <Text numberOfLines={2} style={styles.mineName}>
           {forum.name}
         </Text>
@@ -133,8 +134,9 @@ function MyForumCard({ forum }: { forum: Forum }) {
 
 function ForumCard({ forum, categoryName }: { forum: Forum; categoryName?: string }) {
   const leaders = forum.moderators.slice(0, 3);
-  const badge =
-    forum.viewerRole === "owner" ? "You lead this" : forum.viewerRole === "moderator" ? "Moderator" : null;
+  const role =
+    forum.viewerRole === "owner" ? "You lead this" : forum.viewerRole === "moderator" ? "Moderator" : forum.viewerRole ? "Joined" : null;
+  const owner = forum.moderators.find((m) => m.role === "owner") ?? forum.moderators[0];
   return (
     <Pressable
       accessibilityRole="button"
@@ -142,23 +144,25 @@ function ForumCard({ forum, categoryName }: { forum: Forum; categoryName?: strin
       onPress={() => router.push({ pathname: "/forum/[id]", params: { id: forum.id } })}
       style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
     >
-      <CoverBand color={forum.color} height={76} />
-      {badge ? (
-        <View style={styles.badge}>
-          <Text maxFontSizeMultiplier={1.3} style={styles.badgeText}>
-            {badge}
-          </Text>
-        </View>
-      ) : null}
       <View style={styles.cardBody}>
-        {categoryName ? (
-          <Text numberOfLines={1} style={styles.meta}>
-            {categoryName}
-          </Text>
-        ) : null}
-        <Text numberOfLines={2} style={styles.cardName}>
-          {forum.name}
-        </Text>
+        <View style={styles.cardHead}>
+          <ForumBadge color={forum.color} name={forum.name} size={48} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text numberOfLines={2} style={styles.cardName}>
+              {forum.name}
+            </Text>
+            <Text numberOfLines={1} style={styles.meta}>
+              {[categoryName, owner ? `led by ${owner.displayName}` : null].filter(Boolean).join(" · ")}
+            </Text>
+          </View>
+          {role ? (
+            <View style={styles.rolePill}>
+              <Text maxFontSizeMultiplier={1.3} style={styles.rolePillText}>
+                {role}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         {forum.description ? (
           <Text numberOfLines={2} style={styles.cardDescription}>
             {forum.description}
@@ -166,10 +170,8 @@ function ForumCard({ forum, categoryName }: { forum: Forum; categoryName?: strin
         ) : null}
         <LiveCount count={forum.activeNow} style={{ marginTop: 2 }} />
         <View style={styles.cardFoot}>
-          <Text style={styles.meta}>{membersLabel(forum.memberCount)}</Text>
           {leaders.length ? (
             <View style={styles.leaders}>
-              <Text style={styles.meta}>Led by</Text>
               <View style={{ flexDirection: "row" }}>
                 {leaders.map((person, i) => (
                   <View key={person.id} style={[styles.stacked, i > 0 && { marginLeft: -8 }]}>
@@ -182,8 +184,11 @@ function ForumCard({ forum, categoryName }: { forum: Forum; categoryName?: strin
                   </View>
                 ))}
               </View>
+              <Text style={styles.meta}>{membersLabel(forum.memberCount)}</Text>
             </View>
-          ) : null}
+          ) : (
+            <Text style={styles.meta}>{membersLabel(forum.memberCount)}</Text>
+          )}
         </View>
       </View>
     </Pressable>
@@ -646,7 +651,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: pin.card,
   },
-  mineBody: { padding: 12, gap: 4, minHeight: 78 },
+  mineBody: { padding: 12, gap: 6, minHeight: 112 },
   mineName: { color: pin.text, fontSize: 15, fontWeight: "600", lineHeight: 20 },
   meta: { color: pin.muted, fontSize: 13 },
   glow: {
@@ -655,41 +660,37 @@ const styles = StyleSheet.create({
     right: -30,
     backgroundColor: "rgba(255,255,255,0.18)",
   },
-  foot: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: "45%",
-    backgroundColor: "rgba(0,0,0,0.18)",
-  },
+  forumBadge: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },
+  forumBadgeText: { color: "#fff", fontFamily: "TitanOne", includeFontPadding: false },
   card: {
-    borderRadius: 24,
+    borderRadius: 22,
     borderCurve: "continuous",
     overflow: "hidden",
     backgroundColor: pin.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.08)",
   },
-  badge: {
-    position: "absolute",
-    top: 12,
-    left: 12,
+  cardHead: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 2 },
+  rolePill: {
+    alignSelf: "flex-start",
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 10,
-    borderCurve: "continuous",
-    backgroundColor: "rgba(0,0,0,0.45)",
+    borderRadius: 999,
+    backgroundColor: "rgba(236,88,0,0.14)",
   },
-  badgeText: { color: pin.text, fontSize: 12, fontWeight: "600" },
-  cardBody: { padding: 16, gap: 6 },
+  rolePillText: { color: "#EC5800", fontSize: 12, fontWeight: "700" },
+  cardBody: { padding: 16, gap: 8 },
   cardName: { color: pin.text, fontSize: 18, fontWeight: "600", lineHeight: 23 },
   cardDescription: { color: pin.text, opacity: 0.85, fontSize: 15, lineHeight: 21 },
   cardFoot: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     flexWrap: "wrap",
     gap: 8,
-    marginTop: 6,
+    marginTop: 4,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(255,255,255,0.08)",
   },
   leaders: { flexDirection: "row", alignItems: "center", gap: 8 },
   stacked: { borderRadius: 14, borderWidth: 2, borderColor: pin.card },

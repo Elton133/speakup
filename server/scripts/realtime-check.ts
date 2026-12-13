@@ -29,7 +29,7 @@ async function register(name: string) {
 
 const listener = await register("lia");
 const speaker = await register("sam");
-const forum = (await call("POST", "/forums", listener, { name: `Live test ${run}`, categoryId: "culture" })).body.forum;
+const forum = (await call("POST", "/forums", listener, { name: `Live test ${run}`, categoryId: "technology" })).body.forum;
 await call("POST", `/forums/${forum.id}/membership`, speaker);
 const room = `channel:${forum.id}:${forum.channels[0].id}`;
 

@@ -1,6 +1,7 @@
 import dns from "node:dns";
 import mongoose from "mongoose";
 import { env } from "../config/env.ts";
+import { migrateForumCategories } from "../models/forum.ts";
 
 export async function connectMongo() {
   // Some home and office routers can't answer the DNS SRV lookups that
@@ -34,6 +35,7 @@ export async function connectMongo() {
   // already exist.
   if (env.NODE_ENV !== "production") await mongoose.syncIndexes();
   else await Promise.all(Object.values(mongoose.models).map((m) => m.createIndexes()));
+  await migrateForumCategories();
   return mongoose.connection;
 }
 
