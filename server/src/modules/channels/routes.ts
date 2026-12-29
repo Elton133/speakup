@@ -20,7 +20,7 @@ import {
   type BroadcastDoc,
 } from "../../models/channel.ts";
 import { REACTION_TYPES } from "../../models/reaction.ts";
-import { isOwnMediaUrl } from "../media/routes.ts";
+import { deleteReplacedImage, isOwnImageUpload, isOwnMediaUrl } from "../media/routes.ts";
 import { registerTarget } from "../reports/targets.ts";
 
 /**
@@ -214,6 +214,39 @@ channelsRouter.get(
   optionalAuth,
   handler(async (req, res) => {
     const c = await liveChannel(oid(req.params.id));
+    const [channel] = await serializeChannels([c], req.userId);
+    res.json({ channel });
+  }),
+);
+
+/* -------------------------------------------------------------- images ---- */
+
+/**
+ * PATCH /channels/:id { avatarUrl?, coverUrl? } → { channel }. The owner and
+ * admins set the channel's profile photo and cover; null removes one.
+ */
+channelsRouter.patch(
+  "/:id",
+  requireAuth,
+  handler(async (req, res) => {
+    const c = await liveChannel(oid(req.params.id));
+    if (!canPostTo(c, req.userId)) throw forbidden("Only the channel's owner and admins can change its photos.");
+    const input = z
+  .object({
+    avatarUrl: z.string().url().nullable().optional(),
+    coverUrl: z.string().url().nullable().optional(),
+  })
+  .refine((v) => v.avatarUrl !== undefined || v.coverUrl !== undefined, "Nothing to change.").parse(req.body);
+    for (const [field, purpose] of [["avatarUrl", "avatar"], ["coverUrl", "cover"]] as const) {
+      const url = input[field];
+      if (url && !isOwnImageUpload(url, req.userId!, purpose)) throw badRequest("Upload the photo from the app first.");
+    }
+    const previous = { avatarUrl: c.avatarUrl, coverUrl: c.coverUrl };
+    if (input.avatarUrl !== undefined) c.avatarUrl = input.avatarUrl;
+    if (input.coverUrl !== undefined) c.coverUrl = input.coverUrl;
+    await c.save();
+    if (input.avatarUrl !== undefined && previous.avatarUrl !== c.avatarUrl) void deleteReplacedImage(previous.avatarUrl);
+    if (input.coverUrl !== undefined && previous.coverUrl !== c.coverUrl) void deleteReplacedImage(previous.coverUrl);
     const [channel] = await serializeChannels([c], req.userId);
     res.json({ channel });
   }),

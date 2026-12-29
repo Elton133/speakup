@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { IdentityModel } from "../../models/identity.ts";
 import { UserModel, type UserDoc } from "../../models/user.ts";
+import { welcomeNewMember } from "../../lib/welcome.ts";
 import type { ProviderProfile } from "./oauth.ts";
 
 /** `Ama Owusu` -> `amaowusu`. Falls back when a name is absent or all symbols. */
@@ -26,13 +27,15 @@ async function createWithUniqueHandle(fields: {
     const suffix = attempt === 0 ? "" : randomBytes(3).toString("hex");
     const handle = `${fields.seed}${suffix}`.slice(0, 24);
     try {
-      return await UserModel.create({
+      const user = await UserModel.create({
         email: fields.email,
         handle,
         handleDisplay: handle,
         displayName: fields.displayName,
         passwordHash: null,
       });
+      void welcomeNewMember(user);
+      return user;
     } catch (err) {
       const dup = (err as { code?: number }).code === 11000;
       const emailClash = dup && String(err).includes("email");

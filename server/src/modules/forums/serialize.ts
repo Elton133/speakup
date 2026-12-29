@@ -65,6 +65,7 @@ export async function serializeForums(forums: ForumDoc[], viewerId?: string) {
         name: f.name,
         description: f.description,
         color,
+        avatarUrl: f.avatarUrl ?? null,
         coverUrl: f.coverUrl ?? null,
         memberCount: f.memberCount,
         moderators,

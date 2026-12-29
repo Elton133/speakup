@@ -14,6 +14,13 @@ import { assertKidsSignupOpen, requestParentConsent } from "../kids/consent.ts";
 import { SessionModel } from "../../models/session.ts";
 import { PostModel, topicKeyOf } from "../../models/post.ts";
 import { MutedTopicModel } from "../../models/safety.ts";
+import { IdentityModel } from "../../models/identity.ts";
+import { PushTokenModel, WebPushModel } from "../../models/notification.ts";
+import { TasteModel } from "../../models/taste.ts";
+import { InteractionModel } from "../../models/interaction.ts";
+import { FeedSessionModel } from "../../models/feed-session.ts";
+import { SaveModel } from "../../models/like.ts";
+import { PasswordResetModel } from "../../models/password-reset.ts";
 
 /**
  * A person's own safety controls. Mounted under /users.
@@ -170,9 +177,11 @@ safetyRouter.get(
 /* ------------------------------------------------------- delete account ---- */
 
 /**
- * Deletes the account. The profile is anonymised and every session revoked at
- * once; posts are soft-deleted so threads keep their shape ("deleted post")
- * and moderation records stay intact, as the law allows for safety records.
+ * Deletes the account. Personal details (name, contact, birthday, parent
+ * details, interests) are erased, linked Google/Apple sign-ins removed, push
+ * devices forgotten and every session revoked at once. Posts are soft-deleted
+ * so threads keep their shape ("deleted post"). Reports and moderation records
+ * stay, as the law (and Apple's rules) allow for safety records.
  */
 safetyRouter.delete(
   "/me",
@@ -195,9 +204,25 @@ safetyRouter.delete(
             handle: `deleted-${id}`,
             handleDisplay: `deleted-${id}`,
             email: `deleted-${id}@deleted.invalid`,
+            phone: null,
+            phoneVerifiedAt: null,
+            emailVerifiedAt: null,
+            birthDate: null,
+            birthYear: null,
+            parentEmail: null,
+            "parentConsent.tokenHash": null,
+            interests: [],
           },
         },
       ),
+      IdentityModel.deleteMany({ userId: id }),
+      PushTokenModel.deleteMany({ userId: id }),
+      WebPushModel.deleteMany({ userId: id }),
+      SaveModel.deleteMany({ userId: id }),
+      PasswordResetModel.deleteMany({ userId: id }),
+      TasteModel.deleteOne({ subject: `u:${req.userId}` }),
+      InteractionModel.deleteMany({ subject: `u:${req.userId}`, type: trusted({ $ne: "report" }) }),
+      FeedSessionModel.deleteMany({ subject: `u:${req.userId}` }),
       SessionModel.updateMany({ userId: id, revokedAt: null }, { $set: { revokedAt: now } }),
       PostModel.updateMany({ authorId: id, deletedAt: null }, { $set: { deletedAt: now } }),
       FollowModel.deleteMany({ $or: [{ followerId: id }, { followeeId: id }] }),

@@ -11,6 +11,7 @@ import { emitTo, registerRoomCheck } from "../../lib/realtime.ts";
 import { FollowModel } from "../../models/follow.ts";
 import { isBlockedEitherWay } from "../../models/block.ts";
 import { UserModel, isMinor, publicUser } from "../../models/user.ts";
+import { TEAM_EMAIL } from "../../lib/welcome.ts";
 import { RoomMessageModel, RoomModel, type RoomDoc } from "../../models/room.ts";
 import { registerTarget } from "../reports/targets.ts";
 
@@ -45,10 +46,12 @@ async function assertCanMessage(from: string, to: string) {
   if (from === to) throw badRequest("That's you.");
   const [sender, recipient] = await Promise.all([
     UserModel.findById(from).select("birthYear").lean(),
-    UserModel.findOne({ _id: to, deletedAt: null }).select("birthYear").lean(),
+    UserModel.findOne({ _id: to, deletedAt: null }).select("birthYear email").lean(),
   ]);
   if (!recipient) throw notFound("That account isn't on Forooms any more.");
   if (await isBlockedEitherWay(from, to)) throw forbidden("You can't message this person.");
+  // Anyone can always write back to the Forooms team.
+  if (recipient.email === TEAM_EMAIL) return;
   const [theyFollowMe, iFollowThem] = await Promise.all([
     FollowModel.exists({ followerId: to, followeeId: from }),
     FollowModel.exists({ followerId: from, followeeId: to }),

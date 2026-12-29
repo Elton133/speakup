@@ -38,6 +38,7 @@ const forumSchema = new Schema(
     categoryId: { type: String, enum: [...CATEGORY_IDS, ...Object.keys(LEGACY_CATEGORIES)], required: true },
     name: { type: String, required: true, trim: true, maxlength: 60 },
     description: { type: String, default: "", trim: true, maxlength: 280 },
+    avatarUrl: { type: String, default: null },
     coverUrl: { type: String, default: null },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     memberCount: { type: Number, default: 0, min: 0 },

@@ -44,7 +44,7 @@ const Env = z.object({
    * mail client linkifies a custom scheme — many do not. Point this at a real
    * https page before launch and the flow needs no code change.
    */
-  PASSWORD_RESET_URL_BASE: z.string().default("speakup://reset-password"),
+  PASSWORD_RESET_URL_BASE: z.string().default("forooms://reset-password"),
   PASSWORD_RESET_TTL_MINUTES: z.coerce.number().default(30),
 
   /** The public website, used for shareable links (invites, posts). */

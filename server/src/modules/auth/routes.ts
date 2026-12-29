@@ -43,6 +43,8 @@ import type { Request, Response } from "express";
 import type { UserDoc } from "../../models/user.ts";
 import { verifyAppleIdToken, verifyGoogleIdToken } from "./oauth.ts";
 import { resolveProviderUser } from "./link-identity.ts";
+import { RESERVED_HANDLES, handleAvailable, suggestHandles } from "../../lib/handles.ts";
+import { welcomeNewMember } from "../../lib/welcome.ts";
 
 export const authRouter = Router();
 
@@ -69,7 +71,7 @@ authRouter.post(
     const clash = await UserModel.findOne({
       $or: [{ email: input.email.toLowerCase() }, { handle: input.handle.toLowerCase() }],
     }).lean();
-    if (clash) throw conflict("That email or handle is already in use.");
+    if (clash || RESERVED_HANDLES.has(input.handle.toLowerCase())) throw conflict("That email or handle is already in use.");
 
     const user = await UserModel.create({
       email: input.email.toLowerCase(),
@@ -83,6 +85,7 @@ authRouter.post(
       isDiscoverable: !isMinor({ birthYear: input.birthYear }),
     });
     if (ageGroupOf(user) === "kids") await requestParentConsent(user);
+    void welcomeNewMember(user);
 
     const { token: refreshToken, sessionId } = await issueRefreshToken(
       user.id as string,
@@ -228,7 +231,7 @@ authRouter.post(
     const input = otpCompleteSchema.parse(req.body);
     const birthYear = Number(input.birthDate.slice(0, 4));
     if (ageGroupOf({ birthYear }) === "kids") assertKidsSignupOpen();
-    const handleTaken = await UserModel.exists({ handle: input.handle.toLowerCase() });
+    const handleTaken = RESERVED_HANDLES.has(input.handle.toLowerCase()) || (await UserModel.exists({ handle: input.handle.toLowerCase() }));
     if (handleTaken) throw conflict("That username is taken. Try another.");
 
     const proof = await redeemTicket(input.ticket);
@@ -265,7 +268,32 @@ authRouter.post(
       throw err;
     }
     if (ageGroupOf(user) === "kids") await requestParentConsent(user);
+    void welcomeNewMember(user);
     return startSession(req, res, user, 201);
+  }),
+);
+
+/* --------------------------------------------------------- usernames ---- */
+
+const handleLookup = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false });
+
+/**
+ * GET /auth/handles?name=Kwame%20Mensah&handle=kwame
+ *   → { suggestions: ["kwamemensah", "kwame_mensah", "kwamem"], available?: boolean }
+ * Usernames built from a name that are free right now, and whether a typed
+ * one is. Used while signing up, before there's an account.
+ */
+authRouter.get(
+  "/handles",
+  handleLookup,
+  handler(async (req, res) => {
+    const name = String(req.query.name ?? "").slice(0, 80);
+    const handle = String(req.query.handle ?? "").slice(0, 30);
+    const [suggestions, available] = await Promise.all([
+      name ? suggestHandles(name) : Promise.resolve([]),
+      handle ? handleAvailable(handle) : Promise.resolve(undefined),
+    ]);
+    res.json({ suggestions, ...(available === undefined ? {} : { available }) });
   }),
 );
 

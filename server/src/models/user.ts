@@ -65,6 +65,8 @@ const userSchema = new Schema(
       strikes: { type: Number, default: 0 },
     },
     // Soft delete. Content stays referenceable so threads do not lose their parent.
+    // When they finished the first-run steps (topics, photo, people, alerts).
+    onboardedAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
   },
   { timestamps: true },
@@ -92,6 +94,9 @@ export function publicUser(u: UserDoc) {
   };
 }
 
+/** Accounts made before onboarding existed are never sent through it. */
+const ONBOARDING_SINCE = new Date("2026-12-29T00:00:00Z");
+
 export function privateUser(u: UserDoc) {
   const ageGroup = ageGroupOf(u);
   return {
@@ -108,6 +113,8 @@ export function privateUser(u: UserDoc) {
     // Social sign-in makes accounts without an age; the app asks before
     // anything else (PUT /users/me/age).
     needsAge: !u.birthYear,
+    // New members see the first-run steps once, on whichever device.
+    needsOnboarding: !u.onboardedAt && (u.createdAt ?? new Date()) >= ONBOARDING_SINCE,
     ...(ageGroup === "kids" ? { parentApproved: u.parentConsent?.status === "approved" } : {}),
   };
 }
