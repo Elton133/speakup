@@ -67,6 +67,8 @@ const userSchema = new Schema(
     // Soft delete. Content stays referenceable so threads do not lose their parent.
     // When they finished the first-run steps (topics, photo, people, alerts).
     onboardedAt: { type: Date, default: null },
+    // Who invited them (their invite link), for "bring 3 friends".
+    referredBy: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
     deletedAt: { type: Date, default: null },
   },
   { timestamps: true },

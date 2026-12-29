@@ -86,6 +86,93 @@ usersRouter.patch(
   }),
 );
 
+/**
+ * GET /users/me/following/recent → { people }: people you follow who posted in
+ * the last two days, most recent first. For the status row on Home.
+ */
+usersRouter.get(
+  "/me/following/recent",
+  requireAuth,
+  handler(async (req, res) => {
+    const follows = await FollowModel.find({ followerId: req.userId }).select("followeeId").limit(2000).lean();
+    if (!follows.length) {
+      res.json({ people: [] });
+      return;
+    }
+    const since = new Date(Date.now() - 2 * 86_400_000);
+    const latest = await PostModel.aggregate<{ _id: Types.ObjectId; at: Date }>([
+      {
+        $match: {
+          authorId: { $in: follows.map((f) => f.followeeId) },
+          parentId: null,
+          deletedAt: null,
+          status: "live",
+          isAnonymous: false,
+          createdAt: { $gte: since },
+        },
+      },
+      { $group: { _id: "$authorId", at: { $max: "$createdAt" } } },
+      { $sort: { at: -1 } },
+      { $limit: 30 },
+    ]);
+    const users = await UserModel.find({ _id: trusted({ $in: latest.map((l) => l._id) }), deletedAt: null });
+    const byId = new Map(users.map((u) => [String(u._id), u]));
+    res.json({
+      people: latest
+        .map((l) => {
+          const u = byId.get(String(l._id));
+          return u ? { ...publicUser(u), postedAt: l.at.toISOString() } : null;
+        })
+        .filter(Boolean),
+    });
+  }),
+);
+
+/* ----------------------------------------------------------- invites ---- */
+
+/** Friends who joined through your link before you get early access. */
+const INVITE_GOAL = 3;
+
+/**
+ * GET /users/me/invites → { handle, joined, goal, earlyAccess }
+ * How many people signed up through your invite link.
+ */
+usersRouter.get(
+  "/me/invites",
+  requireAuth,
+  handler(async (req, res) => {
+    const me = await UserModel.findOne({ _id: req.userId, deletedAt: null }).select("handleDisplay handle").lean();
+    if (!me) throw notFound("Account not found.");
+    const joined = await UserModel.countDocuments({ referredBy: req.userId, deletedAt: null });
+    res.json({ handle: me.handleDisplay ?? me.handle, joined, goal: INVITE_GOAL, earlyAccess: joined >= INVITE_GOAL });
+  }),
+);
+
+/**
+ * POST /users/me/referral { ref } → 204
+ * Right after sign-up, the app says whose invite link brought them. Only for
+ * new accounts (first week), only once, never yourself.
+ */
+usersRouter.post(
+  "/me/referral",
+  requireAuth,
+  handler(async (req, res) => {
+    const { ref } = z.object({ ref: z.string().trim().min(1).max(40) }).parse(req.body);
+    const me = await UserModel.findOne({ _id: req.userId, deletedAt: null }).select("referredBy createdAt").lean();
+    if (!me) throw notFound("Account not found.");
+    const fresh = Date.now() - (me.createdAt?.getTime() ?? 0) < 7 * 86_400_000;
+    if (me.referredBy || !fresh) {
+      res.status(204).end();
+      return;
+    }
+    const inviter = await UserModel.findOne({ handle: ref.replace(/^@/, "").toLowerCase(), deletedAt: null }).select("_id").lean();
+    if (inviter && String(inviter._id) !== req.userId) {
+      await UserModel.updateOne({ _id: req.userId, referredBy: null }, { $set: { referredBy: inviter._id } });
+    }
+    res.status(204).end();
+  }),
+);
+
 /** The signed-in user's own profile, in the same shape as anyone else's. */
 usersRouter.get(
   "/me/profile",
@@ -157,7 +244,20 @@ usersRouter.get(
       .filter((u): u is NonNullable<typeof u> => Boolean(u) && (!me || isMinor(me) === isMinor(u!)))
       .slice(0, 8)
       .map((u) => ({ ...publicUser(u), followedByYourFollows: mutualCount.get(String(u._id)) ?? 0 }));
-    res.json({ people });
+    // Followers and friends (mutual follows) for each card in Make friends.
+    const ids = people.map((p) => new Types.ObjectId(p.id));
+    const [followerRows, followRows] = await Promise.all([
+      FollowModel.aggregate<{ _id: Types.ObjectId; n: number }>([
+        { $match: { followeeId: { $in: ids } } },
+        { $group: { _id: "$followeeId", n: { $sum: 1 } } },
+      ]),
+      FollowModel.find({ $or: [{ followerId: trusted({ $in: ids }) }, { followeeId: trusted({ $in: ids }) }] }).select("followerId followeeId").lean(),
+    ]);
+    const followers = new Map(followerRows.map((r) => [String(r._id), r.n]));
+    const edges = new Set(followRows.map((f) => `${f.followerId}>${f.followeeId}`));
+    const friendsOf = (id: string) =>
+      followRows.filter((f) => String(f.followerId) === id && edges.has(`${f.followeeId}>${id}`)).length;
+    res.json({ people: people.map((p) => ({ ...p, followers: followers.get(p.id) ?? 0, friends: friendsOf(p.id) })) });
   }),
 );
 

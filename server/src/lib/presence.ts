@@ -12,6 +12,8 @@ type Store = {
   touch(room: string, userId: string): Promise<void>;
   leave(room: string, userId: string): Promise<void>;
   count(room: string): Promise<number>;
+  /** Who's here right now (user ids, most recent first, at most `limit`). */
+  members(room: string, limit?: number): Promise<string[]>;
   setTyping(room: string, userId: string, name: string): Promise<void>;
   typing(room: string, except?: string): Promise<string[]>;
 };
@@ -36,6 +38,16 @@ function memoryStore(): Store {
       for (const [id, at] of users) if (at < cutoff) users.delete(id);
       if (!users.size) presence.delete(room);
       return users.size;
+    },
+    async members(room, limit = 50) {
+      const users = presence.get(room);
+      if (!users) return [];
+      const cutoff = Date.now() - PRESENCE_TTL;
+      return [...users.entries()]
+        .filter(([, at]) => at >= cutoff)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, limit)
+        .map(([id]) => id);
     },
     async setTyping(room, userId, name) {
       let users = typing.get(room);
@@ -75,6 +87,11 @@ function redisStore(): Store {
       const cutoff = Date.now() - PRESENCE_TTL;
       await r.zremrangebyscore(pk(room), 0, cutoff);
       return r.zcard(pk(room));
+    },
+    async members(room, limit = 50) {
+      const cutoff = Date.now() - PRESENCE_TTL;
+      await r.zremrangebyscore(pk(room), 0, cutoff);
+      return r.zrevrange(pk(room), 0, limit - 1);
     },
     async setTyping(room, userId, name) {
       const members = await r.zrange(tk(room), 0, -1);

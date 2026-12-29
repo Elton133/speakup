@@ -1,4 +1,5 @@
 import { Schema, model, type InferSchemaType, type HydratedDocument } from "mongoose";
+import { messageMediaSchema, reactionSchema } from "../lib/message-media.ts";
 
 /**
  * Rooms: one-on-one conversations. One room per pair of people, found by a
@@ -8,6 +9,8 @@ const roomSchema = new Schema(
   {
     key: { type: String, required: true }, // "<smallerId>:<largerId>"
     participants: { type: [Schema.Types.ObjectId], ref: "User", required: true },
+    /** Who opened it. For the other person it's a request until they follow back. */
+    startedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     lastMessageAt: { type: Date, default: null },
     lastMessagePreview: { type: String, default: "" },
     lastAuthorId: { type: Schema.Types.ObjectId, default: null },
@@ -28,7 +31,10 @@ const roomMessageSchema = new Schema(
   {
     roomId: { type: Schema.Types.ObjectId, ref: "Room", required: true },
     authorId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    body: { type: String, required: true, maxlength: 2000 },
+    // Text, or a photo, voice note, video or sticker (media can have a caption).
+    body: { type: String, default: "", maxlength: 2000 },
+    media: { type: messageMediaSchema, default: null },
+    reactions: { type: [reactionSchema], default: [] },
     status: { type: String, enum: ["live", "held", "removed"], default: "live" },
     deletedAt: { type: Date, default: null },
   },
