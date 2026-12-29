@@ -108,7 +108,7 @@ export function useToggleFollow() {
   });
 }
 
-export type SuggestedPerson = ApiAuthor & { followedByYourFollows: number };
+export type SuggestedPerson = ApiAuthor & { followedByYourFollows: number; followers?: number; friends?: number };
 
 /** Who to follow: friends of friends first, then active voices. */
 export function useSuggestedPeople(enabled = true) {
@@ -118,5 +118,29 @@ export function useSuggestedPeople(enabled = true) {
     enabled,
     select: (data) => data.people,
     staleTime: 5 * 60_000,
+  });
+}
+
+export type Invites = { handle: string; joined: number; goal: number; earlyAccess: boolean };
+
+/** Your invite link's progress: how many friends joined through it. */
+export function useInvites(enabled = true) {
+  return useQuery({
+    queryKey: ["users", "invites"] as const,
+    queryFn: () => api<Invites>("/users/me/invites"),
+    enabled,
+  });
+}
+
+export type RecentPerson = ApiAuthor & { postedAt: string };
+
+/** People you follow who posted in the last two days, most recent first. */
+export function useFollowingRecent(enabled = true) {
+  return useQuery({
+    queryKey: ["users", "following", "recent"] as const,
+    queryFn: () => api<{ people: RecentPerson[] }>("/users/me/following/recent"),
+    select: (data) => data.people,
+    enabled,
+    staleTime: 60_000,
   });
 }

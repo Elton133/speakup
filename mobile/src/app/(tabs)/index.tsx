@@ -13,6 +13,7 @@ import { TodayLightCard } from "@/components/today-light-card";
 import { TodayQuestionCard } from "@/components/today-question-card";
 import { CaughtUp } from "@/components/caught-up";
 import { MomentsRow } from "@/components/moments-row";
+import { LiveRooms } from "@/components/live-rooms";
 import { CreatorsRail } from "@/components/creators-rail";
 import { CreateSheet, PostActionsSheet } from "@/components/home-sheets";
 import { EmptyState, ListState } from "@/components/screen-state";
@@ -24,6 +25,7 @@ import type { ApiPost, PostPage } from "@/api/types";
 import { useHiddenPosts } from "@/api/feedback";
 import { api } from "@/lib/api-client";
 import { pin } from "@/theme/pin";
+import { usePullRefresh } from "@/hooks/use-pull-refresh";
 
 /**
  * Topics: the ranked feed ("For you", where the algorithm picks) and every
@@ -37,6 +39,7 @@ export default function TopicsScreen() {
   const forYou = useFeed(!topic);
   const byTopic = useTopicPosts(topic ?? undefined);
   const feed = topic ? byTopic : forYou;
+  const pull = usePullRefresh(feed.refetch);
   const hidden = useHiddenPosts();
   const posts = flattenPages(feed.data).filter((p) => !hidden.has(p.id));
   const scrollRef = useRef<ScrollView>(null);
@@ -87,8 +90,8 @@ export default function TopicsScreen() {
           setActionsOpen(true);
         }}
         bottomInset={TAB_BAR_SPACE + insets.bottom}
-        refreshing={feed.isRefetching && !feed.isFetchingNextPage}
-        onRefresh={feed.refetch}
+        refreshing={pull.refreshing}
+        onRefresh={pull.onRefresh}
         loadingMore={feed.isFetchingNextPage}
         onEndReached={() => {
           if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage();
@@ -99,7 +102,7 @@ export default function TopicsScreen() {
               <BrandMark size={34} />
             </View>
             <View style={styles.actions}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Rooms" hitSlop={10} onPress={() => router.push("/rooms" as never)}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Chats" hitSlop={10} onPress={() => router.push("/rooms" as never)}>
                 <Icon icon={BubbleChatIcon} size={26} color={pin.text} strokeWidth={1.5} />
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="Circles" hitSlop={10} onPress={() => router.push("/circles")}>
@@ -141,6 +144,7 @@ export default function TopicsScreen() {
             {topic ? null : (
               <>
                 <MomentsRow />
+                <LiveRooms />
                 <CreatorsRail />
               </>
             )}

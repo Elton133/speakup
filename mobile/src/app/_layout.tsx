@@ -86,6 +86,9 @@ function RootNavigator() {
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
 
+        {/* Invite links work signed in or out. */}
+        <Stack.Screen name="join/[handle]" options={{ animation: "none" }} />
+
         {/* SpeakUp Kids. Declared before the main app so that, for a child,
             it is the first available screen every redirect falls back to. The
             group itself shows the "waiting for your grown-up" screen until a
@@ -123,10 +126,14 @@ function RootNavigator() {
         <Stack.Screen name="notifications" options={{ presentation: "card" }} />
         <Stack.Screen name="circles" options={{ presentation: "card" }} />
         <Stack.Screen name="circles/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="circles/[id]/settings" options={{ presentation: "card" }} />
+        <Stack.Screen name="c/[code]" options={{ presentation: "card" }} />
         <Stack.Screen name="edit-profile" options={{ presentation: "card" }} />
         <Stack.Screen name="connections" options={{ presentation: "card" }} />
         <Stack.Screen name="rooms" options={{ presentation: "card" }} />
         <Stack.Screen name="rooms/[id]" options={{ presentation: "card" }} />
+        <Stack.Screen name="rooms/requests" options={{ presentation: "card" }} />
+        <Stack.Screen name="make-friends" options={{ presentation: "card" }} />
         <Stack.Screen name="search" options={{ presentation: "card" }} />
         <Stack.Screen name="speak-up/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="topic/[id]" options={{ presentation: "card" }} />
@@ -139,6 +146,16 @@ function RootNavigator() {
             presentation: "formSheet",
             sheetGrabberVisible: true,
             sheetAllowedDetents: [0.6, 1.0],
+          }}
+        />
+        {/* A person at a glance; pull up for more. */}
+        <Stack.Screen
+          name="person/[id]"
+          options={{
+            presentation: "formSheet",
+            sheetGrabberVisible: true,
+            sheetAllowedDetents: [0.55, 1.0],
+            sheetCornerRadius: 28,
           }}
         />
         <Stack.Screen

@@ -8,12 +8,14 @@ import { Icon } from "@/components/icon";
 import { PinHeader } from "@/components/pin-ui";
 import { EmptyState, ListState, SkeletonList } from "@/components/screen-state";
 import { pin } from "@/theme/pin";
+import { usePullRefresh } from "@/hooks/use-pull-refresh";
 
 const ORANGE = "#EC5800";
 
 export default function OutreachScreen() {
   const insets = useSafeAreaInsets();
   const events = useOutreachEvents();
+  const pull = usePullRefresh(events.refetch);
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
       <PinHeader title="Outreach" />
@@ -23,8 +25,8 @@ export default function OutreachScreen() {
         contentInsetAdjustmentBehavior="never"
         refreshControl={
           <RefreshControl
-            refreshing={events.isRefetching}
-            onRefresh={events.refetch}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             tintColor={pin.muted}
           />
         }

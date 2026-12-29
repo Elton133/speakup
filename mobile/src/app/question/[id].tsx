@@ -50,7 +50,7 @@ function AnswerRow({
   const name = answer.author.displayName;
   const entering = animate
     ? mine
-      ? ZoomIn.springify().damping(14)
+      ? ZoomIn.springify().damping(26)
       : FadeInDown.delay(120 + Math.min(index, 8) * 60).duration(360)
     : undefined;
   return (

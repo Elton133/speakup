@@ -18,6 +18,7 @@ import {
   type Tokens,
 } from "@/lib/api-client";
 import type { AgeGroup } from "@/api/ages";
+import { reportReferral } from "@/lib/referral";
 
 export type Me = {
   id: string;
@@ -157,6 +158,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const completeSignup = useCallback<AuthContextValue["completeSignup"]>(
     async (input) => {
       await adopt(await api<AuthResponse>("/auth/otp/complete", { method: "POST", skipAuth: true, data: input }));
+      // A friend's invite link brought them here: give that friend the credit.
+      void reportReferral().catch(() => undefined);
     },
     [adopt],
   );
@@ -164,6 +167,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const signUp = useCallback<AuthContextValue["signUp"]>(
     async (input) => {
       adopt(await api<AuthResponse>("/auth/register", { method: "POST", skipAuth: true, data: input }));
+      void reportReferral().catch(() => undefined);
     },
     [adopt],
   );

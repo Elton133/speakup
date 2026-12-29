@@ -17,7 +17,7 @@ const options: { key: keyof NotificationPrefs; title: string; detail: string }[]
   { key: "replies", title: "Replies and mentions", detail: "When someone joins your conversation" },
   { key: "likes", title: "Likes and reactions", detail: "Grouped, never one buzz per like" },
   { key: "follows", title: "New followers", detail: "When someone starts listening" },
-  { key: "community", title: "Forums and channels", detail: "Invites, roles and channel updates" },
+  { key: "community", title: "Forooms and rooms", detail: "Invites, roles and room updates" },
   { key: "daily", title: "Today's question", detail: "One gentle nudge a day" },
 ];
 

@@ -123,7 +123,7 @@ export default function InviteScreen() {
     });
   }
 
-  const label = joined ? "Open forum" : accept.isPending ? "Joining…" : "Join forum";
+  const label = joined ? "Open foroom" : accept.isPending ? "Joining…" : "Join foroom";
 
   return (
     <View style={styles.screen}>
@@ -157,7 +157,7 @@ export default function InviteScreen() {
         <Text style={styles.meta}>
           {formatCount(forum.memberCount)} {forum.memberCount === 1 ? "member" : "members"}
           {forum.channels.length
-            ? ` · ${forum.channels.length} ${forum.channels.length === 1 ? "channel" : "channels"}`
+            ? ` · ${forum.channels.length} ${forum.channels.length === 1 ? "room" : "rooms"}`
             : ""}
         </Text>
 

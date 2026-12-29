@@ -1,5 +1,4 @@
 import { ArrowUp02Icon, Cancel01Icon, HashtagIcon } from "@hugeicons/core-free-icons";
-import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -17,13 +16,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { GlassSurface } from "@/components/glass-surface";
 import { Icon } from "@/components/icon";
-import { LiveDot } from "@/components/live-dot";
 import { PinAvatar } from "@/components/pin-ui";
-import { ChatHeader, clock, dayLabel, sameDay } from "@/components/chat";
+import { clock, dayLabel, sameDay } from "@/components/chat";
+import { RoomTop } from "@/components/room-top";
+import { InviteSheet } from "@/components/invite-sheet";
 import { TypingIndicator } from "@/components/typing-indicator";
 import { useLiveChannel } from "@/lib/realtime";
 import { ListState } from "@/components/screen-state";
 import {
+  canModerate,
   flattenMessages,
   useChannelMessages,
   useForum,
@@ -32,7 +33,6 @@ import {
   type ChannelMessage,
 } from "@/api/forums";
 import { useAuth } from "@/auth/auth-context";
-import { formatCount } from "@/lib/format";
 import { pin } from "@/theme/pin";
 
 const ORANGE = "#EC5800";
@@ -124,7 +124,7 @@ function Message({
     </View>
   ) : null;
   const time = last ? <Text style={[styles.time, mine && { alignSelf: "flex-end" }]}>{clock(message.createdAt)}</Text> : null;
-  const enter = fresh ? FadeInDown.springify().damping(18).stiffness(220) : undefined;
+  const enter = fresh ? FadeInDown.springify().damping(26).stiffness(220) : undefined;
 
   if (mine) {
     return (
@@ -180,6 +180,7 @@ export default function ChannelScreen() {
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<ChannelMessage | null>(null);
   const [composerHeight, setComposerHeight] = useState(80);
+  const [inviting, setInviting] = useState(false);
   const reduced = useReducedMotion();
   // Messages sent before the channel opened are history and don't animate.
   const [openedAt] = useState(() => Date.now() - 5000);
@@ -190,7 +191,6 @@ export default function ChannelScreen() {
   const member = Boolean(f?.viewerRole);
   const list = flattenMessages(messages.data);
   const hasDraft = Boolean(draft.trim());
-  const here = channel?.activeNow ?? 0;
   const typing = (liveChannel.live ? liveChannel.typing : (channel?.typing ?? [])).filter(
     (n) => n !== user?.displayName,
   );
@@ -217,25 +217,11 @@ export default function ChannelScreen() {
       style={{ flex: 1, backgroundColor: pin.bg }}
       behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined}
     >
-      <ChatHeader
-        title={`# ${name}`}
-        subtitle={f ? (here > 0 ? `${f.name} · ${formatCount(here)} here now` : f.name) : undefined}
-        avatar={
-          f ? (
-            <View style={[styles.forumBadge, { backgroundColor: f.color }]}>
-              {f.avatarUrl ? (
-                <Image source={{ uri: f.avatarUrl }} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
-              ) : (
-                <Text style={styles.forumLetter}>{f.name.trim().charAt(0).toUpperCase()}</Text>
-              )}
-              {here > 0 ? (
-                <View style={styles.liveBadge}>
-                  <LiveDot size={6} />
-                </View>
-              ) : null}
-            </View>
-          ) : undefined
-        }
+      <RoomTop
+        forum={f}
+        room={channel}
+        canManage={Boolean(f && (canModerate(f) || channel?.hostId === user?.id))}
+        onInvite={() => setInviting(true)}
       />
 
       <View style={{ flex: 1 }}>
@@ -344,7 +330,7 @@ export default function ChannelScreen() {
                     style={styles.inputText}
                   />
                   {hasDraft ? (
-                    <Animated.View entering={reduced ? undefined : ZoomIn.springify().damping(14)} exiting={reduced ? undefined : ZoomOut.duration(120)} style={styles.sendSlot}>
+                    <Animated.View entering={reduced ? undefined : ZoomIn.springify().damping(26)} exiting={reduced ? undefined : ZoomOut.duration(120)} style={styles.sendSlot}>
                       <Pressable accessibilityRole="button" accessibilityLabel="Send" hitSlop={8} onPress={() => submit()} style={styles.send}>
                         <Icon icon={ArrowUp02Icon} size={20} color="#FFFFFF" strokeWidth={2.2} />
                       </Pressable>
@@ -354,7 +340,7 @@ export default function ChannelScreen() {
               </View>
             ) : (
               <View style={styles.joinRow}>
-                <Text style={styles.joinText}>Join this forum to join the conversation</Text>
+                <Text style={styles.joinText}>Join this foroom to join the conversation</Text>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={f ? `Join ${f.name}` : "Join"}
@@ -373,6 +359,7 @@ export default function ChannelScreen() {
           </GlassSurface>
         </View>
       </View>
+      {f ? <InviteSheet forumId={f.id} forumName={f.name} visible={inviting} onClose={() => setInviting(false)} /> : null}
     </KeyboardAvoidingView>
   );
 }
@@ -439,9 +426,6 @@ const styles = StyleSheet.create({
   },
   sendSlot: { height: 44, justifyContent: "center" },
   send: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
-  forumBadge: { width: 38, height: 38, borderRadius: 12, borderCurve: "continuous", alignItems: "center", justifyContent: "center", overflow: "visible" },
-  forumLetter: { color: "#FFFFFF", fontSize: 17, fontWeight: "700" },
-  liveBadge: { position: "absolute", right: -3, bottom: -3, padding: 3, borderRadius: 8, backgroundColor: pin.bg },
   day: { alignItems: "center", marginTop: 18, marginBottom: 2 },
   dayLabel: { color: pin.muted, fontSize: 12, fontWeight: "600", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 10, backgroundColor: "#1A1A18", overflow: "hidden" },
   start: { alignItems: "center", gap: 10, paddingHorizontal: 24, paddingVertical: 40 },

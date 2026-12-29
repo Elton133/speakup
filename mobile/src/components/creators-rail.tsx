@@ -115,8 +115,8 @@ export function FollowButton({
       if (!reduced) {
         scale.set(
           withSequence(
-            withTiming(0.88, { duration: 90 }),
-            withSpring(1, { damping: 8, stiffness: 300, mass: 0.7 }),
+            withTiming(0.95, { duration: 90 }),
+            withSpring(1, { damping: 26, stiffness: 300, mass: 0.7 }),
           ),
         );
         burst.set(0);

@@ -1,3 +1,5 @@
+import { Asset } from "expo-asset";
+import { File } from "expo-file-system";
 import { Platform } from "react-native";
 import { getTodaysPrompt } from "@/data/daily-prompts";
 import { readLightStreak } from "@/hooks/use-light-streak";
@@ -16,6 +18,7 @@ export async function syncTodayWidget() {
     // Loaded lazily: an app build without the widget extension has no native
     // module to load, and must not crash at start-up because of it.
     const { default: widget } = await import("./today-widget");
+    const background = await widgetBackground();
     const { days, doneToday } = await readLightStreak();
     const now = new Date();
     const entries = Array.from({ length: DAYS_AHEAD }, (_, i) => {
@@ -27,10 +30,32 @@ export async function syncTodayWidget() {
       const today = getTodaysPrompt(date);
       // Tomorrow the streak is still alive only if today was answered.
       const streak = i === 0 ? days : i === 1 && doneToday ? days : 0;
-      return { date, props: { prompt: today.prompt, topic: today.topic, streak } };
+      return { date, props: { prompt: today.prompt, topic: today.topic, streak, background } };
     });
     widget.updateTimeline(entries);
   } catch {
     // No widget in this build.
+  }
+}
+
+/**
+ * The widget can only read files in the app group it shares with the app, so
+ * the Forooms gradient is copied there once. Returns its file:// address, or
+ * null if that isn't possible (the widget then shows a plain dark background).
+ */
+async function widgetBackground() {
+  try {
+    const { widgetsDirectory } = await import("expo-widgets");
+    const target = new File(`${widgetsDirectory.replace(/\/$/, "")}/forooms-bg.jpg`);
+    if (!target.exists) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const asset = Asset.fromModule(require("@/assets/images/forum-bg.jpg"));
+      await asset.downloadAsync();
+      if (!asset.localUri) return null;
+      new File(asset.localUri).copy(target);
+    }
+    return target.uri;
+  } catch {
+    return null;
   }
 }

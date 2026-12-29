@@ -86,7 +86,7 @@ export function SocialHeader({ title, search = true }: { title?: string; search?
           <RoundIcon label="Search" icon={Search01Icon} onPress={() => router.push("/search")} />
         ) : null}
         <RoundIcon
-          label="Rooms"
+          label="Chats"
           icon={Comment01Icon}
           badge
           onPress={() => router.push("/rooms")}

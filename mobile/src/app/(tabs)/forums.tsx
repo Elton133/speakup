@@ -1,20 +1,18 @@
 import { Add01Icon } from "@hugeicons/core-free-icons";
 import { router } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
-import { Image } from "expo-image";
-import { useEffect, useMemo, useState, type ReactElement } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import { useEffect, useMemo, useState } from "react";
+import { Alert, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
-import { CreatorBadge } from "@/components/creator-badge";
-import { FollowButton } from "@/components/creators-rail";
-import { GlassSurface } from "@/components/glass-surface";
+import { ForumMark } from "@/components/forum-art";
+import { StartForoomSheet } from "@/components/start-foroom-sheet";
 import { LiveCount, LiveDot } from "@/components/live-dot";
 import { Chip, HeaderIcon, PinAvatar } from "@/components/pin-ui";
 import { EmptyState, ListState, Skeleton } from "@/components/screen-state";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
-import { errorText, useToast } from "@/components/toast";
 import { useTabBarScroll } from "@/components/tab-bar-scroll";
 import {
   flattenForums,
@@ -24,20 +22,8 @@ import {
   useMyForums,
   type Forum,
 } from "@/api/forums";
-import {
-  CHANNEL_KIND_LABEL,
-  flattenChannels,
-  flattenUpdates,
-  useChannels,
-  useFollowingUpdates,
-  useToggleChannelFollow,
-  type BroadcastChannel,
-  type ChannelUpdate,
-} from "@/api/channels";
 import { formatCount } from "@/lib/format";
-import { EASE_IN_OUT, motionDuration } from "@/theme/motion";
 import { pin } from "@/theme/pin";
-import { ChannelAvatar, ChannelAvatarRow, UpdateCard, UpdateCommentsSheet } from "../channel/[id]";
 
 /* --------------------------------------------------------------- parts ---- */
 
@@ -45,16 +31,6 @@ function membersLabel(count: number) {
   return `${formatCount(count)} ${count === 1 ? "member" : "members"}`;
 }
 
-/** A forum's colour as a rounded badge with its initial in the wordmark font. */
-function ForumBadge({ color, name, size }: { color: string; name: string; size: number }) {
-  return (
-    <View style={[styles.forumBadge, { width: size, height: size, borderRadius: size * 0.3, backgroundColor: color }]}>
-      <Text maxFontSizeMultiplier={1} style={[styles.forumBadgeText, { fontSize: size * 0.52 }]}>
-        {name.trim().charAt(0).toLowerCase()}
-      </Text>
-    </View>
-  );
-}
 
 function talkingLabel(count: number) {
   return count > 0 ? `, ${formatCount(count)} talking now` : "";
@@ -82,11 +58,7 @@ function LiveForumCard({ forum }: { forum: Forum }) {
       onPress={() => openLive(forum)}
       style={({ pressed }) => [styles.live, pressed && { opacity: 0.8 }]}
     >
-      <View style={[styles.liveBadge, { backgroundColor: forum.color }]}>
-        <Text maxFontSizeMultiplier={1} style={styles.liveInitial}>
-          {forum.name.charAt(0).toUpperCase()}
-        </Text>
-      </View>
+      <ForumMark name={forum.name} avatarUrl={forum.avatarUrl} size={44} />
       <View style={{ flex: 1, gap: 3 }}>
         <Text numberOfLines={1} style={styles.liveName}>
           {forum.name}
@@ -102,20 +74,44 @@ function LiveForumCard({ forum }: { forum: Forum }) {
   );
 }
 
-function MyForumCard({ forum }: { forum: Forum }) {
+function MyForumCard({ forum, pinned, onTogglePin }: { forum: Forum; pinned: boolean; onTogglePin: () => void }) {
+  const waiting = forum.status === "pending";
+  const declined = forum.status === "declined";
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${forum.name}, ${membersLabel(forum.memberCount)}${talkingLabel(forum.activeNow)}`}
-      onPress={() => router.push({ pathname: "/forum/[id]", params: { id: forum.id } })}
-      style={({ pressed }) => [styles.mine, pressed && { opacity: 0.8 }]}
+      accessibilityLabel={`${forum.name}${waiting ? ", waiting for approval" : declined ? ", not approved" : `, ${membersLabel(forum.memberCount)}${talkingLabel(forum.activeNow)}`}`}
+      accessibilityHint="Long press to pin it to the front"
+      onPress={() => {
+        if (waiting) {
+          Alert.alert("Waiting for approval", `The Forooms team is taking a quick look at “${forum.name}”. We'll let you know as soon as it's live.`);
+          return;
+        }
+        if (declined) {
+          Alert.alert("Not approved", forum.reviewNote || `“${forum.name}” wasn't approved. You're welcome to try again with changes.`);
+          return;
+        }
+        router.push({ pathname: "/forum/[id]", params: { id: forum.id } });
+      }}
+      onLongPress={() => {
+        Haptics.selectionAsync().catch(() => undefined);
+        onTogglePin();
+      }}
+      style={({ pressed }) => [styles.mine, (waiting || declined) && { opacity: 0.7 }, pressed && { opacity: 0.8 }]}
     >
       <View style={styles.mineBody}>
-        <ForumBadge color={forum.color} name={forum.name} size={34} />
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <ForumMark name={forum.name} avatarUrl={forum.avatarUrl} size={34} />
+          {pinned ? <Text style={styles.pin}>📌</Text> : null}
+        </View>
         <Text numberOfLines={2} style={styles.mineName}>
           {forum.name}
         </Text>
-        {forum.activeNow > 0 ? (
+        {waiting || declined ? (
+          <Text numberOfLines={1} style={[styles.meta, { color: waiting ? "#FFB48A" : "#FF8A7A" }]}>
+            {waiting ? "waiting for approval" : "not approved"}
+          </Text>
+        ) : forum.activeNow > 0 ? (
           <View style={styles.mineLive}>
             <LiveDot size={6} />
             <Text numberOfLines={1} style={styles.meta}>
@@ -124,7 +120,7 @@ function MyForumCard({ forum }: { forum: Forum }) {
           </View>
         ) : (
           <Text numberOfLines={1} style={styles.meta}>
-            {forum.channels.length} {forum.channels.length === 1 ? "channel" : "channels"}
+            {forum.channels.length} {forum.channels.length === 1 ? "room" : "rooms"}
           </Text>
         )}
       </View>
@@ -146,7 +142,7 @@ function ForumCard({ forum, categoryName }: { forum: Forum; categoryName?: strin
     >
       <View style={styles.cardBody}>
         <View style={styles.cardHead}>
-          <ForumBadge color={forum.color} name={forum.name} size={48} />
+          <ForumMark name={forum.name} avatarUrl={forum.avatarUrl} size={48} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text numberOfLines={2} style={styles.cardName}>
               {forum.name}
@@ -207,13 +203,41 @@ function CardSkeleton() {
 
 /* -------------------------------------------------------------- screen ---- */
 
-function ForumsView({ top }: { top: ReactElement }) {
+function ForumsView() {
   const insets = useSafeAreaInsets();
   const reportScroll = useTabBarScroll();
   const [category, setCategory] = useState<string | null>(null);
 
   const categories = useForumCategories();
   const mine = useMyForums();
+  const [starting, setStarting] = useState(false);
+  const [needle, setNeedle] = useState("");
+  const [sort, setSort] = useState<"active" | "az">("active");
+  // Forooms pinned to the front, kept on this phone.
+  const [pins, setPins] = useState<string[]>([]);
+  useEffect(() => {
+    AsyncStorage.getItem("forooms.pinned")
+      .then((v) => v && setPins(JSON.parse(v) as string[]))
+      .catch(() => undefined);
+  }, []);
+  function togglePin(id: string) {
+    setPins((current) => {
+      const next = current.includes(id) ? current.filter((p) => p !== id) : [id, ...current];
+      AsyncStorage.setItem("forooms.pinned", JSON.stringify(next)).catch(() => undefined);
+      return next;
+    });
+  }
+  const myForooms = useMemo(() => {
+    const q = needle.trim().toLowerCase();
+    const list = (mine.data ?? []).filter((f) => !q || f.name.toLowerCase().includes(q));
+    const sorted = sort === "az" ? [...list].sort((a, b) => a.name.localeCompare(b.name)) : list;
+    return [...sorted.filter((f) => pins.includes(f.id)), ...sorted.filter((f) => !pins.includes(f.id))];
+  }, [mine.data, needle, sort, pins]);
+
+  // The "start a foroom" button slides away while scrolling down, and back on the way up.
+  const fab = useSharedValue(0);
+  const [lastY, setLastY] = useState(0);
+  const fabStyle = useAnimatedStyle(() => ({ transform: [{ translateY: fab.get() * 140 }], opacity: 1 - fab.get() }));
   const live = useLiveForums();
   const forums = useForums(category);
   const list = flattenForums(forums.data);
@@ -221,6 +245,15 @@ function ForumsView({ top }: { top: ReactElement }) {
   const categoryNames = useMemo(
     () => new Map((categories.data ?? []).map((c) => [c.id, c.name])),
     [categories.data],
+  );
+
+  const top = (
+    <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
+      <Text accessibilityRole="header" style={styles.title}>
+        Forooms
+      </Text>
+      <HeaderIcon icon={Add01Icon} label="Start a foroom" onPress={() => setStarting(true)} />
+    </View>
   );
 
   const header = (
@@ -260,23 +293,45 @@ function ForumsView({ top }: { top: ReactElement }) {
 
       {mine.data?.length ? (
         <View>
-          <Text accessibilityRole="header" style={styles.section}>
-            Your forums
-          </Text>
+          <View style={styles.mineHead}>
+            <Text accessibilityRole="header" style={[styles.section, { paddingHorizontal: 0 }]}>
+              Your forooms
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Sort: ${sort === "active" ? "most active" : "A to Z"}`}
+              hitSlop={8}
+              onPress={() => setSort((v) => (v === "active" ? "az" : "active"))}
+            >
+              <Text style={styles.sortText}>{sort === "active" ? "most active ⇅" : "A–Z ⇅"}</Text>
+            </Pressable>
+          </View>
+          {mine.data.length > 4 ? (
+            <TextInput
+              value={needle}
+              onChangeText={setNeedle}
+              placeholder="search your forooms"
+              placeholderTextColor={pin.muted}
+              keyboardAppearance="dark"
+              selectionColor="#EC5800"
+              style={styles.mineSearch}
+            />
+          ) : null}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.mineRow}
           >
-            {mine.data.map((forum) => (
-              <MyForumCard key={forum.id} forum={forum} />
+            {myForooms.map((forum) => (
+              <MyForumCard key={forum.id} forum={forum} pinned={pins.includes(forum.id)} onTogglePin={() => togglePin(forum.id)} />
             ))}
           </ScrollView>
+          {pins.length ? null : <Text style={styles.pinHint}>Long-press a foroom to pin it to the front.</Text>}
         </View>
       ) : null}
 
       <Text accessibilityRole="header" style={styles.section}>
-        {category ? (categoryNames.get(category) ?? "Forums") : "All forums"}
+        {category ? (categoryNames.get(category) ?? "Forooms") : "All forooms"}
       </Text>
     </View>
   );
@@ -301,10 +356,10 @@ function ForumsView({ top }: { top: ReactElement }) {
             skeleton={<CardSkeleton />}
             empty={
               <EmptyState
-                title="No forums here yet"
+                title="No forooms here yet"
                 detail="Start one and invite people who care about the same things."
-                actionLabel="Start a forum"
-                onAction={() => router.push("/forum/new")}
+                actionLabel="Start a foroom"
+                onAction={() => setStarting(true)}
               />
             }
           />
@@ -312,286 +367,43 @@ function ForumsView({ top }: { top: ReactElement }) {
         onEndReached={() => {
           if (forums.hasNextPage && !forums.isFetchingNextPage) forums.fetchNextPage();
         }}
-        onScroll={(event) => reportScroll(event.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={16}
-        contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + insets.bottom + 16 }}
-      />
-    </View>
-  );
-}
-
-/* ------------------------------------------------------------ channels ---- */
-
-type Segment = "forums" | "channels";
-const SEGMENTS: { key: Segment; label: string }[] = [
-  { key: "forums", label: "Forums" },
-  { key: "channels", label: "Channels" },
-];
-
-/** Forums | Channels, on glass, with a lighter pill that glides between them. */
-function SegmentedControl({ value, onChange }: { value: Segment; onChange: (next: Segment) => void }) {
-  const reduced = useReducedMotion();
-  const [width, setWidth] = useState(0);
-  const index = SEGMENTS.findIndex((s) => s.key === value);
-  const x = useSharedValue(index);
-
-  useEffect(() => {
-    x.set(reduced ? index : withTiming(index, { duration: motionDuration.travel, easing: EASE_IN_OUT }));
-  }, [index, reduced, x]);
-
-  const segment = width ? (width - 8) / SEGMENTS.length : 0;
-  const indicator = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() * segment }] }));
-
-  return (
-    <View style={cs.segmentWrap}>
-      <GlassSurface style={cs.segment}>
-        <View
-          accessibilityRole="tablist"
-          style={cs.segmentInner}
-          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        >
-          {segment ? <Animated.View style={[cs.indicator, { width: segment }, indicator]} /> : null}
-          {SEGMENTS.map((s) => {
-            const on = s.key === value;
-            return (
-              <Pressable
-                key={s.key}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={s.label}
-                onPress={() => {
-                  if (on) return;
-                  Haptics.selectionAsync().catch(() => undefined);
-                  onChange(s.key);
-                }}
-                style={cs.segmentItem}
-              >
-                <Text style={[cs.segmentLabel, !on && { color: pin.muted }]}>{s.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </GlassSurface>
-    </View>
-  );
-}
-
-function DiscoverChannelCard({ channel }: { channel: BroadcastChannel }) {
-  const toast = useToast();
-  const follow = useToggleChannelFollow();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${channel.name}, ${CHANNEL_KIND_LABEL[channel.kind]} channel, ${formatCount(channel.followerCount)} followers`}
-      onPress={() => router.push({ pathname: "/channel/[id]", params: { id: channel.id } })}
-      style={({ pressed }) => [cs.discover, pressed && { opacity: 0.85 }]}
-    >
-      <View style={{ height: 78, backgroundColor: channel.color }}>
-        {channel.coverUrl ? (
-          <Image source={{ uri: channel.coverUrl }} alt="" contentFit="cover" transition={150} style={StyleSheet.absoluteFill} />
-        ) : (
-          <View style={[styles.glow, { width: 160, height: 160, borderRadius: 80 }]} />
-        )}
-      </View>
-      <View style={cs.discoverBody}>
-        <View style={cs.discoverAvatar}>
-          <ChannelAvatar channel={channel} size={46} />
-        </View>
-        <View style={cs.nameRow}>
-          <Text numberOfLines={1} style={cs.discoverName}>
-            {channel.name}
-          </Text>
-          {channel.verified ? <CreatorBadge size={15} shimmer={false} /> : null}
-        </View>
-        <Text numberOfLines={1} style={styles.meta}>
-          {CHANNEL_KIND_LABEL[channel.kind]} · {formatCount(channel.followerCount)} followers
-        </Text>
-        <Text numberOfLines={2} style={cs.discoverDescription}>
-          {channel.description}
-        </Text>
-        <FollowButton
-          compact
-          following={channel.viewerFollowing}
-          name={channel.name}
-          style={{ alignSelf: "flex-start", marginTop: 4 }}
-          onPress={() =>
-            follow.mutate(
-              { channelId: channel.id, on: !channel.viewerFollowing },
-              {
-                onError: (error) =>
-                  toast({ title: "Could not update follow", detail: errorText(error), tone: "error" }),
-              },
-            )
+        onScroll={(event) => {
+          const y = event.nativeEvent.contentOffset.y;
+          reportScroll(y);
+          // Hide when scrolling down past the top, show when scrolling back up.
+          if (Math.abs(y - lastY) > 12) {
+            fab.set(withTiming(y > lastY && y > 80 ? 1 : 0, { duration: 220 }));
+            setLastY(y);
           }
-        />
-      </View>
-    </Pressable>
-  );
-}
-
-function ChannelsView({ top }: { top: ReactElement }) {
-  const insets = useSafeAreaInsets();
-  const reportScroll = useTabBarScroll();
-  const following = useChannels("following");
-  const discover = useChannels("discover");
-  const feed = useFollowingUpdates();
-  const updates = flattenUpdates(feed.data);
-  const followed = flattenChannels(following.data);
-  const suggestions = flattenChannels(discover.data).filter((c) => !c.viewerFollowing);
-  const [commentsFor, setCommentsFor] = useState<ChannelUpdate | null>(null);
-  const [commentsOpen, setCommentsOpen] = useState(false);
-  const openUpdate = commentsFor ? (updates.find((u) => u.id === commentsFor.id) ?? commentsFor) : null;
-
-  const header = (
-    <View>
-      {top}
-      {followed.length ? (
-        <View style={{ paddingTop: 4, paddingBottom: 8 }}>
-          <ChannelAvatarRow channels={followed} />
-        </View>
-      ) : null}
-
-      {discover.isPending ? (
-        <View style={[styles.mineRow, { flexDirection: "row", paddingTop: 16 }]}>
-          {[0, 1].map((i) => (
-            <Skeleton key={i} width={232} height={250} radius={22} />
-          ))}
-        </View>
-      ) : suggestions.length ? (
-        <View>
-          <Text accessibilityRole="header" style={styles.section}>
-            Discover channels
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mineRow}>
-            {suggestions.map((channel) => (
-              <DiscoverChannelCard key={channel.id} channel={channel} />
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
-
-      <Text accessibilityRole="header" style={styles.section}>
-        Following
-      </Text>
-    </View>
-  );
-
-  return (
-    <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <FlatList
-        data={updates}
-        keyExtractor={(u) => u.id}
-        ListHeaderComponent={header}
-        renderItem={({ item, index }) => (
-          <UpdateCard
-            update={item}
-            showChannel
-            index={index}
-            onComments={(u) => {
-              setCommentsFor(u);
-              setCommentsOpen(true);
-            }}
-          />
-        )}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-        ListEmptyComponent={
-          <ListState
-            isLoading={feed.isPending}
-            error={feed.error}
-            onRetry={feed.refetch}
-            skeleton={<CardSkeleton />}
-            empty={
-              <EmptyState
-                title="No updates yet"
-                detail="Follow a channel above and its updates land here, newest first."
-              />
-            }
-          />
-        }
-        refreshing={feed.isRefetching}
-        onRefresh={() => {
-          feed.refetch();
-          discover.refetch();
-          following.refetch();
         }}
-        onEndReached={() => {
-          if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage();
-        }}
-        onScroll={(event) => reportScroll(event.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + insets.bottom + 16 }}
+        contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + insets.bottom + 90 }}
       />
-      <UpdateCommentsSheet update={openUpdate} visible={commentsOpen} onClose={() => setCommentsOpen(false)} />
+      <Animated.View pointerEvents="box-none" style={[styles.fabWrap, { bottom: TAB_BAR_SPACE + insets.bottom + 10 }, fabStyle]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Start a foroom"
+          onPress={() => setStarting(true)}
+          style={({ pressed }) => [styles.fab, pressed && { opacity: 0.9, transform: [{ scale: 0.97 }] }]}
+        >
+          <Text style={styles.fabText}>start a foroom</Text>
+        </Pressable>
+      </Animated.View>
+      <StartForoomSheet visible={starting} onClose={() => setStarting(false)} />
     </View>
   );
 }
 
 /* -------------------------------------------------------------- screen ---- */
 
-/** The community tab: group conversation (Forums) and broadcasts (Channels). */
+/**
+ * The Forums tab. (Broadcast channels are hidden for now: no entry points,
+ * but their screens and data are kept so they can come back.)
+ */
 export default function ForumsScreen() {
-  const insets = useSafeAreaInsets();
-  const [segment, setSegment] = useState<Segment>("forums");
-  const channels = segment === "channels";
-
-  const top = (
-    <View>
-      <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {channels ? "Channels" : "Forums"}
-        </Text>
-        <HeaderIcon
-          icon={Add01Icon}
-          label={channels ? "Start a channel" : "Start a forum"}
-          onPress={() => router.push(channels ? "/channel/new" : "/forum/new")}
-        />
-      </View>
-      <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
-        <SegmentedControl value={segment} onChange={setSegment} />
-      </View>
-    </View>
-  );
-
-  return channels ? <ChannelsView top={top} /> : <ForumsView top={top} />;
+  return <ForumsView />;
 }
-
-const cs = StyleSheet.create({
-  segmentWrap: { height: 44 },
-  segment: { flex: 1, borderRadius: 16 },
-  segmentInner: { flex: 1, flexDirection: "row", padding: 4 },
-  indicator: {
-    position: "absolute",
-    top: 4,
-    bottom: 4,
-    left: 4,
-    borderRadius: 12,
-    borderCurve: "continuous",
-    backgroundColor: "rgba(255,255,255,0.16)",
-  },
-  segmentItem: { flex: 1, alignItems: "center", justifyContent: "center" },
-  segmentLabel: { color: pin.text, fontSize: 15, fontWeight: "600" },
-  discover: {
-    width: 232,
-    borderRadius: 22,
-    borderCurve: "continuous",
-    overflow: "hidden",
-    backgroundColor: pin.card,
-  },
-  discoverBody: { paddingHorizontal: 14, paddingBottom: 14, gap: 4 },
-  discoverAvatar: {
-    marginTop: -24,
-    marginBottom: 4,
-    alignSelf: "flex-start",
-    padding: 3,
-    borderRadius: 18,
-    backgroundColor: pin.card,
-  },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  discoverName: { flexShrink: 1, color: pin.text, fontSize: 16, fontWeight: "600" },
-  discoverDescription: { color: pin.text, opacity: 0.85, fontSize: 14, lineHeight: 19, minHeight: 38 },
-});
 
 const styles = StyleSheet.create({
   top: {
@@ -634,15 +446,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(236,88,0,0.28)",
   },
-  liveBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  liveInitial: { color: "#fff", fontSize: 20, fontWeight: "600" },
   liveName: { color: pin.text, fontSize: 15, fontWeight: "600" },
   mine: {
     width: 150,
@@ -652,6 +455,14 @@ const styles = StyleSheet.create({
     backgroundColor: pin.card,
   },
   mineBody: { padding: 12, gap: 6, minHeight: 112 },
+  mineHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 },
+  sortText: { color: pin.muted, fontSize: 14, fontWeight: "600" },
+  mineSearch: { marginHorizontal: 16, marginBottom: 10, height: 42, paddingHorizontal: 16, borderRadius: 21, backgroundColor: "#1C1C1A", color: pin.text, fontSize: 15, fontFamily: "GoogleSansFlex" },
+  pin: { fontSize: 14 },
+  pinHint: { color: pin.muted, fontSize: 12, paddingHorizontal: 16, paddingTop: 8 },
+  fabWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  fab: { height: 54, paddingHorizontal: 28, borderRadius: 27, alignItems: "center", justifyContent: "center", backgroundColor: "#EC5800", boxShadow: "0 8px 24px rgba(236,88,0,0.35)" },
+  fabText: { color: "#FFFFFF", fontSize: 20, fontFamily: "TitanOne", lineHeight: 26 },
   mineName: { color: pin.text, fontSize: 15, fontWeight: "600", lineHeight: 20 },
   meta: { color: pin.muted, fontSize: 13 },
   glow: {
@@ -660,8 +471,6 @@ const styles = StyleSheet.create({
     right: -30,
     backgroundColor: "rgba(255,255,255,0.18)",
   },
-  forumBadge: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },
-  forumBadgeText: { color: "#fff", fontFamily: "TitanOne", includeFontPadding: false },
   card: {
     borderRadius: 22,
     borderCurve: "continuous",

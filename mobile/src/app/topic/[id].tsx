@@ -16,6 +16,7 @@ import type { ApiPost } from "@/api/types";
 import { TOPIC_BLURBS, topicFromSlug } from "@/data/topics";
 import { topicImage } from "@/data/topic-images";
 import { pin, pinRadius } from "@/theme/pin";
+import { usePullRefresh } from "@/hooks/use-pull-refresh";
 
 const ORANGE = "#EC5800";
 
@@ -39,6 +40,8 @@ export default function TopicScreen() {
   const followed = interests.includes(interestKey(name));
 
   const feed = useTopicPosts(name);
+
+  const pull = usePullRefresh(feed.refetch);
   const rows = flattenPages(feed.data);
   const [actionsFor, setActionsFor] = useState<string | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -112,8 +115,8 @@ export default function TopicScreen() {
           setActionsOpen(true);
         }}
         bottomInset={insets.bottom + 32}
-        refreshing={feed.isRefetching && !feed.isFetchingNextPage}
-        onRefresh={feed.refetch}
+        refreshing={pull.refreshing}
+        onRefresh={pull.onRefresh}
         loadingMore={feed.isFetchingNextPage}
         onEndReached={() => {
           if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage();

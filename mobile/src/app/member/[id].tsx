@@ -1,9 +1,7 @@
 import {
   ArrowUpRight01Icon,
   PencilEdit02Icon,
-  SentIcon,
-  SparklesIcon,
-} from "@hugeicons/core-free-icons";
+  SparklesIcon, Share03Icon } from "@hugeicons/core-free-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
@@ -127,7 +125,7 @@ export default function ProfileScreen() {
       <PinHeader
         right={
           <HeaderIcon
-            icon={SentIcon}
+            icon={Share03Icon}
             label="Share profile"
             onPress={() => shareProfile(person.handle)}
           />
@@ -212,15 +210,6 @@ export default function ProfileScreen() {
             }
           />
         )}
-        {creator?.channelId ? (
-          <FillButton
-            label="Visit channel"
-            style={styles.action}
-            onPress={() =>
-              router.push({ pathname: "/channel/[id]", params: { id: creator.channelId } })
-            }
-          />
-        ) : null}
         </View>
 
         {isMe && !creator ? (

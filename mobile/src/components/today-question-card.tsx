@@ -70,7 +70,7 @@ export function TodayQuestionCard({ width }: { width: number }) {
   const action = answered ? "See answers" : "Answer";
 
   return (
-    <Animated.View entering={reduced ? undefined : FadeInUp.duration(480).springify().damping(18)}>
+    <Animated.View entering={reduced ? undefined : FadeInUp.duration(480).springify().damping(26)}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Today's question: ${question.text}. ${countLabel}`}

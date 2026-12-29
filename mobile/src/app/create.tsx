@@ -314,6 +314,14 @@ export default function CreateScreen() {
       return;
     }
 
+    // Every post has a topic, so it can be found in search and topic pages.
+    if (!topic) {
+      setError("Pick a topic so people can find your post.");
+      Keyboard.dismiss();
+      setShowTopics(true);
+      return;
+    }
+
     setError(null);
     let media: { kind: "photo"; url: string; width: number | null; height: number | null; posterUrl: null; durationMs: null; alt: string }[] = [];
     if (photo) {
@@ -837,7 +845,7 @@ function CanvasCard({
       {photo || scripture || recording || recordingSeconds > 0 ? (
         <View style={styles.attachments}>
           {photo ? (
-            <Animated.View entering={reduced ? undefined : ZoomIn.springify()} style={styles.thumb}>
+            <Animated.View entering={reduced ? undefined : ZoomIn.springify().damping(26)} style={styles.thumb}>
               <Image source={{ uri: photo }} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
               <Pressable
                 accessibilityRole="button"
@@ -1009,10 +1017,10 @@ function MaskToggle({ on, onPress }: { on: boolean; onPress: () => void }) {
     pop.set(
       withSequence(
         withTiming(0.7, { duration: 90 }),
-        withSpring(1, { damping: 7, stiffness: 320, mass: 0.6 }),
+        withSpring(1, { damping: 26, stiffness: 320, mass: 0.6 }),
       ),
     );
-    turn.set(withSequence(withTiming(on ? -18 : 18, { duration: 110 }), withSpring(0)));
+    turn.set(withSequence(withTiming(on ? -18 : 18, { duration: 110 }), withSpring(0, { damping: 26, stiffness: 220 })));
   }, [on, reduced, pop, turn]);
 
   const style = useAnimatedStyle(() => ({

@@ -153,13 +153,13 @@ function Thanks({ reason, onDone }: { reason: string; onDone: () => void }) {
 
   useEffect(() => {
     if (reduced) return;
-    ring.set(withSpring(1, { damping: 12, stiffness: 180 }));
+    ring.set(withSpring(1, { damping: 26, stiffness: 180 }));
     check.set(
       withDelay(
         160,
         withSequence(
           withTiming(1.25, { duration: 160 }),
-          withSpring(1, { damping: 8, stiffness: 300 }),
+          withSpring(1, { damping: 26, stiffness: 300 }),
         ),
       ),
     );

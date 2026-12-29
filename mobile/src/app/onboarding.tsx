@@ -1,31 +1,17 @@
-import { ArrowLeft01Icon, Notification01Icon, UserAdd01Icon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, Notification01Icon } from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, {
-  Extrapolation,
-  SlideInLeft,
-  SlideInRight,
-  SlideOutLeft,
-  SlideOutRight,
-  interpolate,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
+import Animated, { SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { PhotoEditButton, usePhotoChange } from "@/components/photo-edit";
 import { PinAvatar } from "@/components/pin-ui";
+import { MakeFriendsDeck } from "@/components/make-friends-deck";
 import { errorText, useToast } from "@/components/toast";
 import { useAuth } from "@/auth/auth-context";
 import { MAX_INTERESTS } from "@/api/feed";
-import { useSuggestedPeople, useToggleFollow, type SuggestedPerson } from "@/api/users";
 import { TOPICS } from "@/data/topics";
 import { api } from "@/lib/api-client";
 import { registerForPushNotificationsAsync } from "@/services/notifications";
@@ -270,141 +256,11 @@ function StoryStep({ bio, onBio }: { bio: string; onBio: (b: string) => void }) 
 }
 
 function PeopleStep() {
-  const suggested = useSuggestedPeople();
-  const toggle = useToggleFollow();
-  const [index, setIndex] = useState(0);
-  const people = suggested.data ?? [];
-  const left = people.slice(index);
   return (
     <>
       <Heading title="People worth hearing" detail="Swipe right to follow, left to pass. Their conversations show up in your feed." />
-      {suggested.isPending ? <ActivityIndicator color={pin.muted} style={{ marginTop: 24 }} /> : null}
-      {!suggested.isPending && !left.length ? (
-        <View style={styles.deckDone}>
-          <Text style={styles.deckDoneTitle}>{people.length ? "That's everyone for now" : "You're early"}</Text>
-          <Text style={[styles.detail, { textAlign: "center" }]}>
-            {people.length ? "Find more people any time in Explore." : "As more people join, you'll find them in Explore."}
-          </Text>
-        </View>
-      ) : null}
-      {left.length ? (
-        <SwipeDeck
-          key={left[0].id}
-          person={left[0]}
-          next={left[1]}
-          onDecide={(follow) => {
-            const person = left[0];
-            if (follow) toggle.mutate({ userId: person.id, handle: person.handle, on: true });
-            setIndex((i) => i + 1);
-          }}
-        />
-      ) : null}
+      <MakeFriendsDeck height={380} />
     </>
-  );
-}
-
-const FLY = 520;
-const DECIDE_AT = 110;
-
-/**
- * One person at a time, like a hand of cards. Drag right to follow, left to
- * pass ("nah"), or use the buttons; the card flies off and the next one,
- * waiting just behind, steps up.
- */
-function SwipeDeck({ person, next, onDecide }: { person: SuggestedPerson; next?: SuggestedPerson; onDecide: (follow: boolean) => void }) {
-  const x = useSharedValue(0);
-  const y = useSharedValue(0);
-
-  function decided(follow: boolean) {
-    Haptics.impactAsync(follow ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-    onDecide(follow);
-  }
-  function fling(follow: boolean) {
-    x.set(withTiming(follow ? FLY : -FLY, { duration: 260 }, (finished) => {
-      if (finished) scheduleOnRN(decided, follow);
-    }));
-  }
-
-  const pan = Gesture.Pan()
-    .onUpdate((e) => {
-      x.set(e.translationX);
-      y.set(e.translationY);
-    })
-    .onEnd((e) => {
-      const far = Math.abs(e.translationX) > DECIDE_AT || Math.abs(e.velocityX) > 900;
-      if (far) {
-        const follow = e.translationX > 0;
-        x.set(withTiming(follow ? FLY : -FLY, { duration: 220 }, (finished) => {
-          if (finished) scheduleOnRN(decided, follow);
-        }));
-      } else {
-        x.set(withSpring(0, { damping: 16, stiffness: 180 }));
-        y.set(withSpring(0, { damping: 16, stiffness: 180 }));
-      }
-    });
-
-  const cardStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.get() }, { translateY: y.get() * 0.25 }, { rotate: `${x.get() / 18}deg` }],
-  }));
-  const followStamp = useAnimatedStyle(() => ({ opacity: interpolate(x.get(), [20, DECIDE_AT], [0, 1], Extrapolation.CLAMP) }));
-  const nahStamp = useAnimatedStyle(() => ({ opacity: interpolate(x.get(), [-DECIDE_AT, -20], [1, 0], Extrapolation.CLAMP) }));
-  const behind = useAnimatedStyle(() => {
-    const t = interpolate(Math.abs(x.get()), [0, DECIDE_AT], [0, 1], Extrapolation.CLAMP);
-    return { transform: [{ scale: 0.93 + t * 0.07 }, { translateY: 16 - t * 16 }], opacity: 0.6 + t * 0.4 };
-  });
-
-  return (
-    <View style={styles.deck}>
-      {next ? (
-        <Animated.View style={[styles.card, styles.cardBehind, behind]} pointerEvents="none">
-          <PersonCard person={next} />
-        </Animated.View>
-      ) : null}
-      <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.card, cardStyle]}>
-          <PersonCard person={person} />
-          <Animated.View style={[styles.stamp, styles.stampFollow, followStamp]} pointerEvents="none">
-            <Text style={[styles.stampText, { color: ORANGE }]}>follow</Text>
-          </Animated.View>
-          <Animated.View style={[styles.stamp, styles.stampNah, nahStamp]} pointerEvents="none">
-            <Text style={styles.stampText}>nah</Text>
-          </Animated.View>
-          <View style={styles.cardActions}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Not now, ${person.displayName}`} onPress={() => fling(false)} style={styles.cardAction}>
-              <View style={[styles.cardActionCircle, { backgroundColor: "#141413" }]}>
-                <Icon icon={ViewOffSlashIcon} size={24} color="#FFFFFF" strokeWidth={1.7} />
-              </View>
-              <Text style={styles.cardActionLabel}>not now</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Follow ${person.displayName}`} onPress={() => fling(true)} style={styles.cardAction}>
-              <View style={[styles.cardActionCircle, { backgroundColor: ORANGE }]}>
-                <Icon icon={UserAdd01Icon} size={24} color="#FFFFFF" strokeWidth={1.8} />
-              </View>
-              <Text style={styles.cardActionLabel}>follow</Text>
-            </Pressable>
-          </View>
-        </Animated.View>
-      </GestureDetector>
-    </View>
-  );
-}
-
-function PersonCard({ person }: { person: SuggestedPerson }) {
-  return (
-    <View style={styles.cardTop}>
-      <PinAvatar name={person.displayName} color={person.avatarColor} url={person.avatarUrl} size={104} />
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text numberOfLines={2} style={styles.cardName}>
-          {person.displayName}
-        </Text>
-        <Text numberOfLines={1} style={styles.personMeta}>
-          @{person.handle}
-        </Text>
-        <Text numberOfLines={3} style={[styles.personMeta, { color: "#C8C8C2", marginTop: 6 }]}>
-          {person.followedByYourFollows > 0 ? `Followed by ${person.followedByYourFollows} you follow` : person.bio || "New voice on Forooms"}
-        </Text>
-      </View>
-    </View>
   );
 }
 
@@ -416,7 +272,7 @@ function AlertsStep() {
         <Icon icon={Notification01Icon} size={44} color="#FFFFFF" strokeWidth={1.6} />
       </View>
       <Heading title="Don't miss a reply" detail="We'll only tell you about things that matter:" />
-      {["Someone replies to you or mentions you", "A new follower", "A conversation in your forums gets going"].map((line) => (
+      {["Someone replies to you or mentions you", "A new follower", "A conversation in your forooms gets going"].map((line) => (
         <View key={line} style={styles.point}>
           <View style={styles.pointDot} />
           <Text style={styles.pointText}>{line}</Text>

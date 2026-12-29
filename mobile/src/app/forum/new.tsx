@@ -78,9 +78,16 @@ export default function NewForumScreen() {
       {
         onSuccess: ({ forum }) => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          if (forum.status === "pending") {
+            // New forooms open once the team has had a quick look.
+            Alert.alert("Sent to the team ✨", `We'll take a quick look at “${forum.name}” and let you know, usually within a day.`, [
+              { text: "Got it", onPress: () => router.back() },
+            ]);
+            return;
+          }
           router.replace({ pathname: "/forum/[id]", params: { id: forum.id } });
         },
-        onError: (error) => Alert.alert("That forum was not created.", error.message),
+        onError: (error) => Alert.alert("That foroom was not created.", error.message),
       },
     );
   }
@@ -101,12 +108,12 @@ export default function NewForumScreen() {
           <Icon icon={Cancel01Icon} size={26} color={pin.text} strokeWidth={1.6} />
         </Pressable>
         <Text accessibilityRole="header" style={styles.title}>
-          New forum
+          New foroom
         </Text>
         <View style={[styles.side, { alignItems: "flex-end" }]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Create forum"
+            accessibilityLabel="Create foroom"
             accessibilityState={{ disabled: !ready }}
             disabled={!ready}
             onPress={submit}
@@ -132,7 +139,7 @@ export default function NewForumScreen() {
             onChangeText={setName}
             placeholder="What should people call it?"
             placeholderTextColor={pin.muted}
-            accessibilityLabel="Forum name"
+            accessibilityLabel="Foroom name"
             maxLength={NAME_MAX}
             keyboardAppearance="dark"
             selectionColor={ORANGE}
@@ -147,7 +154,7 @@ export default function NewForumScreen() {
             onChangeText={setDescription}
             placeholder="Who is it for, and what will you talk about?"
             placeholderTextColor={pin.muted}
-            accessibilityLabel="Forum description"
+            accessibilityLabel="Foroom description"
             maxLength={DESCRIPTION_MAX}
             multiline
             keyboardAppearance="dark"
@@ -199,9 +206,9 @@ export default function NewForumScreen() {
                   value={channelDraft}
                   onChangeText={setChannelDraft}
                   onSubmitEditing={addChannel}
-                  placeholder="Add a channel"
+                  placeholder="Add a room"
                   placeholderTextColor={pin.muted}
-                  accessibilityLabel="New channel name"
+                  accessibilityLabel="New room name"
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="done"
@@ -214,7 +221,7 @@ export default function NewForumScreen() {
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Add channel"
+                accessibilityLabel="Add room"
                 accessibilityState={{ disabled: !draftSlug }}
                 disabled={!draftSlug}
                 onPress={addChannel}
