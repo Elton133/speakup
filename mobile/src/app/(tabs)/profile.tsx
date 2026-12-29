@@ -5,7 +5,7 @@ import { Notification01Icon,
   GridViewIcon,
   PencilEdit02Icon,
   Settings01Icon,
-  SentIcon,
+  Share03Icon,
 } from "@hugeicons/core-free-icons";
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
@@ -14,7 +14,6 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
   withSequence,
   withSpring,
   withTiming,
@@ -34,6 +33,9 @@ import { flattenPages, useAuthorPosts, useSavedPosts } from "@/api/posts";
 import type { PostKind } from "@/api/types";
 import { EASE_OUT, motionDuration } from "@/theme/motion";
 import { pin } from "@/theme/pin";
+import { usePullRefresh } from "@/hooks/use-pull-refresh";
+import { SpacesStrip } from "@/components/spaces-strip";
+import { useMyProfile } from "@/api/users";
 
 type IconType = ComponentProps<typeof Icon>["icon"];
 
@@ -57,6 +59,8 @@ export default function SavedScreen() {
   const saved = useSavedPosts();
   const mine = useAuthorPosts(user?.handle);
   const active = tab === "Saved" ? saved : mine;
+  const pull = usePullRefresh(active.refetch);
+  const myProfile = useMyProfile();
   // Changing tab or filter replays the cards' staggered entrance.
   const replaying = useReplay(`${tab}:${filter ?? "all"}`);
 
@@ -95,7 +99,7 @@ export default function SavedScreen() {
         </Pressable>
         <View style={styles.identityActions}>
           <HeaderIcon
-            icon={SentIcon}
+            icon={Share03Icon}
             label="Share profile"
             onPress={() => user && shareProfile(user.handle)}
           />
@@ -106,6 +110,11 @@ export default function SavedScreen() {
             onPress={() => router.push("/settings")}
           />
         </View>
+      </View>
+
+      {/* Your forooms and circles */}
+      <View style={{ paddingTop: 4, paddingBottom: 14 }}>
+        <SpacesStrip profile={myProfile.data} isMe title="your forooms & circles" />
       </View>
 
       {/* Tabs */}
@@ -173,8 +182,8 @@ export default function SavedScreen() {
         posts={replaying ? NO_POSTS : posts}
         header={header}
         bottomInset={TAB_BAR_SPACE + insets.bottom}
-        refreshing={active.isRefetching}
-        onRefresh={active.refetch}
+        refreshing={pull.refreshing}
+        onRefresh={pull.onRefresh}
         empty={
           <ListState
             isLoading={active.isPending}
@@ -296,8 +305,8 @@ function SpringChip(props: ComponentProps<typeof Chip>) {
     if (props.active && !was.current && !reduced) {
       scale.set(
         withSequence(
-          withTiming(0.88, { duration: 80 }),
-          withSpring(1, { damping: 8, stiffness: 320, mass: 0.6 }),
+          withTiming(0.95, { duration: 80 }),
+          withSpring(1, { damping: 26, stiffness: 320, mass: 0.6 }),
         ),
       );
     }
@@ -313,22 +322,11 @@ function SpringChip(props: ComponentProps<typeof Chip>) {
 
 /** The empty state's icon, drifting gently up and down. */
 function FloatingIcon({ icon }: { icon: IconType }) {
-  const reduced = useReducedMotion();
-  const y = useSharedValue(0);
-  useEffect(() => {
-    if (reduced) return;
-    y.set(
-      withRepeat(
-        withSequence(withTiming(-7, { duration: 1400 }), withTiming(0, { duration: 1400 })),
-        -1,
-      ),
-    );
-  }, [reduced, y]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
+  // Still, on purpose: an empty state shouldn't keep moving.
   return (
-    <Animated.View style={[styles.floating, style]}>
+    <View style={styles.floating}>
       <Icon icon={icon} size={30} color={pin.text} strokeWidth={1.5} />
-    </Animated.View>
+    </View>
   );
 }
 

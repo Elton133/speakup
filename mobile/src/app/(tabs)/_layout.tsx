@@ -7,12 +7,13 @@ import { UndoToast } from "@/components/undo-toast";
 import { pin } from "@/theme/pin";
 
 /**
- * Three destinations. Home is the ranked feed (For You and topics in one);
+ * Four destinations. Home is the ranked feed (For You and topics in one);
  * Rooms, Circles and posting live in its top bar.
  */
-const items: { name: string; href: "/" | "/forums" | "/profile"; label: string; kind: TabKind }[] = [
+const items: { name: string; href: "/" | "/discover" | "/forums" | "/profile"; label: string; kind: TabKind }[] = [
   { name: "index", href: "/", label: "Home", kind: "home" },
-  { name: "forums", href: "/forums", label: "Forums", kind: "forums" },
+  { name: "discover", href: "/discover", label: "Discover", kind: "search" },
+  { name: "forums", href: "/forums", label: "Forooms", kind: "forums" },
   { name: "profile", href: "/profile", label: "Profile", kind: "saved" },
 ];
 

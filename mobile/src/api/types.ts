@@ -105,7 +105,12 @@ export type ApiPost = {
 export type PostPage = { posts: ApiPost[]; nextCursor: string | null };
 
 export type ApiProfile = ApiAuthor & {
-  counts: { followers: number; following: number; posts: number };
+  /** friends: people who follow each other with this person. */
+  counts: { followers: number; following: number; posts: number; friends?: number };
+  /** Forums they're in. */
+  forums?: { id: string; name: string; avatarUrl: string | null; coverUrl: string | null; role?: "owner" | "moderator" | "member" }[];
+  /** Circles they started (public ones; all of yours on your own profile). */
+  circles?: { id: string; name: string; color: string; memberCount: number; visibility: "private" | "public" }[];
   viewer: {
     isMe: boolean;
     isFollowing: boolean;

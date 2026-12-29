@@ -167,7 +167,7 @@ function ReactionPill({ update, type }: { update: ChannelUpdate; type: ReactionT
         Haptics.selectionAsync().catch(() => undefined);
         if (!reduced && !mine) {
           scale.set(
-            withSequence(withTiming(0.82, { duration: 80 }), withSpring(1, { damping: 7, stiffness: 320 })),
+            withSequence(withTiming(0.95, { duration: 80 }), withSpring(1, { damping: 26, stiffness: 320 })),
           );
         }
         react.mutate({ update, type: mine ? null : type });

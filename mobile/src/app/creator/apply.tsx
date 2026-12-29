@@ -57,12 +57,12 @@ function Progress({ step }: { step: number }) {
   );
 }
 
-function Done({ creator }: { creator: CreatorProfile }) {
+function Done() {
   const reduced = useReducedMotion();
   const pop = useSharedValue(reduced ? 1 : 0);
   useEffect(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-    if (!reduced) pop.set(withDelay(120, withSpring(1, { damping: 9, stiffness: 180 })));
+    if (!reduced) pop.set(withDelay(120, withSpring(1, { damping: 26, stiffness: 180 })));
   }, [reduced, pop]);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }], opacity: Math.min(1, pop.get()) }));
 
@@ -89,10 +89,10 @@ function Done({ creator }: { creator: CreatorProfile }) {
       <View style={{ gap: 10, alignSelf: "stretch", marginTop: 12 }}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.replace({ pathname: "/channel/[id]", params: { id: creator.channelId } })}
+          onPress={() => router.replace("/profile")}
           style={({ pressed }) => [styles.primary, pressed && { opacity: 0.85 }]}
         >
-          <Text style={styles.primaryText}>Open your channel</Text>
+          <Text style={styles.primaryText}>See your profile</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -151,7 +151,7 @@ export default function ApplyScreen() {
   if (created) {
     return (
       <View style={{ flex: 1, backgroundColor: pin.bg, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }}>
-        <Done creator={created} />
+        <Done />
       </View>
     );
   }

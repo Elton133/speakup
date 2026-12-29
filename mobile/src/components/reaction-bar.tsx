@@ -91,8 +91,8 @@ function PickerOption({
       scale.set(
         withSequence(
           withTiming(0.7, { duration: 80 }),
-          withSpring(1.25, { damping: 6, stiffness: 340, mass: 0.6 }),
-          withSpring(1, { damping: 12, stiffness: 260 }),
+          withSpring(1.1, { damping: 26, stiffness: 340, mass: 0.6 }),
+          withSpring(1, { damping: 26, stiffness: 260 }),
         ),
       );
       burst.set(0);
@@ -107,7 +107,7 @@ function PickerOption({
         reduced
           ? undefined
           : FadeInDown.delay(40 + index * 55)
-              .springify()
+              .springify().damping(26)
               .damping(13)
               .stiffness(260)
       }
@@ -152,7 +152,7 @@ function Picker({ post, anchor, onClose }: { post: ApiPost; anchor: Anchor; onCl
 
   const rise = useSharedValue(reduced ? 1 : 0);
   useEffect(() => {
-    if (!reduced) rise.set(withSpring(1, { damping: 14, stiffness: 240, mass: 0.7 }));
+    if (!reduced) rise.set(withSpring(1, { damping: 26, stiffness: 240, mass: 0.7 }));
     return () => {
       if (closing.current) clearTimeout(closing.current);
     };
@@ -232,7 +232,7 @@ export function ReactionChip({ post, onPress }: { post: ApiPost; onPress: () => 
       scale.set(
         withSequence(
           withTiming(0.75, { duration: 90 }),
-          withSpring(1, { damping: 7, stiffness: 320, mass: 0.6 }),
+          withSpring(1, { damping: 26, stiffness: 320, mass: 0.6 }),
         ),
       );
     }

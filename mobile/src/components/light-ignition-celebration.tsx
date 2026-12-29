@@ -76,7 +76,7 @@ export function LightIgnitionCelebration({
           160,
           withSequence(
             withTiming(0.35, { duration: 260, easing: EASE_OUT }),
-            withSpring(1, { damping: 9, stiffness: 180, mass: 0.7 }),
+            withSpring(1, { damping: 26, stiffness: 180, mass: 0.7 }),
           ),
         ),
       );

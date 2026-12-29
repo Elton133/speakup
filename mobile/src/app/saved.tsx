@@ -5,7 +5,6 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
   withSequence,
   withSpring,
   withTiming,
@@ -18,6 +17,7 @@ import { Chip, PinHeader } from "@/components/pin-ui";
 import { EmptyState, ListState } from "@/components/screen-state";
 import { useSavedPosts } from "@/api/posts";
 import { pin } from "@/theme/pin";
+import { usePullRefresh } from "@/hooks/use-pull-refresh";
 
 /**
  * Filters, not collections. The mock had "Ideas" and "Read later" as though
@@ -31,6 +31,7 @@ export default function SavedScreen() {
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Filter>("All");
   const saved = useSavedPosts();
+  const pull = usePullRefresh(saved.refetch);
   // A new filter replays the cards' staggered entrance.
   const replaying = useReplay(filter);
 
@@ -51,8 +52,8 @@ export default function SavedScreen() {
         columns={3}
         posts={replaying ? NO_POSTS : visible}
         bottomInset={insets.bottom + 32}
-        refreshing={saved.isRefetching}
-        onRefresh={saved.refetch}
+        refreshing={pull.refreshing}
+        onRefresh={pull.onRefresh}
         header={
           <View>
             <PinHeader title="Saved" />
@@ -148,8 +149,8 @@ function SpringChip(props: ComponentProps<typeof Chip>) {
     if (props.active && !was.current && !reduced) {
       scale.set(
         withSequence(
-          withTiming(0.88, { duration: 80 }),
-          withSpring(1, { damping: 8, stiffness: 320, mass: 0.6 }),
+          withTiming(0.95, { duration: 80 }),
+          withSpring(1, { damping: 26, stiffness: 320, mass: 0.6 }),
         ),
       );
     }
@@ -163,24 +164,12 @@ function SpringChip(props: ComponentProps<typeof Chip>) {
   );
 }
 
-/** The empty state's icon, drifting gently up and down. */
+/** The empty state's icon. Still, on purpose: an empty state shouldn't keep moving. */
 function FloatingIcon({ icon }: { icon: ComponentProps<typeof Icon>["icon"] }) {
-  const reduced = useReducedMotion();
-  const y = useSharedValue(0);
-  useEffect(() => {
-    if (reduced) return;
-    y.set(
-      withRepeat(
-        withSequence(withTiming(-7, { duration: 1400 }), withTiming(0, { duration: 1400 })),
-        -1,
-      ),
-    );
-  }, [reduced, y]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
   return (
-    <Animated.View style={[styles.floating, style]}>
+    <View style={styles.floating}>
       <Icon icon={icon} size={30} color={pin.text} strokeWidth={1.5} />
-    </Animated.View>
+    </View>
   );
 }
 

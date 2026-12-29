@@ -1,15 +1,15 @@
-import { Add01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon } from "@hugeicons/core-free-icons";
 import { router, type Href } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { AppText as Text } from "@/components/app-text";
-import { Icon } from "@/components/icon";
-import { FillButton, HeaderIcon, PinAvatar, PinHeader, SectionTitle } from "@/components/pin-ui";
+import { HeaderIcon, PinHeader, SectionTitle } from "@/components/pin-ui";
 import { EmptyState, SkeletonList } from "@/components/screen-state";
-import { useCircleEligible, useCircles, useCreateCircle, useRespondToCircle, type Circle } from "@/api/social";
-import { errorText, useToast } from "@/components/toast";
+import { useCircles, useRespondToCircle, type Circle } from "@/api/social";
+import { useToast } from "@/components/toast";
+import { StartCircleSheet } from "@/components/start-circle-sheet";
 import { pin } from "@/theme/pin";
 
 const ORANGE = "#EC5800";
@@ -25,10 +25,9 @@ export default function CirclesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Circles" right={<HeaderIcon icon={Add01Icon} label="New circle" onPress={() => setCreating(!creating)} />} />
+      <PinHeader title="Circles" right={<HeaderIcon icon={Add01Icon} label="New circle" onPress={() => setCreating(true)} />} />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
-        <Text style={styles.intro}>Small private groups, up to 25 people. Only members can see a circle.</Text>
-        {creating ? <CreateCircle onDone={() => setCreating(false)} /> : null}
+        <Text style={styles.intro}>Small groups of your people, up to 25. Start one, then invite friends with a link.</Text>
 
         {circles.data?.invites.length ? (
           <>
@@ -57,7 +56,7 @@ export default function CirclesScreen() {
         <SectionTitle>Your circles</SectionTitle>
         {circles.isLoading ? <SkeletonList rows={3} /> : null}
         {circles.data && !circles.data.circles.length ? (
-          <EmptyState title="No circles yet." detail="Start one with people you follow who follow you back." actionLabel="New circle" onAction={() => setCreating(true)} />
+          <EmptyState title="No circles yet." detail="Start one and invite your people with a link." actionLabel="New circle" onAction={() => setCreating(true)} />
         ) : null}
         {circles.data?.circles.map((c, i) => (
           <Animated.View key={c.id} entering={FadeInDown.duration(260).delay(Math.min(i, 8) * 30)}>
@@ -72,50 +71,8 @@ export default function CirclesScreen() {
           </Animated.View>
         ))}
       </ScrollView>
+      <StartCircleSheet visible={creating} onClose={() => setCreating(false)} />
     </View>
-  );
-}
-
-function CreateCircle({ onDone }: { onDone: () => void }) {
-  const toast = useToast();
-  const eligible = useCircleEligible(true);
-  const create = useCreateCircle();
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [picked, setPicked] = useState<string[]>([]);
-  return (
-    <Animated.View entering={FadeInDown.duration(240)} style={styles.form}>
-      <TextInput value={name} onChangeText={setName} maxLength={40} placeholder="Circle name" placeholderTextColor={pin.muted} style={styles.input} />
-      <TextInput value={description} onChangeText={setDescription} maxLength={160} placeholder="What it's for (optional)" placeholderTextColor={pin.muted} style={styles.input} />
-      <Text style={styles.muted}>Invite people you follow who follow you back</Text>
-      {eligible.data && !eligible.data.length ? <Text style={styles.muted}>Nobody yet. When people you follow follow you back, you can add them.</Text> : null}
-      {eligible.data?.map((p) => {
-        const on = picked.includes(p.id);
-        return (
-          <Pressable key={p.id} style={[styles.pick, on && { backgroundColor: "rgba(236,88,0,0.12)" }]} onPress={() => setPicked(on ? picked.filter((x) => x !== p.id) : [...picked, p.id])}>
-            <PinAvatar name={p.displayName} color={p.avatarColor} url={p.avatarUrl} size={36} />
-            <Text style={[styles.name, { flex: 1 }]}>{p.displayName}</Text>
-            <View style={[styles.check, on && { backgroundColor: ORANGE, borderColor: ORANGE }]}>{on ? <Icon icon={Tick02Icon} size={16} color="#fff" /> : null}</View>
-          </Pressable>
-        );
-      })}
-      <FillButton
-        label={create.isPending ? "Starting…" : "Start circle"}
-        onPress={() =>
-          name.trim() &&
-          create.mutate(
-            { name: name.trim(), description: description.trim(), memberIds: picked },
-            {
-              onSuccess: () => {
-                toast({ title: "Circle started", detail: "Invitations sent.", tone: "success" });
-                onDone();
-              },
-              onError: (err) => toast({ title: "Couldn't start the circle", detail: errorText(err), tone: "error" }),
-            },
-          )
-        }
-      />
-    </Animated.View>
   );
 }
 

@@ -59,7 +59,18 @@ export type ForumChannel = {
   activeNow: number;
   /** Display names typing right now (max 3, never you). */
   typing: string[];
+  /** The moderator who opened the room. */
+  hostId?: string | null;
+  /** "everyone" can read along; "members" is for the foroom's members. */
+  access?: "everyone" | "members";
+  /** Pinned at the top: a host banner or a link. */
+  pinned?: RoomPin | null;
 };
+
+export type RoomPin = { kind: "banner" | "link"; text: string; url: string | null };
+
+/** Someone in a room right now (or its host). */
+export type RoomPerson = ApiAuthor & { host: boolean; role: "owner" | "moderator" | "member" | null; here: boolean };
 
 export type Forum = {
   id: string;
@@ -81,6 +92,9 @@ export type Forum = {
   activeNow: number;
   /** The busiest channel right now; null when nobody is talking. */
   liveChannelId: string | null;
+  /** "pending" until the team approves a new foroom; "declined" with a note. */
+  status?: "pending" | "live" | "declined" | "held" | "removed";
+  reviewNote?: string;
 };
 
 export type ChannelMessage = {
@@ -204,7 +218,7 @@ export function useChannelMessages(forumId: string | undefined, channelId: strin
 export function useCreateForum() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { name: string; description: string; categoryId: string; channels: string[] }) =>
+    mutationFn: (input: { name: string; description: string; categoryId: string; channels?: string[] }) =>
       api<{ forum: Forum }>("/forums", { method: "POST", data: input }),
     onSuccess: () => client.invalidateQueries({ queryKey: fk.all }),
   });
@@ -236,7 +250,7 @@ export function useToggleMembership() {
 export function useCreateChannel(forumId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { name: string; topic: string }) =>
+    mutationFn: (input: { name: string; topic?: string; access?: "everyone" | "members"; pinned?: RoomPin | null }) =>
       api<{ channel: ForumChannel }>(`/forums/${forumId}/channels`, { method: "POST", data: input }),
     onSuccess: () => client.invalidateQueries({ queryKey: fk.forum(forumId) }),
   });
@@ -288,5 +302,75 @@ export function useUpdateForumImages(id: string) {
       client.invalidateQueries({ queryKey: ["forums", "list"] });
       client.invalidateQueries({ queryKey: fk.mine() });
     },
+  });
+}
+
+/** The host or moderators change a room: name, topic, who can read it, what's pinned. */
+export function useUpdateRoom(forumId: string, channelId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name?: string; topic?: string; access?: "everyone" | "members"; pinned?: RoomPin | null }) =>
+      api(`/forums/${forumId}/channels/${channelId}`, { method: "PATCH", data: input }),
+    onSuccess: () => client.invalidateQueries({ queryKey: fk.forum(forumId) }),
+  });
+}
+
+/** Who's in a room right now, host first. Refreshed while you're there. */
+export function useRoomPeople(forumId: string | undefined, channelId: string | undefined) {
+  return useQuery({
+    queryKey: ["forums", "people", forumId ?? "", channelId ?? ""] as const,
+    queryFn: () => api<{ people: RoomPerson[] }>(`/forums/${forumId}/channels/${channelId}/people`),
+    select: (d) => d.people,
+    enabled: Boolean(forumId && channelId),
+    refetchInterval: 15_000,
+  });
+}
+
+export type ForumMember = ApiAuthor & { role: ForumRole };
+
+/** The foroom's people and their roles (moderators only), for choosing moderators. */
+export function useForumMembers(forumId: string, q: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["forums", "members", forumId, q.trim().toLowerCase()] as const,
+    queryFn: () => api<{ members: ForumMember[] }>(`/forums/${forumId}/members`, { params: { q: q.trim() || undefined } }),
+    select: (d) => d.members,
+    enabled,
+  });
+}
+
+/** The super moderator makes someone a moderator, or steps them back to member. */
+export function useSetModerator(forumId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, on }: { userId: string; on: boolean }) =>
+      on
+        ? api(`/forums/${forumId}/moderators`, { method: "POST", data: { userId } })
+        : api(`/forums/${forumId}/moderators/${userId}`, { method: "DELETE" }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ["forums", "members", forumId] });
+      void client.invalidateQueries({ queryKey: fk.forum(forumId) });
+    },
+  });
+}
+
+export type LiveRoom = {
+  id: string;
+  name: string;
+  access: "everyone" | "members";
+  pinned: RoomPin | null;
+  here: number;
+  lastMessageAt: string | null;
+  people: ApiAuthor[];
+  forum: { id: string; name: string; avatarUrl: string | null; memberCount: number; joined: boolean };
+};
+
+/** Rooms with people in them now (or talking in the last half hour), busiest first. For Home. */
+export function useLiveRooms(enabled = true) {
+  return useQuery({
+    queryKey: ["forums", "rooms", "live"] as const,
+    queryFn: () => api<{ rooms: LiveRoom[] }>("/forums/rooms/live"),
+    select: (data) => data.rooms,
+    enabled,
+    refetchInterval: 20_000,
   });
 }

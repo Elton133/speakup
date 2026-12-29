@@ -43,7 +43,7 @@ export function LikeHeart({
         scale.set(
           withSequence(
             withTiming(0.7, { duration: 90 }),
-            withSpring(1, { damping: 7, stiffness: 320, mass: 0.6 }),
+            withSpring(1, { damping: 26, stiffness: 320, mass: 0.6 }),
           ),
         );
         ring.set(0);

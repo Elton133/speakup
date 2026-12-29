@@ -1,4 +1,5 @@
 import { Schema, model, type InferSchemaType, type HydratedDocument } from "mongoose";
+import { messageMediaSchema, reactionSchema } from "../lib/message-media.ts";
 
 /**
  * Circles: small private groups a person gathers themselves (at most 25),
@@ -13,6 +14,10 @@ const circleSchema = new Schema(
     name: { type: String, required: true, trim: true, maxlength: 40 },
     description: { type: String, default: "", trim: true, maxlength: 160 },
     color: { type: String, default: "#EC5800" },
+    // "private": invite or link only. "public": anyone can find it and join.
+    visibility: { type: String, enum: ["private", "public"], default: "private" },
+    /** The code in its invite link (forooms.co/c/<code>); reset to cut off old links. */
+    inviteCode: { type: String, default: null, index: { unique: true, sparse: true } },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     memberCount: { type: Number, default: 1 },
     lastMessageAt: { type: Date, default: null },
@@ -28,7 +33,8 @@ const circleMemberSchema = new Schema(
   {
     circleId: { type: Schema.Types.ObjectId, ref: "Circle", required: true },
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    role: { type: String, enum: ["owner", "member"], default: "member" },
+    // The owner can make members admins; admins help run the circle.
+    role: { type: String, enum: ["owner", "admin", "member"], default: "member" },
     status: { type: String, enum: ["invited", "active"], default: "invited" },
     invitedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     lastReadAt: { type: Date, default: null },
@@ -43,7 +49,9 @@ const circleMessageSchema = new Schema(
   {
     circleId: { type: Schema.Types.ObjectId, ref: "Circle", required: true },
     authorId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    body: { type: String, required: true, maxlength: 2000 },
+    body: { type: String, default: "", maxlength: 2000 },
+    media: { type: messageMediaSchema, default: null },
+    reactions: { type: [reactionSchema], default: [] },
     status: { type: String, enum: ["live", "held", "removed"], default: "live" },
     deletedAt: { type: Date, default: null },
   },

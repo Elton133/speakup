@@ -19,6 +19,7 @@ import { TOPICS, topicSlug } from "@/data/topics";
 import { topicImage } from "@/data/topic-images";
 import { formatCount } from "@/lib/format";
 import { pin, pinRadius } from "@/theme/pin";
+import { usePullRefresh } from "@/hooks/use-pull-refresh";
 
 const ORANGE = "#EC5800";
 
@@ -33,6 +34,7 @@ export default function ExploreScreen() {
   const forums = useForums(null);
   const forumList = (forums.data?.pages[0]?.forums ?? []).slice(0, 8);
   const suggested = useSuggestedPeople();
+  const pull = usePullRefresh(() => Promise.all([feed.refetch(), forums.refetch(), suggested.refetch()]));
   const toggle = useToggleFollow();
   const [followed, setFollowed] = useState<Record<string, boolean>>({});
 
@@ -97,7 +99,7 @@ export default function ExploreScreen() {
             right={
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="See all forums"
+                accessibilityLabel="See all forooms"
                 hitSlop={10}
                 onPress={() => router.push("/forums")}
               >
@@ -105,7 +107,7 @@ export default function ExploreScreen() {
               </Pressable>
             }
           >
-            Forums worth joining
+            Forooms worth joining
           </SectionTitle>
           <ScrollView
             horizontal
@@ -116,7 +118,7 @@ export default function ExploreScreen() {
               <Pressable
                 key={forum.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Forum: ${forum.name}`}
+                accessibilityLabel={`Foroom: ${forum.name}`}
                 onPress={() => router.push({ pathname: "/forum/[id]", params: { id: forum.id } })}
                 style={({ pressed }) => [styles.forum, pressed && { opacity: 0.85 }]}
               >
@@ -214,12 +216,8 @@ export default function ExploreScreen() {
           setActionsOpen(true);
         }}
         bottomInset={insets.bottom + 32}
-        refreshing={feed.isRefetching && !feed.isFetchingNextPage}
-        onRefresh={() => {
-          feed.refetch();
-          forums.refetch();
-          suggested.refetch();
-        }}
+        refreshing={pull.refreshing}
+        onRefresh={pull.onRefresh}
         loadingMore={feed.isFetchingNextPage}
         onEndReached={() => {
           if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage();

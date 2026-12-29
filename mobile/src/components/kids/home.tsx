@@ -29,6 +29,7 @@ import { BadgeShelf } from "./badges";
 import { Glim } from "./glim";
 import { HoldToConfirm, KidButton, KidsBackground, StarCounter, kidsText } from "./kids-ui";
 import { buzz, kids, kidsColors } from "./kids-theme";
+import { usePullRefresh } from "@/hooks/use-pull-refresh";
 
 type IconType = ComponentProps<typeof Icon>["icon"];
 
@@ -144,6 +145,7 @@ export function KidsHome() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const today = useKidsToday();
+  const pull = usePullRefresh(today.refetch);
   const first = user?.displayName.split(" ")[0] ?? "friend";
 
   if (!today.data) {
@@ -173,7 +175,7 @@ export function KidsHome() {
       <KidsBackground />
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 40, gap: 18 }}
-        refreshControl={<RefreshControl refreshing={today.isRefetching} onRefresh={() => today.refetch()} tintColor="#FFC93C" />}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor="#FFC93C" />}
       >
         <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, gap: 8 }}>
           <Glim size={96} mood={allDone ? "cheer" : "happy"} />

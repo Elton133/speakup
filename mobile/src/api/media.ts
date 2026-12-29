@@ -50,10 +50,12 @@ export async function uploadFile(input: { uri: string; purpose: UploadPurpose; c
 const IMAGE_SIZES = {
   avatar: { width: 512, compress: 0.72 },
   cover: { width: 1500, compress: 0.7 },
+  // A photo sent in a chat.
+  photo: { width: 1600, compress: 0.7 },
 } as const;
 
-/** Shrinks, re-encodes as JPEG and uploads a profile photo or cover. */
-export async function uploadImage(input: { uri: string; width: number; kind: "avatar" | "cover" }) {
+/** Shrinks, re-encodes as JPEG and uploads a profile photo, cover or chat photo. */
+export async function uploadImage(input: { uri: string; width: number; kind: "avatar" | "cover" | "photo" }) {
   const size = IMAGE_SIZES[input.kind];
   const context = ImageManipulator.manipulate(input.uri);
   // Never scale up a small photo.

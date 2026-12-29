@@ -301,7 +301,7 @@ function MoreButton({ onPress }: { onPress: () => void }) {
       accessibilityLabel="More options"
       hitSlop={10}
       onPressIn={() => press.set(withTiming(1, { duration: 90 }))}
-      onPressOut={() => press.set(withSpring(0, { damping: 9, stiffness: 260 }))}
+      onPressOut={() => press.set(withSpring(0, { damping: 26, stiffness: 260 }))}
       onPress={trigger}
       style={styles.more}
     >

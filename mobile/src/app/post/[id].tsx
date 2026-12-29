@@ -104,8 +104,8 @@ function SaveButton({ saved, reduced, onPress }: { saved: boolean; reduced: bool
           if (!reduced) {
             scale.set(
               withSequence(
-                withTiming(0.88, { duration: 90 }),
-                withSpring(1, { damping: 9, stiffness: 320, mass: 0.6 }),
+                withTiming(0.95, { duration: 90 }),
+                withSpring(1, { damping: 26, stiffness: 320, mass: 0.6 }),
               ),
             );
           }
@@ -119,7 +119,7 @@ function SaveButton({ saved, reduced, onPress }: { saved: boolean; reduced: bool
         style={[styles.pill, saved && styles.savedPill, { backgroundColor: saved ? "#191917" : ORANGE }, pop]}
       >
         {saved ? (
-          <Animated.View key="saved" entering={reduced ? undefined : ZoomIn.springify().damping(12)}>
+          <Animated.View key="saved" entering={reduced ? undefined : ZoomIn.springify().damping(26)}>
             <Icon icon={Bookmark02Icon} size={24} color={ORANGE} strokeWidth={1.8} filled />
           </Animated.View>
         ) : (
@@ -221,7 +221,7 @@ function TrackPlayer({ post, width }: { post: ApiPost; width: number }) {
 
   const scale = useSharedValue(1);
   useEffect(() => {
-    scale.set(reduced ? 1 : withSpring(playing ? 1 : 0.92, { damping: 14, stiffness: 160 }));
+    scale.set(reduced ? 1 : withSpring(playing ? 1 : 0.92, { damping: 26, stiffness: 160 }));
   }, [playing, reduced, scale]);
   const artStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
 

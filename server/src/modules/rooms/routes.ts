@@ -14,6 +14,8 @@ import { UserModel, isMinor, publicUser } from "../../models/user.ts";
 import { TEAM_EMAIL } from "../../lib/welcome.ts";
 import { RoomMessageModel, RoomModel, type RoomDoc } from "../../models/room.ts";
 import { registerTarget } from "../reports/targets.ts";
+import { isOwnMediaUrl } from "../media/routes.ts";
+import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, savedMedia, setReaction } from "../../lib/message-media.ts";
 
 /**
  * Rooms: one-on-one conversations.
@@ -22,12 +24,15 @@ import { registerTarget } from "../reports/targets.ts";
  *   GET    /rooms/eligible             → { people }  who you can message
  *   POST   /rooms { userId }           → { room }    opens (or returns) the room with someone
  *   GET    /rooms/:id/messages?cursor= → { messages, nextCursor }  (marks the room read)
- *   POST   /rooms/:id/messages { body } → { message }
+ *   POST   /rooms/:id/messages { body, media? } → { message }
+ *   POST   /rooms/:id/messages/:messageId/reaction { emoji | null } → { reactions }
  *   DELETE /rooms/:id                  → 204          hides it from your list until a new message
  *
  * Who can message whom (checked when a room opens AND on every message, so a
  * block or unfollow takes effect at once):
- *   - the recipient follows the sender — they chose to hear from them;
+ *   - anyone can start a chat; if the recipient doesn't follow the sender it
+ *     waits in their message requests, and they can only reply once they
+ *     follow back;
  *   - an adult and an under-18 must follow each other;
  *   - nobody blocked anybody. Kids accounts never reach this router.
  * Live updates go to the `dm:<roomId>` socket room, participants only.
@@ -41,8 +46,8 @@ function oid(value: unknown, label = "id") {
 
 const keyFor = (a: string, b: string) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 
-/** Throws with a plain reason when `from` may not message `to`. */
-async function assertCanMessage(from: string, to: string) {
+/** Throws with a plain reason when `from` may not message `to` (in `room`, if it exists yet). */
+async function assertCanMessage(from: string, to: string, room?: RoomDoc | null) {
   if (from === to) throw badRequest("That's you.");
   const [sender, recipient] = await Promise.all([
     UserModel.findById(from).select("birthYear").lean(),
@@ -56,9 +61,12 @@ async function assertCanMessage(from: string, to: string) {
     FollowModel.exists({ followerId: to, followeeId: from }),
     FollowModel.exists({ followerId: from, followeeId: to }),
   ]);
-  if (!theyFollowMe) throw forbidden("You can message people who follow you.");
   const mixed = Boolean(sender) && isMinor(sender!) !== isMinor(recipient);
-  if (mixed && !iFollowThem) throw forbidden("You need to follow each other to message.");
+  if (mixed && !(iFollowThem && theyFollowMe)) throw forbidden("You need to follow each other to message.");
+  // A request you received: reply once you've followed them back.
+  if (room && room.startedBy && String(room.startedBy) === to && !iFollowThem) {
+    throw forbidden("Follow them back to reply.");
+  }
 }
 
 async function loadRoom(id: Types.ObjectId, userId: string) {
@@ -69,14 +77,23 @@ async function loadRoom(id: Types.ObjectId, userId: string) {
 
 async function serializeRooms(rooms: RoomDoc[], viewerId: string) {
   const others = rooms.map((r) => r.participants.find((p) => String(p) !== viewerId)).filter(Boolean) as Types.ObjectId[];
-  const users = await UserModel.find({ _id: trusted({ $in: others }) });
+  const [users, iFollowRows, followMeRows] = await Promise.all([
+    UserModel.find({ _id: trusted({ $in: others }) }),
+    FollowModel.find({ followerId: viewerId, followeeId: trusted({ $in: others }) }).select("followeeId").lean(),
+    FollowModel.find({ followeeId: viewerId, followerId: trusted({ $in: others }) }).select("followerId").lean(),
+  ]);
   const byId = new Map(users.map((u) => [String(u._id), u]));
+  const iFollow = new Set(iFollowRows.map((f) => String(f.followeeId)));
+  const followsMe = new Set(followMeRows.map((f) => String(f.followerId)));
   return rooms
     .map((r) => {
       const otherId = r.participants.find((p) => String(p) !== viewerId);
       const other = otherId ? byId.get(String(otherId)) : undefined;
       if (!other) return null;
       const read = (r.readAt as Map<string, Date>).get(viewerId);
+      const team = other.email === TEAM_EMAIL;
+      const startedByThem = Boolean(r.startedBy) && String(r.startedBy) === String(otherId);
+      const startedByMe = Boolean(r.startedBy) && String(r.startedBy) === viewerId;
       return {
         id: String(r._id),
         with: other.deletedAt ? { ...publicUser(other), displayName: "Deleted account" } : publicUser(other),
@@ -84,6 +101,13 @@ async function serializeRooms(rooms: RoomDoc[], viewerId: string) {
         lastMessagePreview: r.lastMessagePreview,
         lastFromMe: r.lastAuthorId ? String(r.lastAuthorId) === viewerId : false,
         unread: Boolean(r.lastMessageAt && r.lastAuthorId && String(r.lastAuthorId) !== viewerId && (!read || r.lastMessageAt > read)),
+        // They wrote first and you don't follow them: it's in your requests,
+        // and you can reply once you follow back.
+        request: !team && startedByThem && !iFollow.has(String(otherId)),
+        // You wrote first and they don't follow you: it's in their requests.
+        pending: !team && startedByMe && !followsMe.has(String(otherId)),
+        youFollow: iFollow.has(String(otherId)),
+        followsYou: followsMe.has(String(otherId)),
       };
     })
     .filter(Boolean);
@@ -128,7 +152,10 @@ roomsRouter.post(
     const key = keyFor(req.userId!, userId);
     const room = await RoomModel.findOneAndUpdate(
       { key },
-      { $setOnInsert: { key, participants: [new Types.ObjectId(req.userId), new Types.ObjectId(userId)] }, $pull: { hiddenFor: new Types.ObjectId(req.userId) } },
+      {
+        $setOnInsert: { key, participants: [new Types.ObjectId(req.userId), new Types.ObjectId(userId)], startedBy: new Types.ObjectId(req.userId) },
+        $pull: { hiddenFor: new Types.ObjectId(req.userId) },
+      },
       { upsert: true, returnDocument: "after" },
     );
     const [out] = await serializeRooms([room], req.userId!);
@@ -165,9 +192,23 @@ roomsRouter.get(
     const page = rows.slice(0, limit);
     await RoomModel.updateOne({ _id: room._id }, { $set: { [`readAt.${req.userId}`]: new Date() } });
     const [out] = await serializeRooms([room], req.userId!);
+    // When the other person last opened the chat, for "Seen" under your latest message.
+    const otherId = String(room.participants.find((p) => String(p) !== req.userId));
+    const seenAt = (room.readAt as Map<string, Date> | undefined)?.get(otherId) ?? null;
     res.json({
       room: out,
-      messages: page.map((m) => ({ id: String(m._id), roomId: String(room._id), fromMe: String(m.authorId) === req.userId, authorId: String(m.authorId), body: m.body, createdAt: m.createdAt.toISOString(), held: m.status === "held" })),
+      seenAt: seenAt ? seenAt.toISOString() : null,
+      messages: page.map((m) => ({
+        id: String(m._id),
+        roomId: String(room._id),
+        fromMe: String(m.authorId) === req.userId,
+        authorId: String(m.authorId),
+        body: m.body,
+        media: m.media ?? null,
+        reactions: reactionSummary(m.reactions, req.userId!),
+        createdAt: m.createdAt.toISOString(),
+        held: m.status === "held",
+      })),
       nextCursor: rows.length > limit ? String(page.at(-1)?._id) : null,
     });
   }),
@@ -182,12 +223,21 @@ roomsRouter.post(
   handler(async (req, res) => {
     const room = await loadRoom(oid(req.params.id), req.userId!);
     const otherId = String(room.participants.find((p) => String(p) !== req.userId));
-    await assertCanMessage(req.userId!, otherId);
-    const { body } = z.object({ body: z.string().trim().min(1).max(2000) }).parse(req.body);
-    const check = await screenAfterPublish(body, { kind: "message", authorId: req.userId!, youthAudience: true });
-    const message = await RoomMessageModel.create({ roomId: room._id, authorId: req.userId, body, status: check.status });
+    await assertCanMessage(req.userId!, otherId, room);
+    const { body, media } = messageInput.parse(req.body);
+    const url = mediaUrl(media);
+    if (url && !isOwnMediaUrl(url)) throw badRequest("Upload it through Forooms first.");
+    const check = await screenAfterPublish(body, {
+      kind: "message",
+      authorId: req.userId!,
+      youthAudience: true,
+      imageUrls: media?.kind === "photo" ? [media.url] : [],
+    });
+    const saved = savedMedia(media);
+    const message = await RoomMessageModel.create({ roomId: room._id, authorId: req.userId, body, media: saved, status: check.status });
     await check.afterSave("room_message", message._id);
-    const base = { id: String(message._id), roomId: String(room._id), authorId: req.userId!, body, createdAt: message.createdAt.toISOString(), held: check.status === "held" };
+    const preview = mediaPreview(body, saved);
+    const base = { id: String(message._id), roomId: String(room._id), authorId: req.userId!, body, media: saved, reactions: [], createdAt: message.createdAt.toISOString(), held: check.status === "held" };
     if (check.status === "live") {
       // A new message brings the room back for anyone who had hidden it.
       await RoomModel.updateOne(
@@ -195,7 +245,7 @@ roomsRouter.post(
         {
           $set: {
             lastMessageAt: message.createdAt,
-            lastMessagePreview: body.slice(0, 120),
+            lastMessagePreview: preview.slice(0, 120),
             lastAuthorId: new Types.ObjectId(req.userId),
             [`readAt.${req.userId}`]: new Date(),
             hiddenFor: [],
@@ -206,6 +256,23 @@ roomsRouter.post(
       void notify({ userId: otherId, type: "room_message", actorId: req.userId, channelId: room._id });
     }
     res.status(201).json({ message: { ...base, fromMe: true }, moderation: { status: check.status, crisis: check.crisis } });
+  }),
+);
+
+/** A tapback on a message in this room. Sending the same one again is fine; null removes yours. */
+roomsRouter.post(
+  "/:id/messages/:messageId/reaction",
+  requireAuth,
+  handler(async (req, res) => {
+    const room = await loadRoom(oid(req.params.id), req.userId!);
+    const messageId = oid(req.params.messageId);
+    const { emoji } = reactionInput.parse(req.body);
+    const exists = await RoomMessageModel.exists({ _id: messageId, roomId: room._id, deletedAt: null, status: "live" });
+    if (!exists) throw notFound("Message not found");
+    await setReaction(RoomMessageModel, messageId, req.userId!, emoji);
+    const m = await RoomMessageModel.findById(messageId).select("reactions").lean();
+    emitTo(`dm:${room._id}`, "dm_reaction", { id: String(messageId) });
+    res.json({ reactions: reactionSummary(m?.reactions, req.userId!) });
   }),
 );
 

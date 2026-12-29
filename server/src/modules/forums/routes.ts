@@ -10,9 +10,10 @@ import { badRequest, forbidden, notFound } from "../../lib/errors.ts";
 import { screen, screenAfterPublish } from "../../lib/safety.ts";
 import { notify } from "../../lib/notify.ts";
 import { emitTo, markActive } from "../../lib/realtime.ts";
+import { presence } from "../../lib/presence.ts";
 import { BlockModel, isBlockedEitherWay } from "../../models/block.ts";
 import { FollowModel } from "../../models/follow.ts";
-import { UserModel } from "../../models/user.ts";
+import { UserModel, publicUser } from "../../models/user.ts";
 import {
   CATEGORY_IDS,
   ChannelMessageModel,
@@ -37,6 +38,13 @@ import { deleteReplacedImage, isOwnImageUpload } from "../media/routes.ts";
  *   DELETE /forums/:id/moderators/:userId          → 204  (owner only)
  *   DELETE /forums/:id/channels/:cid/messages/:mid → 204  (author or moderators)
  *   POST   /forums/:id/invites                     → { code, url }
+ *   GET    /forums/review/pending                  → { forums }  (team: forooms waiting for approval)
+ *   POST   /forums/:id/review { decision, note? }  → { forum }   (team: approve or decline)
+ *   PATCH  /forums/:id/channels/:cid { name?, topic?, access?, pinned? } → { channel } (host or moderators)
+ *   GET    /forums/:id/channels/:cid/people        → { host, people }  (who's in the room now)
+ *
+ * New forooms are "pending" until the team approves them; only their creator
+ * sees them meanwhile. Team accounts (moderator/admin role) skip the wait.
  *
  * Forums are public to read; joining is needed to write. Live updates go to
  * the `channel:<forumId>:<channelId>` room (see lib/realtime.ts).
@@ -48,6 +56,13 @@ const ACTIVITY_HALF_LIFE = 3 * 24 * 3600_000;
 function oid(value: unknown, label = "id") {
   if (typeof value !== "string" || !Types.ObjectId.isValid(value)) throw badRequest(`Invalid ${label}.`);
   return new Types.ObjectId(value);
+}
+
+/** Forooms team: the user's own role, not a forum role. */
+async function isTeam(userId: string | undefined) {
+  if (!userId) return false;
+  const u = await UserModel.findById(userId).select("role").lean();
+  return u?.role === "moderator" || u?.role === "admin";
 }
 
 async function liveForum(id: Types.ObjectId) {
@@ -128,7 +143,9 @@ forumsRouter.get(
     const forums = await ForumModel.find({
       _id: trusted({ $in: rows.map((r) => r.forumId) }),
       deletedAt: null,
-      status: "live",
+      // Live ones, plus forooms you started that are waiting on (or turned
+      // down by) the team.
+      $or: [{ status: "live" }, { ownerId: new Types.ObjectId(req.userId), status: trusted({ $in: ["pending", "declined"] }) }],
     }).sort({ activity: -1 });
     res.json({ forums: await serializeForums(forums, req.userId) });
   }),
@@ -275,6 +292,8 @@ forumsRouter.post(
       ownerId: req.userId,
       memberCount: 1,
       activity: 1,
+      // The team approves new forooms; its own accounts don't wait.
+      status: (await isTeam(req.userId)) ? "live" : "pending",
     });
     const names = input.channels.length ? [...new Set(input.channels)] : ["general"];
     await Promise.all([
@@ -351,7 +370,7 @@ forumsRouter.post(
       { $set: { role: "moderator" } },
     );
     if (!updated.matchedCount) throw badRequest("They need to be a member first.");
-    void notify({ userId: target, type: "forum_role", actorId: req.userId, forumId, text: "You're now a moderator of a forum" });
+    void notify({ userId: target, type: "forum_role", actorId: req.userId, forumId, text: "You're now a moderator of a foroom" });
     res.status(204).end();
   }),
 );
@@ -370,6 +389,35 @@ forumsRouter.delete(
   }),
 );
 
+/**
+ * GET /forums/:id/members?q= → { members }: the foroom's people with their
+ * roles, for the super moderator picking moderators. Staff only.
+ */
+forumsRouter.get(
+  "/:id/members",
+  requireAuth,
+  handler(async (req, res) => {
+    const forumId = oid(req.params.id);
+    await liveForum(forumId);
+    if (!isStaff((await membership(forumId, req.userId))?.role)) throw forbidden("Only moderators can see the member list.");
+    const q = z.object({ q: z.string().trim().max(40).default("") }).parse(req.query).q.toLowerCase();
+    const rows = await ForumMemberModel.find({ forumId, bannedAt: null }).sort({ role: 1, createdAt: 1 }).limit(500).lean();
+    const users = await UserModel.find({ _id: trusted({ $in: rows.map((r) => r.userId) }), deletedAt: null });
+    const byId = new Map(users.map((u) => [String(u._id), u]));
+    const rank = { owner: 0, moderator: 1, member: 2 } as Record<string, number>;
+    const members = rows
+      .map((r) => {
+        const u = byId.get(String(r.userId));
+        return u ? { ...publicUser(u), role: r.role } : null;
+      })
+      .filter((m): m is NonNullable<typeof m> => Boolean(m))
+      .filter((m) => !q || m.displayName.toLowerCase().includes(q) || m.handle.toLowerCase().startsWith(q))
+      .sort((a, b) => (rank[a.role] ?? 3) - (rank[b.role] ?? 3))
+      .slice(0, 100);
+    res.json({ members });
+  }),
+);
+
 /* ------------------------------------------------------------ channels ---- */
 
 forumsRouter.post(
@@ -377,26 +425,199 @@ forumsRouter.post(
   requireAuth,
   handler(async (req, res) => {
     const forumId = oid(req.params.id);
-    const input = z.object({ name: z.string().trim().min(1).max(40), topic: z.string().trim().max(140).default("") }).parse(req.body);
+    const input = z
+      .object({
+        name: z.string().trim().min(1).max(60),
+        topic: z.string().trim().max(140).default(""),
+        access: z.enum(["everyone", "members"]).default("everyone"),
+        pinned: pinnedSchema.nullable().optional(),
+      })
+      .parse(req.body);
     await liveForum(forumId);
-    if (!isStaff((await membership(forumId, req.userId))?.role)) throw forbidden("Only moderators can add channels.");
-    if ((await ForumChannelModel.countDocuments({ forumId })) >= 20) throw badRequest("A forum can have up to 20 channels.");
-    const check = await screen(`${input.name}\n${input.topic}`, { kind: "channel", authorId: req.userId!, youthAudience: true });
-    if (check.status === "held") throw badRequest("Try a different channel name or topic.");
+    if (!isStaff((await membership(forumId, req.userId))?.role)) throw forbidden("Only moderators can open rooms.");
+    if ((await ForumChannelModel.countDocuments({ forumId })) >= 20) throw badRequest("A foroom can have up to 20 rooms.");
+    const check = await screen(`${input.name}\n${input.topic}\n${input.pinned?.text ?? ""}`, { kind: "channel", authorId: req.userId!, youthAudience: true });
+    if (check.status === "held") throw badRequest("Try a different room name or topic.");
     const position = await ForumChannelModel.countDocuments({ forumId });
-    const channel = await ForumChannelModel.create({ forumId, ...input, position });
+    const channel = await ForumChannelModel.create({ forumId, ...input, pinned: input.pinned ?? null, hostId: req.userId, position });
     res.status(201).json({
       channel: {
         id: String(channel._id),
         forumId: String(forumId),
         name: channel.name,
         topic: channel.topic,
+        hostId: req.userId,
+        access: channel.access,
+        pinned: channel.pinned ?? null,
         lastMessageAt: null,
         messageCount: 0,
         activeNow: 0,
         typing: [],
       },
     });
+  }),
+);
+
+const pinnedSchema = z.object({
+  kind: z.enum(["banner", "link"]),
+  text: z.string().trim().max(500).default(""),
+  url: z.string().url().max(2048).nullable().optional(),
+});
+
+/** The host or the foroom's moderators change a room: its name, topic, who can read it, what's pinned. */
+forumsRouter.patch(
+  "/:id/channels/:channelId",
+  requireAuth,
+  handler(async (req, res) => {
+    const { forumId, channel } = await channelOf(req);
+    const mine = await membership(forumId, req.userId);
+    if (!isStaff(mine?.role) && String(channel.hostId) !== req.userId) throw forbidden("Only the host and moderators can change this room.");
+    const input = z
+      .object({
+        name: z.string().trim().min(1).max(60).optional(),
+        topic: z.string().trim().max(140).optional(),
+        access: z.enum(["everyone", "members"]).optional(),
+        pinned: pinnedSchema.nullable().optional(),
+      })
+      .parse(req.body);
+    if (input.pinned?.kind === "link" && !input.pinned.url) throw badRequest("Add the link to pin.");
+    const check = await screen(`${input.name ?? ""}\n${input.topic ?? ""}\n${input.pinned?.text ?? ""}`, { kind: "channel", authorId: req.userId!, youthAudience: true });
+    if (check.status === "held") throw badRequest("Try different wording.");
+    if (input.name !== undefined) channel.name = input.name;
+    if (input.topic !== undefined) channel.topic = input.topic;
+    if (input.access !== undefined) channel.access = input.access;
+    if (input.pinned !== undefined) channel.pinned = input.pinned ? { kind: input.pinned.kind, text: input.pinned.text, url: input.pinned.url ?? null } : null;
+    await channel.save();
+    emitTo(`channel:${forumId}:${channel._id}`, "channel_updated", { id: String(channel._id) });
+    res.json({ channel: { id: String(channel._id), name: channel.name, topic: channel.topic, access: channel.access, pinned: channel.pinned ?? null, hostId: channel.hostId ? String(channel.hostId) : null } });
+  }),
+);
+
+/** Who's in the room right now (seen in the last few minutes), host first. */
+forumsRouter.get(
+  "/:id/channels/:channelId/people",
+  optionalAuth,
+  handler(async (req, res) => {
+    const { forumId, channel } = await channelOf(req);
+    const here = await presence().members(`channel:${forumId}:${channel._id}`, 60);
+    const ids = [...new Set([...(channel.hostId ? [String(channel.hostId)] : []), ...here])];
+    const [users, staff] = await Promise.all([
+      UserModel.find({ _id: trusted({ $in: ids.map((i) => new Types.ObjectId(i)) }), deletedAt: null }),
+      ForumMemberModel.find({ forumId, role: trusted({ $in: ["owner", "moderator"] }) }).select("userId role").lean(),
+    ]);
+    const roleOf = new Map(staff.map((m) => [String(m.userId), m.role]));
+    const byId = new Map(users.map((u) => [String(u._id), u]));
+    const people = ids
+      .map((i) => byId.get(i))
+      .filter((u): u is NonNullable<typeof u> => Boolean(u))
+      .map((u) => ({
+        ...publicUser(u),
+        host: String(u._id) === String(channel.hostId),
+        role: roleOf.get(String(u._id)) ?? null,
+        here: here.includes(String(u._id)),
+      }));
+    res.json({ people });
+  }),
+);
+
+/**
+ * GET /forums/rooms/live → { rooms }: rooms with people in them right now (or
+ * talking in the last half hour), across live forooms, busiest first. For the
+ * cards at the top of Home. Members-only rooms show only to members.
+ */
+forumsRouter.get(
+  "/rooms/live",
+  optionalAuth,
+  handler(async (req, res) => {
+    const since = new Date(Date.now() - 30 * 60_000);
+    const channels = await ForumChannelModel.find({ lastMessageAt: trusted({ $gte: since }) }).sort({ lastMessageAt: -1 }).limit(60).lean();
+    const forumIds = [...new Set(channels.map((c) => String(c.forumId)))].map((i) => new Types.ObjectId(i));
+    const [forums, mine] = await Promise.all([
+      ForumModel.find({ _id: trusted({ $in: forumIds }), deletedAt: null, status: "live" }).lean(),
+      req.userId ? ForumMemberModel.find({ userId: req.userId, forumId: trusted({ $in: forumIds }), bannedAt: null }).select("forumId").lean() : Promise.resolve([]),
+    ]);
+    const forumById = new Map(forums.map((f) => [String(f._id), f]));
+    const memberOf = new Set(mine.map((m) => String(m.forumId)));
+    const rooms = [];
+    for (const c of channels) {
+      const f = forumById.get(String(c.forumId));
+      if (!f) continue;
+      if (c.access === "members" && !memberOf.has(String(c.forumId))) continue;
+      const here = await presence().members(`channel:${c.forumId}:${c._id}`, 12);
+      rooms.push({ c, f, here });
+    }
+    rooms.sort((a, b) => b.here.length - a.here.length || (b.c.lastMessageAt?.getTime() ?? 0) - (a.c.lastMessageAt?.getTime() ?? 0));
+    const top = rooms.slice(0, 10);
+    // A few faces per room: people here, else the latest people talking.
+    const recentAuthors = await Promise.all(
+      top.map((r) =>
+        r.here.length >= 4
+          ? Promise.resolve([] as string[])
+          : ChannelMessageModel.find({ channelId: r.c._id, deletedAt: null, status: "live" })
+              .sort({ _id: -1 })
+              .limit(20)
+              .select("authorId")
+              .lean()
+              .then((ms) => [...new Set(ms.map((m) => String(m.authorId)))]),
+      ),
+    );
+    const faceIds = top.map((r, i) => [...new Set([...r.here, ...recentAuthors[i]!])].slice(0, 4));
+    const users = await UserModel.find({ _id: trusted({ $in: [...new Set(faceIds.flat())].map((i) => new Types.ObjectId(i)) }), deletedAt: null });
+    const userById = new Map(users.map((u) => [String(u._id), publicUser(u)]));
+    res.json({
+      rooms: top.map((r, i) => ({
+        id: String(r.c._id),
+        name: r.c.name,
+        access: r.c.access ?? "everyone",
+        pinned: r.c.pinned ?? null,
+        here: r.here.length,
+        lastMessageAt: r.c.lastMessageAt ? r.c.lastMessageAt.toISOString() : null,
+        people: faceIds[i]!.map((id) => userById.get(id)).filter(Boolean),
+        forum: { id: String(r.f._id), name: r.f.name, avatarUrl: r.f.avatarUrl ?? null, memberCount: r.f.memberCount, joined: memberOf.has(String(r.f._id)) },
+      })),
+    });
+  }),
+);
+
+/* ---------------------------------------------------------------- team ---- */
+
+/** The team's queue: forooms waiting for approval, oldest first. */
+forumsRouter.get(
+  "/review/pending",
+  requireAuth,
+  handler(async (req, res) => {
+    if (!(await isTeam(req.userId))) throw forbidden();
+    const forums = await ForumModel.find({ status: "pending", deletedAt: null }).sort({ createdAt: 1 }).limit(100);
+    const owners = await UserModel.find({ _id: trusted({ $in: forums.map((f) => f.ownerId) }) });
+    const ownerById = new Map(owners.map((u) => [String(u._id), publicUser(u)]));
+    const out = await serializeForums(forums, req.userId);
+    res.json({ forums: out.map((f, i) => ({ ...f, createdBy: ownerById.get(String(forums[i]!.ownerId)) ?? null })) });
+  }),
+);
+
+/** The team approves a foroom (it goes live) or declines it, with a note for the creator. */
+forumsRouter.post(
+  "/:id/review",
+  requireAuth,
+  handler(async (req, res) => {
+    if (!(await isTeam(req.userId))) throw forbidden();
+    const { decision, note } = z.object({ decision: z.enum(["approve", "decline"]), note: z.string().trim().max(400).default("") }).parse(req.body);
+    const forum = await ForumModel.findOne({ _id: oid(req.params.id), deletedAt: null, status: trusted({ $in: ["pending", "declined", "live"] }) });
+    if (!forum) throw notFound("That foroom does not exist.");
+    forum.status = decision === "approve" ? "live" : "declined";
+    forum.reviewNote = decision === "decline" ? note : "";
+    forum.reviewedAt = new Date();
+    await forum.save();
+    void notify({
+      userId: forum.ownerId,
+      type: "system",
+      forumId: forum._id,
+      text:
+        decision === "approve"
+          ? `Your foroom “${forum.name}” is live! Open your first room.`
+          : `Your foroom “${forum.name}” wasn't approved${note ? `: ${note}` : "."}`,
+    });
+    res.json({ forum: await serializeForum(forum, req.userId) });
   }),
 );
 
@@ -415,7 +636,12 @@ forumsRouter.get(
   "/:id/channels/:channelId/messages",
   optionalAuth,
   handler(async (req, res) => {
-    const { forumId, channelId } = await channelOf(req);
+    const { forumId, channelId, channel } = await channelOf(req);
+    // A members-only room is for the foroom's members.
+    if (channel.access === "members") {
+      const m = await membership(forumId, req.userId);
+      if (!m || m.bannedAt) throw forbidden("This room is for members of the foroom. Join to read along.");
+    }
     const { cursor } = z.object({ cursor: z.string().refine((v) => Types.ObjectId.isValid(v)).optional() }).parse(req.query);
     const limit = 40;
     // Messages from people the viewer blocked (or who blocked them) are left out.

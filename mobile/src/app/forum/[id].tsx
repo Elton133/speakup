@@ -4,25 +4,24 @@ import {
   ArrowRight01Icon,
   HashtagIcon,
   UserAdd01Icon,
+  LockIcon,
 } from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { GlassSurface } from "@/components/glass-surface";
 import { Icon } from "@/components/icon";
 import { LiveCount, LiveDot } from "@/components/live-dot";
 import { PinAvatar, PinHeader } from "@/components/pin-ui";
-import { PinSheet } from "@/components/pin-sheet";
 import { ErrorState, SkeletonList } from "@/components/screen-state";
 import {
   canModerate,
   sortChannelsByActivity,
   typingLabel,
-  useCreateChannel,
   useForum,
   useForumCategories,
   useToggleMembership,
@@ -33,21 +32,13 @@ import { formatCount, relativeTime } from "@/lib/format";
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
 import { InviteSheet } from "@/components/invite-sheet";
+import { HostRoomSheet } from "@/components/host-room-sheet";
+import { ModeratorsSheet } from "@/components/moderators-sheet";
 import { PhotoEditButton, usePhotoChange } from "@/components/photo-edit";
+import { FORUM_BG } from "@/components/forum-art";
 
 const ORANGE = "#EC5800";
 const COVER = 180;
-
-/** "Prayer Requests!" → "prayer-requests": channel names read like handles. */
-function channelSlug(value: string) {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 30);
-}
 
 function GlassButton({
   icon,
@@ -110,98 +101,13 @@ function MembershipButton({ forum }: { forum: Forum }) {
   );
 }
 
-function NewChannelSheet({
-  forumId,
-  visible,
-  onClose,
-}: {
-  forumId: string;
-  visible: boolean;
-  onClose: () => void;
-}) {
-  const create = useCreateChannel(forumId);
-  const [name, setName] = useState("");
-  const [topic, setTopic] = useState("");
-  const slug = channelSlug(name);
-  const ready = slug.length > 0 && !create.isPending;
-
-  function close() {
-    setName("");
-    setTopic("");
-    onClose();
-  }
-
-  return (
-    <PinSheet
-      visible={visible}
-      onClose={close}
-      title="New channel"
-      right={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Create channel"
-          accessibilityState={{ disabled: !ready }}
-          disabled={!ready}
-          onPress={() =>
-            create.mutate(
-              { name: slug, topic: topic.trim() },
-              {
-                onSuccess: () => {
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                  close();
-                },
-                onError: (error) => Alert.alert("That channel was not created.", error.message),
-              },
-            )
-          }
-          style={[styles.sheetAction, { backgroundColor: ready ? ORANGE : pin.fill }]}
-        >
-          <Text style={[styles.sheetActionLabel, !ready && { color: pin.muted }]}>Create</Text>
-        </Pressable>
-      }
-    >
-      <View style={styles.sheetBody}>
-        <View style={styles.field}>
-          <Icon icon={HashtagIcon} size={20} color={pin.muted} strokeWidth={1.8} />
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="channel-name"
-            placeholderTextColor={pin.muted}
-            accessibilityLabel="Channel name"
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={30}
-            keyboardAppearance="dark"
-            selectionColor={ORANGE}
-            style={styles.fieldInput}
-          />
-        </View>
-        <View style={styles.field}>
-          <TextInput
-            value={topic}
-            onChangeText={setTopic}
-            placeholder="What is this channel for? (optional)"
-            placeholderTextColor={pin.muted}
-            accessibilityLabel="Channel topic"
-            maxLength={120}
-            keyboardAppearance="dark"
-            selectionColor={ORANGE}
-            style={styles.fieldInput}
-          />
-        </View>
-        {name && slug !== name ? <Text style={styles.meta}>It will appear as #{slug}</Text> : null}
-      </View>
-    </PinSheet>
-  );
-}
-
 export default function ForumScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const forum = useForum(id, { live: true });
   const categories = useForumCategories();
   const [creating, setCreating] = useState(false);
+  const [managing, setManaging] = useState(false);
   const [inviting, setInviting] = useState(false);
   const images = useUpdateForumImages(id ?? "");
   const cover = usePhotoChange("cover", Boolean(forum.data?.coverUrl), (coverUrl) => images.mutateAsync({ coverUrl }));
@@ -235,13 +141,9 @@ export default function ForumScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
       >
         {/* Cover */}
-        <View style={{ height: COVER + insets.top, backgroundColor: f.color, overflow: "hidden" }}>
-          {f.coverUrl ? (
-            <Image source={{ uri: f.coverUrl }} alt="" contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
-          ) : (
-            <View style={styles.coverGlow} />
-          )}
-          <View style={styles.coverFoot} />
+        {/* The forum's cover, or the Forooms gradient. No shade over it. */}
+        <View style={{ height: COVER + insets.top, backgroundColor: "#111", overflow: "hidden" }}>
+          <Image source={f.coverUrl ? { uri: f.coverUrl } : FORUM_BG} alt="" contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
           {moderates ? (
             <PhotoEditButton
               label={f.coverUrl ? "Change cover photo" : "Add cover photo"}
@@ -263,12 +165,9 @@ export default function ForumScreen() {
         {/* Intro */}
         <View style={styles.intro}>
           <View style={styles.avatarWrap}>
-            <View style={[styles.avatar, { backgroundColor: f.color }]}>
-              {f.avatarUrl ? (
-                <Image source={{ uri: f.avatarUrl }} alt="" contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
-              ) : (
-                <Text style={styles.avatarLetter}>{f.name.trim().charAt(0).toUpperCase()}</Text>
-              )}
+            <View style={styles.avatar}>
+              <Image source={f.avatarUrl ? { uri: f.avatarUrl } : FORUM_BG} alt="" contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
+              {f.avatarUrl ? null : <Text style={styles.avatarLetter}>{f.name.trim().charAt(0).toLowerCase()}</Text>}
             </View>
             {moderates ? (
               <PhotoEditButton
@@ -298,15 +197,22 @@ export default function ForumScreen() {
         {/* People in charge */}
         {f.moderators.length ? (
           <>
-            <Text accessibilityRole="header" style={styles.section}>
-              People in charge
-            </Text>
+            <View style={styles.roomsHead}>
+              <Text accessibilityRole="header" style={[styles.section, { paddingHorizontal: 0, marginTop: 0 }]}>
+                People in charge
+              </Text>
+              {f.viewerRole === "owner" ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Manage moderators" hitSlop={8} onPress={() => setManaging(true)}>
+                  <Text style={styles.manage}>manage</Text>
+                </Pressable>
+              ) : null}
+            </View>
             <View style={styles.group}>
               {f.moderators.map((person) => (
                 <Pressable
                   key={person.id}
                   accessibilityRole="button"
-                  accessibilityLabel={`${person.displayName}, ${person.role === "owner" ? "Owner" : "Moderator"}`}
+                  accessibilityLabel={`${person.displayName}, ${person.role === "owner" ? "Super moderator" : "Moderator"}`}
                   onPress={() =>
                     router.push({ pathname: "/member/[id]", params: { id: person.id } })
                   }
@@ -326,17 +232,30 @@ export default function ForumScreen() {
                       @{person.handle}
                     </Text>
                   </View>
-                  <Text style={styles.role}>{person.role === "owner" ? "Owner" : "Moderator"}</Text>
+                  <Text style={styles.role}>{person.role === "owner" ? "Super moderator" : "Moderator"}</Text>
                 </Pressable>
               ))}
             </View>
           </>
         ) : null}
 
-        {/* Channels */}
-        <Text accessibilityRole="header" style={styles.section}>
-          Channels
-        </Text>
+        {/* Rooms */}
+        <View style={styles.roomsHead}>
+          <Text accessibilityRole="header" style={[styles.section, { paddingHorizontal: 0, marginTop: 0 }]}>
+            Rooms
+          </Text>
+          {moderates ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Host a room"
+              onPress={() => setCreating(true)}
+              style={({ pressed }) => [styles.hostButton, pressed && { opacity: 0.85 }]}
+            >
+              <Icon icon={Add01Icon} size={16} color="#FFFFFF" strokeWidth={2.2} />
+              <Text style={styles.hostText}>host a room</Text>
+            </Pressable>
+          ) : null}
+        </View>
         <View style={styles.group}>
           {sortChannelsByActivity(f.channels).map((ch) => (
             <Pressable
@@ -354,7 +273,7 @@ export default function ForumScreen() {
               style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
             >
               <View style={styles.hash}>
-                <Icon icon={HashtagIcon} size={20} color={pin.text} strokeWidth={1.8} />
+                <Icon icon={ch.access === "members" ? LockIcon : HashtagIcon} size={20} color={pin.text} strokeWidth={1.8} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={1} style={styles.rowTitle}>
@@ -364,9 +283,9 @@ export default function ForumScreen() {
                   <Text numberOfLines={1} style={[styles.meta, { color: ORANGE }]}>
                     {typingLabel(ch.typing)}…
                   </Text>
-                ) : ch.topic ? (
+                ) : ch.pinned?.text || ch.topic ? (
                   <Text numberOfLines={1} style={styles.meta}>
-                    {ch.topic}
+                    {ch.pinned?.text ? `📌 ${ch.pinned.text}` : ch.topic}
                   </Text>
                 ) : null}
               </View>
@@ -383,19 +302,6 @@ export default function ForumScreen() {
               <Icon icon={ArrowRight01Icon} size={18} color={pin.muted} strokeWidth={2} />
             </Pressable>
           ))}
-          {moderates ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="New channel"
-              onPress={() => setCreating(true)}
-              style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
-            >
-              <View style={[styles.hash, { backgroundColor: "rgba(236,88,0,0.16)" }]}>
-                <Icon icon={Add01Icon} size={20} color={ORANGE} strokeWidth={2} />
-              </View>
-              <Text style={[styles.rowTitle, { color: ORANGE }]}>New channel</Text>
-            </Pressable>
-          ) : null}
         </View>
         {!f.viewerRole ? (
           <Text style={[styles.meta, styles.note]}>
@@ -405,7 +311,10 @@ export default function ForumScreen() {
       </ScrollView>
 
       {moderates ? (
-        <NewChannelSheet forumId={f.id} visible={creating} onClose={() => setCreating(false)} />
+        <>
+          <HostRoomSheet forumId={f.id} visible={creating} onClose={() => setCreating(false)} />
+          <ModeratorsSheet forumId={f.id} visible={managing} onClose={() => setManaging(false)} />
+        </>
       ) : null}
       <InviteSheet
         forumId={f.id}
@@ -418,23 +327,10 @@ export default function ForumScreen() {
 }
 
 const styles = StyleSheet.create({
-  coverGlow: {
-    position: "absolute",
-    top: -120,
-    right: -80,
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    backgroundColor: "rgba(255,255,255,0.16)",
-  },
-  coverFoot: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: "50%",
-    backgroundColor: "rgba(0,0,0,0.22)",
-  },
+  roomsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, marginTop: 24, marginBottom: 12 },
+  hostButton: { flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: ORANGE },
+  manage: { color: ORANGE, fontSize: 15, fontWeight: "700" },
+  hostText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800", lineHeight: 18 },
   overlay: {
     position: "absolute",
     left: 8,
@@ -458,7 +354,7 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: pin.bg,
   },
-  avatarLetter: { color: "#FFFFFF", fontSize: 34, fontWeight: "700" },
+  avatarLetter: { color: "#FFFFFF", fontSize: 40, fontFamily: "TitanOne", textShadowColor: "rgba(0,0,0,0.35)", textShadowRadius: 6 },
   category: { color: pin.muted, fontSize: 13, fontWeight: "500" },
   name: { color: pin.text, fontSize: 28, fontWeight: "600", lineHeight: 34 },
   description: { color: pin.text, fontSize: 16, lineHeight: 23, opacity: 0.9 },

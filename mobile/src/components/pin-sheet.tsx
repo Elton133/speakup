@@ -108,7 +108,7 @@ export function PinSheet({
       // bottom edge; the life comes from the scale, which may overshoot a hair.
       offset.set(withSpring(0, { damping: 26, stiffness: 240, mass: 0.9, overshootClamping: true }));
       settle.set(0);
-      settle.set(withSpring(1, { damping: 13, stiffness: 190, mass: 0.8 }));
+      settle.set(withSpring(1, { damping: 26, stiffness: 190, mass: 0.8 }));
     } else {
       fade.set(withTiming(0, { duration: 220, easing: EASE_OUT }));
       settle.set(withTiming(0, { duration: 220, easing: EASE_OUT }));

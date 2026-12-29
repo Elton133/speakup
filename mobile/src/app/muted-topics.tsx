@@ -5,10 +5,12 @@ import { AppText as Text } from "@/components/app-text";
 import { PinHeader } from "@/components/pin-ui";
 import { EmptyState, ListState, SkeletonList } from "@/components/screen-state";
 import { pin } from "@/theme/pin";
+import { usePullRefresh } from "@/hooks/use-pull-refresh";
 
 export default function MutedTopicsScreen() {
   const insets = useSafeAreaInsets();
   const topics = useMutedTopics();
+  const pull = usePullRefresh(topics.refetch);
   const setMuted = useSetTopicMuted();
   const unmute = {
     isPending: setMuted.isPending,
@@ -27,8 +29,8 @@ export default function MutedTopicsScreen() {
             Muted conversations stay out of Home and search until you restore them.
           </Text>
         }
-        refreshing={topics.isRefetching}
-        onRefresh={topics.refetch}
+        refreshing={pull.refreshing}
+        onRefresh={pull.onRefresh}
         ListEmptyComponent={
           <ListState
             isLoading={topics.isLoading}

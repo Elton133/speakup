@@ -1,40 +1,136 @@
+import { UserAdd01Icon } from "@hugeicons/core-free-icons";
+import { useQueryClient } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
-import { View } from "react-native";
-import { Chat, ChatHeader, ChatIntro } from "@/components/chat";
+import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, View } from "react-native";
+import { AppText as Text } from "@/components/app-text";
+import { Chat, ChatIntro, PrivateChatHeader } from "@/components/chat";
+import { Icon } from "@/components/icon";
 import { PinAvatar } from "@/components/pin-ui";
-import { useRoomMessages, useSendRoomMessage } from "@/api/social";
-import { errorText } from "@/components/toast";
+import { errorText, useToast } from "@/components/toast";
+import { useSetBlocked } from "@/api/account";
+import { useReactRoomMessage, useRoomMessages, useSendRoomMessage } from "@/api/social";
+import { useToggleFollow } from "@/api/users";
+import { api } from "@/lib/api-client";
 import { pin } from "@/theme/pin";
+
+const ORANGE = "#EC5800";
 
 /** A one-on-one conversation. */
 export default function RoomScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const toast = useToast();
+  const client = useQueryClient();
   const messages = useRoomMessages(id);
   const send = useSendRoomMessage(id);
+  const react = useReactRoomMessage(id);
+  const follow = useToggleFollow();
+  const block = useSetBlocked();
   const [note, setNote] = useState<string | null>(null);
   const room = messages.data?.pages[0]?.room;
   const them = room?.with;
   const first = (them?.displayName ?? name ?? "them").split(" ")[0];
   const lines = useMemo(
-    () => (messages.data?.pages.flatMap((p) => p.messages) ?? []).map((m) => ({ id: m.id, body: m.body, createdAt: m.createdAt, mine: m.fromMe, held: m.held })),
+    () =>
+      (messages.data?.pages.flatMap((p) => p.messages) ?? []).map((m) => ({
+        id: m.id,
+        body: m.body,
+        media: m.media,
+        reactions: m.reactions,
+        createdAt: m.createdAt,
+        mine: m.fromMe,
+        held: m.held,
+      })),
     [messages.data],
   );
   const openProfile = them ? () => router.push({ pathname: "/member/[id]", params: { id: them.id } }) : undefined;
+
+  const handlers = {
+    onSuccess: (r: { moderation: { status: string } }) =>
+      setNote(r.moderation.status === "held" ? "Your message will be delivered once it's been checked." : null),
+    onError: (err: Error) => setNote(errorText(err)),
+  };
+
+  function menu() {
+    if (!them) return;
+    const actions = ["View profile", `Block ${first}`, "Delete chat", "Cancel"];
+    const run = (i: number) => {
+      if (i === 0) openProfile?.();
+      if (i === 1)
+        Alert.alert(`Block ${them.displayName}?`, "They won't be able to message you or see your posts.", [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Block",
+            style: "destructive",
+            onPress: () => block.mutate({ userId: them.id, blocked: true }, { onSuccess: () => router.back() }),
+          },
+        ]);
+      if (i === 2)
+        api(`/rooms/${id}`, { method: "DELETE" })
+          .then(() => {
+            void client.invalidateQueries({ queryKey: ["rooms"] });
+            router.back();
+          })
+          .catch((e) => toast({ title: "Couldn't delete the chat", detail: errorText(e), tone: "error" }));
+    };
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: actions, cancelButtonIndex: 3, destructiveButtonIndex: [1, 2], userInterfaceStyle: "dark" },
+        run,
+      );
+    } else {
+      Alert.alert(them.displayName, undefined, [
+        { text: actions[0], onPress: () => run(0) },
+        { text: actions[1], style: "destructive", onPress: () => run(1) },
+        { text: actions[2], style: "destructive", onPress: () => run(2) },
+        { text: "Cancel", style: "cancel" },
+      ]);
+    }
+  }
+
+  // They wrote first and you don't follow them yet: follow back to reply.
+  const requestBar =
+    room?.request && them ? (
+      <View style={styles.request}>
+        <Text style={styles.requestText}>
+          <Text style={{ fontWeight: "700", color: pin.text }}>{first}</Text> wants to chat. Follow back to reply.
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Follow ${them.displayName} back`}
+          disabled={follow.isPending}
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => undefined);
+            follow.mutate(
+              { userId: them.id, handle: them.handle, on: true },
+              {
+                onSuccess: () => {
+                  void client.invalidateQueries({ queryKey: ["rooms"] });
+                  void messages.refetch();
+                },
+                onError: (e) => toast({ title: "Couldn't follow back", detail: errorText(e), tone: "error" }),
+              },
+            );
+          }}
+          style={({ pressed }) => [styles.followBack, pressed && { opacity: 0.85 }]}
+        >
+          <Icon icon={UserAdd01Icon} size={16} color="#FFFFFF" strokeWidth={2} />
+          <Text style={styles.followBackText}>follow back</Text>
+        </Pressable>
+      </View>
+    ) : null;
+
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <ChatHeader
-        title={them?.displayName ?? name ?? "Room"}
-        subtitle={them ? `@${them.handle}` : undefined}
-        avatar={them ? <PinAvatar name={them.displayName} color={them.avatarColor} url={them.avatarUrl} size={38} /> : undefined}
-        onPressTitle={openProfile}
-      />
+      <PrivateChatHeader title={them?.displayName ?? name ?? "Chat"} onPressTitle={openProfile} onMore={them ? menu : undefined} />
       <Chat
         lines={lines}
         loading={messages.isPending}
         sending={send.isPending}
         placeholder={`Message ${first}`}
-        note={note}
+        note={room?.pending ? `${first} doesn't follow you yet, so your messages wait in their requests.` : note}
+        footer={requestBar}
         empty={
           <ChatIntro
             avatar={them ? <PinAvatar name={them.displayName} color={them.avatarColor} url={them.avatarUrl} size={84} /> : null}
@@ -42,15 +138,20 @@ export default function RoomScreen() {
             detail="This is the start of your conversation. Only the two of you can see it."
           />
         }
-        starters={["Hey 👋", "How's your week going?", "Loved your last post"]}
+        starters={room?.request ? undefined : ["Hey 👋", "How's your week going?", "Loved your last post"]}
         onEndReached={() => messages.hasNextPage && !messages.isFetchingNextPage && messages.fetchNextPage()}
-        onSend={(body) =>
-          send.mutate(body, {
-            onSuccess: (r) => setNote(r.moderation.status === "held" ? "Your message will be delivered once it's been checked." : null),
-            onError: (err) => setNote(errorText(err)),
-          })
-        }
+        onSend={(body) => send.mutate(body, handlers)}
+        onSendMedia={(media) => send.mutate({ media }, handlers)}
+        onReact={(line, emoji) => react.mutate({ messageId: line.id, emoji })}
+        seenAt={messages.data?.pages[0]?.seenAt ?? null}
       />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  request: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 20, backgroundColor: "#1F1F1D" },
+  requestText: { flex: 1, color: pin.muted, fontSize: 14, lineHeight: 19 },
+  followBack: { flexDirection: "row", alignItems: "center", gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 19, backgroundColor: ORANGE },
+  followBackText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700", lineHeight: 18 },
+});

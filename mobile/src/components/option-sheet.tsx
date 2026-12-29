@@ -117,8 +117,8 @@ function OptionTile<K extends string>({
     if (selected && !previous.current && !reduced) {
       scale.set(
         withSequence(
-          withTiming(0.86, { duration: 90 }),
-          withSpring(1, { damping: 8, stiffness: 320, mass: 0.6 }),
+          withTiming(0.95, { duration: 90 }),
+          withSpring(1, { damping: 26, stiffness: 320, mass: 0.6 }),
         ),
       );
     }
@@ -133,7 +133,7 @@ function OptionTile<K extends string>({
         reduced
           ? undefined
           : FadeInDown.delay(60 + index * 45)
-              .springify()
+              .springify().damping(26)
               .damping(16)
               .stiffness(220)
       }
@@ -158,7 +158,7 @@ function OptionTile<K extends string>({
           ) : null}
           {selected ? (
             <Animated.View
-              entering={reduced ? undefined : ZoomIn.springify().damping(12)}
+              entering={reduced ? undefined : ZoomIn.springify().damping(26)}
               style={styles.badge}
             >
               <Icon icon={Tick02Icon} size={13} color="#FFFFFF" strokeWidth={2.6} />
@@ -234,7 +234,7 @@ export function OptionList<K extends string>({
               </View>
               {trailing === "check" && on ? (
                 <Animated.View
-                  entering={reduced ? undefined : ZoomIn.springify().damping(12)}
+                  entering={reduced ? undefined : ZoomIn.springify().damping(26)}
                   style={styles.rowCheck}
                 >
                   <Icon icon={Tick02Icon} size={14} color="#FFFFFF" strokeWidth={2.6} />

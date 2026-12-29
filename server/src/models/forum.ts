@@ -46,7 +46,11 @@ const forumSchema = new Schema(
     // Forum discovery sorts by it so living communities surface first.
     activity: { type: Number, default: 0 },
     activityAt: { type: Date, default: () => new Date() },
-    status: { type: String, enum: ["live", "held", "removed"], default: "live" },
+    // New forooms wait for the team ("pending") before anyone else sees them.
+    status: { type: String, enum: ["pending", "live", "declined", "held", "removed"], default: "pending" },
+    /** The team's note when it declines (shown to the creator). */
+    reviewNote: { type: String, default: "" },
+    reviewedAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
   },
   { timestamps: true },
@@ -81,8 +85,20 @@ export const ForumMemberModel = model("ForumMember", memberSchema);
 const channelSchema = new Schema(
   {
     forumId: { type: Schema.Types.ObjectId, ref: "Forum", required: true },
-    name: { type: String, required: true, trim: true, maxlength: 40 },
+    name: { type: String, required: true, trim: true, maxlength: 60 },
     topic: { type: String, default: "", trim: true, maxlength: 140 },
+    /** The moderator who opened the room; they can change its pinned item. */
+    hostId: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    /** "everyone" can read along; "members" is for the foroom's members only. */
+    access: { type: String, enum: ["everyone", "members"], default: "everyone" },
+    /** What's pinned at the top: a host banner (text) or a link. */
+    pinned: {
+      type: new Schema(
+        { kind: { type: String, enum: ["banner", "link"], required: true }, text: { type: String, default: "", maxlength: 500 }, url: { type: String, default: null } },
+        { _id: false },
+      ),
+      default: null,
+    },
     messageCount: { type: Number, default: 0 },
     lastMessageAt: { type: Date, default: null },
     position: { type: Number, default: 0 },

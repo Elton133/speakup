@@ -1,14 +1,24 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { Add01Icon } from "@hugeicons/core-free-icons";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useMemo, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { Pressable, Share, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { useAuth } from "@/auth/auth-context";
-import { Chat, ChatHeader, ChatIntro } from "@/components/chat";
-import { HeaderIcon } from "@/components/pin-ui";
-import { useCircle, useCircleMessages, useLeaveCircle, useSendCircleMessage } from "@/api/social";
+import { Chat, PrivateChatHeader } from "@/components/chat";
+import { Icon } from "@/components/icon";
+import { PinAvatar } from "@/components/pin-ui";
+import { useCircle, useCircleLink, useCircleMessages, useReactCircleMessage, useSendCircleMessage, type Circle } from "@/api/social";
 import { errorText } from "@/components/toast";
-import { Logout03Icon } from "@hugeicons/core-free-icons";
 import { pin } from "@/theme/pin";
+
+const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
+
+/** Shares the circle's invite link. */
+function shareCircle(circle: Circle | undefined, code: string | undefined) {
+  if (!circle || !code) return;
+  const url = `${WEB}/c/${code}`;
+  Share.share({ message: `Join my circle “${circle.name}” on forooms: ${url}`, url }).catch(() => undefined);
+}
 
 /** A circle's group chat. */
 export default function CircleScreen() {
@@ -16,15 +26,18 @@ export default function CircleScreen() {
   const { user } = useAuth();
   const circle = useCircle(id);
   const member = Boolean(circle.data?.viewerRole);
+  const link = useCircleLink(id, member);
   const messages = useCircleMessages(id, member);
   const send = useSendCircleMessage(id);
-  const leave = useLeaveCircle(id, circle.data?.viewerRole === "owner");
+  const react = useReactCircleMessage(id);
   const [note, setNote] = useState<string | null>(null);
   const lines = useMemo(
     () =>
       (messages.data?.pages.flatMap((p) => p.messages) ?? []).map((m) => ({
         id: m.id,
         body: m.body,
+        media: m.media,
+        reactions: m.reactions,
         createdAt: m.createdAt,
         mine: m.author.id === user?.id,
         author: m.author,
@@ -32,64 +45,76 @@ export default function CircleScreen() {
       })),
     [messages.data, user?.id],
   );
-  const owner = circle.data?.viewerRole === "owner";
+  const c = circle.data;
+  const handlers = {
+    onSuccess: (r: { moderation: { status: string } }) =>
+      setNote(r.moderation.status === "held" ? "Your message will appear once it's been checked." : null),
+    onError: (err: Error) => setNote(errorText(err)),
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <ChatHeader
-        title={circle.data?.name ?? name ?? "Circle"}
-        subtitle={circle.data ? `${circle.data.memberCount} ${circle.data.memberCount === 1 ? "member" : "members"}` : undefined}
-        avatar={<CircleBadge name={circle.data?.name ?? name ?? "C"} color={circle.data?.color} size={38} />}
-        right={
-          member ? (
-            <HeaderIcon
-              icon={Logout03Icon}
-              label={owner ? "Delete circle" : "Leave circle"}
-              onPress={() =>
-                Alert.alert(owner ? "Delete this circle for everyone?" : "Leave this circle?", undefined, [
-                  { text: "Cancel", style: "cancel" },
-                  { text: owner ? "Delete" : "Leave", style: "destructive", onPress: () => leave.mutate(undefined, { onSuccess: () => router.back() }) },
-                ])
-              }
-            />
-          ) : undefined
-        }
+      <PrivateChatHeader
+        title={c?.name ?? name ?? "Circle"}
+        subtitle={c ? `${c.visibility === "public" ? "public" : "private"} · ${c.memberCount} ${c.memberCount === 1 ? "member" : "members"}` : undefined}
+        onShare={member ? () => shareCircle(c, link.data) : undefined}
+        onMore={member ? () => router.push({ pathname: "/circles/[id]/settings", params: { id } } as unknown as Href) : undefined}
       />
       <Chat
         lines={lines}
         loading={member && messages.isPending}
-        empty={
-          <ChatIntro
-            avatar={<CircleBadge name={circle.data?.name ?? name ?? "C"} color={circle.data?.color} size={84} />}
-            title={`Welcome to ${circle.data?.name ?? "the circle"}`}
-            detail="Only members can see what's said here. Kick things off."
-          />
-        }
+        empty={<CircleWelcome circle={c} onInvite={() => shareCircle(c, link.data)} />}
         starters={["Hi everyone 👋", "What's everyone up to?", "Glad to be here"]}
         showNames
         sending={send.isPending}
-        placeholder={`Message ${circle.data?.name ?? ""}`}
+        placeholder={`Message ${c?.name ?? ""}`}
         note={note}
         onEndReached={() => messages.hasNextPage && !messages.isFetchingNextPage && messages.fetchNextPage()}
-        onSend={(body) =>
-          send.mutate(body, {
-            onSuccess: (r) => setNote(r.moderation.status === "held" ? "Your message will appear once it's been checked." : null),
-            onError: (err) => setNote(errorText(err)),
-          })
-        }
+        onSend={(body) => send.mutate(body, handlers)}
+        onSendMedia={(media) => send.mutate({ media }, handlers)}
+        onReact={(line, emoji) => react.mutate({ messageId: line.id, emoji })}
       />
     </View>
   );
 }
 
-/** A circle's mark: its colour with the first letter of its name. */
-function CircleBadge({ name, color, size }: { name: string; color?: string; size: number }) {
+/**
+ * The start of a circle: who's in, a dashed "invite friend" tile that shares
+ * the link, and a nudge to bring people in.
+ */
+function CircleWelcome({ circle, onInvite }: { circle: Circle | undefined; onInvite: () => void }) {
+  const members = (circle?.members ?? []).filter((m) => m.status === "active");
   return (
-    <View style={[styles.badge, { width: size, height: size, borderRadius: size * 0.32, backgroundColor: color ?? "#EC5800" }]}>
-      <Text style={{ color: "#FFFFFF", fontSize: size * 0.42, fontWeight: "700" }}>{name.trim().charAt(0).toUpperCase()}</Text>
+    <View style={styles.welcome}>
+      <View style={styles.grid}>
+        {members.slice(0, 7).map((m) => (
+          <View key={m.id} style={styles.member}>
+            <PinAvatar name={m.displayName} color={m.avatarColor} url={m.avatarUrl} size={76} />
+            <Text numberOfLines={1} style={styles.memberName}>
+              {m.role === "owner" ? "★ " : m.role === "admin" ? "✦ " : ""}
+              {m.displayName.split(" ")[0]}
+            </Text>
+          </View>
+        ))}
+        <Pressable accessibilityRole="button" accessibilityLabel="Invite a friend" onPress={onInvite} style={styles.member}>
+          <View style={styles.inviteTile}>
+            <Icon icon={Add01Icon} size={28} color={pin.muted} strokeWidth={1.6} />
+          </View>
+          <Text style={[styles.memberName, { color: pin.muted }]}>invite friend</Text>
+        </Pressable>
+      </View>
+      <Text style={styles.title}>invite friends in whenever you&apos;re ready!</Text>
+      <Text style={styles.detail}>bring a few friends in to get things going.</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },
+  welcome: { alignItems: "center", gap: 10, paddingHorizontal: 12 },
+  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 18, marginBottom: 18 },
+  member: { width: 84, alignItems: "center", gap: 6 },
+  memberName: { color: pin.text, fontSize: 13, fontWeight: "700", maxWidth: 84 },
+  inviteTile: { width: 76, height: 76, borderRadius: 38, borderWidth: 2, borderStyle: "dashed", borderColor: "#5A5A55", alignItems: "center", justifyContent: "center" },
+  title: { color: pin.text, fontSize: 18, fontWeight: "800", textAlign: "center" },
+  detail: { color: pin.muted, fontSize: 15, textAlign: "center" },
 });
