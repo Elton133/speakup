@@ -27,7 +27,7 @@ const TARGETS = [
 
 /** The friendly note that travels with the link. */
 function inviteMessage(forumName: string, url: string) {
-  return `Come join me in "${forumName}" on SpeakUp. It's a space for honest conversations about what culture is teaching us. Here's your invite: ${url}`;
+  return `Come join me in "${forumName}" on forooms. It's a space for real conversations. Here's your invite: ${url}`;
 }
 
 /**

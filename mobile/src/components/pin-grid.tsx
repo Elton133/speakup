@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { Link, useFocusEffect } from "expo-router";
-import { PlayIcon } from "@hugeicons/core-free-icons";
+import { BubbleChatQuestionIcon, PlayIcon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from "react";
 import {
   ActivityIndicator,
@@ -40,7 +40,7 @@ import { pin, pinRadius, tileColorFor } from "@/theme/pin";
 
 /* ------------------------------------------------------------- layout ---- */
 
-/** Scripture is set in a serif — one of SpeakUp's own touches. */
+/** Scripture is set in a serif — a forooms touch. */
 export const SERIF = Platform.select({ ios: "Georgia", android: "serif", default: "serif" });
 
 /** Measured off the design: 4pt page edges, 4pt between columns. */
@@ -51,8 +51,9 @@ const FOOTER = 40;
 const KIND_LABEL: Record<PostKind, string> = {
   thought: "Thought",
   question: "Question",
-  prayer: "Prayer",
-  testimony: "Testimony",
+  // Retired kinds; posts made before forooms still carry them.
+  prayer: "Thought",
+  testimony: "Thought",
   poll: "Poll",
   voice: "Voice note",
 };
@@ -228,18 +229,16 @@ function TextTile({
         small && { padding: 11, gap: 6 },
       ]}
     >
-      {/* Questions carry a large, quiet question mark behind the text. */}
+      {/* Questions carry a large, quiet speech bubble behind the text. */}
       {post.kind === "question" && first ? (
-        <Text
-          aria-hidden
-          maxFontSizeMultiplier={1}
-          style={[
-            styles.watermark,
-            { color: color.fg, fontSize: width * 0.75, lineHeight: width * 0.8 },
-          ]}
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={styles.watermark}
         >
-          ?
-        </Text>
+          <Icon icon={BubbleChatQuestionIcon} size={width * 0.62} color={color.fg} strokeWidth={1.4} />
+        </View>
       ) : null}
       <Text style={[styles.tileLabel, { color: color.fg }]}>
         {first ? KIND_LABEL[post.kind] : " "}
@@ -264,11 +263,6 @@ function TextTile({
       ) : null}
       {post.scripture && first ? (
         <Text style={[styles.tileMeta, styles.serif, { color: color.fg }]}>{post.scripture}</Text>
-      ) : null}
-      {post.kind === "prayer" && first ? (
-        <Text style={[styles.tileMeta, { color: color.fg }]}>
-          {post.counts.likes ? `${post.counts.likes} praying` : "Pray with them"}
-        </Text>
       ) : null}
     </View>
   );
@@ -1004,10 +998,10 @@ const styles = StyleSheet.create({
   serif: { fontFamily: SERIF, fontStyle: "italic", fontWeight: "400", fontSize: 13, opacity: 0.9 },
   watermark: {
     position: "absolute",
-    right: -4,
+    right: -14,
     bottom: -14,
-    fontWeight: "700",
     opacity: 0.12,
+    transform: [{ rotate: "-8deg" }],
   },
   pollOption: {
     minHeight: 28,

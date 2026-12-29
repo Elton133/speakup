@@ -21,7 +21,7 @@ import {
   hashResetToken,
 } from "../../models/password-reset.ts";
 import { badRequest, conflict, unauthorized } from "../../lib/errors.ts";
-import { env } from "../../config/env.ts";
+import { env, isProd } from "../../config/env.ts";
 import { logger } from "../../lib/logger.ts";
 import { passwordResetMail, sendMail } from "../../lib/mailer.ts";
 import {
@@ -38,11 +38,13 @@ import {
 import { issueOtp, redeemTicket, releaseTicket, ticketFor, verifyOtp, type OtpChannel } from "../../lib/otp.ts";
 import { SmsError, sendSms } from "../../lib/sms.ts";
 import { normalizeGhanaPhone, placeholderEmailForPhone } from "../../lib/phone.ts";
-import { otpMail } from "../../lib/mailer.ts";
+import { mailerConfigured, otpMail } from "../../lib/mailer.ts";
 import type { Request, Response } from "express";
 import type { UserDoc } from "../../models/user.ts";
 import { verifyAppleIdToken, verifyGoogleIdToken } from "./oauth.ts";
 import { resolveProviderUser } from "./link-identity.ts";
+import { RESERVED_HANDLES, handleAvailable, suggestHandles } from "../../lib/handles.ts";
+import { welcomeNewMember } from "../../lib/welcome.ts";
 
 export const authRouter = Router();
 
@@ -69,7 +71,7 @@ authRouter.post(
     const clash = await UserModel.findOne({
       $or: [{ email: input.email.toLowerCase() }, { handle: input.handle.toLowerCase() }],
     }).lean();
-    if (clash) throw conflict("That email or handle is already in use.");
+    if (clash || RESERVED_HANDLES.has(input.handle.toLowerCase())) throw conflict("That email or handle is already in use.");
 
     const user = await UserModel.create({
       email: input.email.toLowerCase(),
@@ -83,6 +85,7 @@ authRouter.post(
       isDiscoverable: !isMinor({ birthYear: input.birthYear }),
     });
     if (ageGroupOf(user) === "kids") await requestParentConsent(user);
+    void welcomeNewMember(user);
 
     const { token: refreshToken, sessionId } = await issueRefreshToken(
       user.id as string,
@@ -177,6 +180,22 @@ authRouter.post(
   handler(async (req, res) => {
     const { channel, to } = otpSendSchema.parse(req.body);
     const target = targetOf(channel, to);
+    if (env.SIGNUP_CODES === "off") {
+      // No code for now: an existing account logs in with its password; a new
+      // one goes straight to the profile step with a sign-up ticket.
+      if (await accountFor(channel, target)) {
+        throw conflict("There's already an account with that. Log in with your password.");
+      }
+      const issued = await issueOtp(channel, target, req.ip ?? null);
+      const ticket = await ticketFor(await verifyOtp(channel, target, issued.code));
+      res.json({ sent: false, ticket, expiresIn: issued.expiresIn, resendIn: issued.resendIn });
+      return;
+    }
+    // Said up front, before a code is issued (and counted against the limit):
+    // without a mail provider the email would be silently dropped.
+    if (channel === "email" && isProd && !mailerConfigured()) {
+      throw badRequest("Email codes aren't available yet. Use your phone number for now.");
+    }
     const { code, expiresIn, resendIn } = await issueOtp(channel, target, req.ip ?? null);
     const text = `${code} is your Forooms code. It expires in 10 minutes. Don't share it with anyone.`;
     if (channel === "sms") {
@@ -187,7 +206,12 @@ authRouter.post(
         throw err;
       }
     } else {
-      await sendMail(otpMail(target, code));
+      try {
+        await sendMail(otpMail(target, code));
+      } catch (err) {
+        logger.error({ err: (err as Error).message }, "code email not sent");
+        throw badRequest("We couldn't send the email right now. Try again in a minute.");
+      }
     }
     res.json({ sent: true, expiresIn, resendIn });
   }),
@@ -226,9 +250,11 @@ authRouter.post(
   strict,
   handler(async (req, res) => {
     const input = otpCompleteSchema.parse(req.body);
+    // Without codes there's no other way back in, so a password is a must.
+    if (env.SIGNUP_CODES === "off" && !input.password) throw badRequest("Choose a password (at least 12 characters).");
     const birthYear = Number(input.birthDate.slice(0, 4));
     if (ageGroupOf({ birthYear }) === "kids") assertKidsSignupOpen();
-    const handleTaken = await UserModel.exists({ handle: input.handle.toLowerCase() });
+    const handleTaken = RESERVED_HANDLES.has(input.handle.toLowerCase()) || (await UserModel.exists({ handle: input.handle.toLowerCase() }));
     if (handleTaken) throw conflict("That username is taken. Try another.");
 
     const proof = await redeemTicket(input.ticket);
@@ -247,8 +273,9 @@ authRouter.post(
       user = await UserModel.create({
         email,
         phone: proof.channel === "sms" ? proof.target : null,
-        phoneVerifiedAt: proof.channel === "sms" ? new Date() : null,
-        emailVerifiedAt: proof.channel === "email" ? new Date() : null,
+        // Only a code proves the number or address is theirs.
+        phoneVerifiedAt: proof.channel === "sms" && env.SIGNUP_CODES === "on" ? new Date() : null,
+        emailVerifiedAt: proof.channel === "email" && env.SIGNUP_CODES === "on" ? new Date() : null,
         handle: input.handle.toLowerCase(),
         handleDisplay: input.handle,
         displayName: input.displayName,
@@ -265,7 +292,32 @@ authRouter.post(
       throw err;
     }
     if (ageGroupOf(user) === "kids") await requestParentConsent(user);
+    void welcomeNewMember(user);
     return startSession(req, res, user, 201);
+  }),
+);
+
+/* --------------------------------------------------------- usernames ---- */
+
+const handleLookup = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false });
+
+/**
+ * GET /auth/handles?name=Kwame%20Mensah&handle=kwame
+ *   → { suggestions: ["kwamemensah", "kwame_mensah", "kwamem"], available?: boolean }
+ * Usernames built from a name that are free right now, and whether a typed
+ * one is. Used while signing up, before there's an account.
+ */
+authRouter.get(
+  "/handles",
+  handleLookup,
+  handler(async (req, res) => {
+    const name = String(req.query.name ?? "").slice(0, 80);
+    const handle = String(req.query.handle ?? "").slice(0, 30);
+    const [suggestions, available] = await Promise.all([
+      name ? suggestHandles(name) : Promise.resolve([]),
+      handle ? handleAvailable(handle) : Promise.resolve(undefined),
+    ]);
+    res.json({ suggestions, ...(available === undefined ? {} : { available }) });
   }),
 );
 

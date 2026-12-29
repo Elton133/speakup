@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { screen } from "../../lib/safety.ts";
-import { isOwnMediaUrl } from "../media/routes.ts";
+import { deleteReplacedImage, isOwnImageUpload } from "../media/routes.ts";
 import { notify } from "../../lib/notify.ts";
 import { Types, trusted } from "mongoose";
 import { z } from "zod";
@@ -22,6 +22,8 @@ const patchSchema = z.object({
   isDiscoverable: z.boolean().optional(),
   // A photo uploaded through /media/uploads (purpose "avatar"), or null to remove it.
   avatarUrl: z.url({ protocol: /^https$/ }).max(2048).nullable().optional(),
+  // Sent once, when the first-run steps are finished or skipped.
+  onboarded: z.literal(true).optional(),
 });
 
 const pageSchema = z.object({
@@ -54,22 +56,31 @@ usersRouter.patch(
   requireAuth,
   handler(async (req, res) => {
     const patch = patchSchema.parse(req.body);
-    if (patch.avatarUrl && !isOwnMediaUrl(patch.avatarUrl)) throw badRequest("Upload the photo through Forooms.");
-    // Names and bios are public: screened like posts. A hold here just refuses.
-    if (patch.displayName !== undefined || patch.bio !== undefined) {
+    if (patch.avatarUrl && !isOwnImageUpload(patch.avatarUrl, req.userId!, "avatar")) {
+      throw badRequest("Upload the photo through Forooms.");
+    }
+    // Names, bios and photos are public: screened like posts. A hold here just refuses.
+    if (patch.displayName !== undefined || patch.bio !== undefined || patch.avatarUrl) {
       const check = await screen([patch.displayName, patch.bio].filter(Boolean).join("\n"), {
         kind: "profile",
         authorId: req.userId!,
         youthAudience: true,
         imageUrls: patch.avatarUrl ? [patch.avatarUrl] : [],
       });
-      if (check.status === "held") throw badRequest("Please choose a different name or bio.");
+      if (check.status === "held") throw badRequest("Please choose a different name, bio or photo.");
     }
-    const user = await UserModel.findOneAndUpdate(
+    const { onboarded, ...fields } = patch;
+    const before = await UserModel.findOneAndUpdate(
       { _id: req.userId, deletedAt: null },
-      { $set: patch },
-      { returnDocument: "after", runValidators: true },
+      { $set: { ...fields, ...(onboarded ? { onboardedAt: new Date() } : {}) } },
+      { returnDocument: "before", runValidators: true },
     );
+    if (!before) throw notFound("Account not found.");
+    // A replaced profile photo is removed from storage.
+    if (patch.avatarUrl !== undefined && before.avatarUrl && before.avatarUrl !== patch.avatarUrl) {
+      void deleteReplacedImage(before.avatarUrl);
+    }
+    const user = await UserModel.findById(req.userId);
     if (!user) throw notFound("Account not found.");
     res.json({ user: privateUser(user) });
   }),

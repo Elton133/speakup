@@ -1,3 +1,4 @@
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { api } from "@/lib/api-client";
 
 /**
@@ -8,7 +9,7 @@ import { api } from "@/lib/api-client";
  * Contract: POST /media/uploads { purpose, contentType, bytes }
  *           → { uploadUrl, method: "PUT", headers, url, expiresAt }
  */
-export type UploadPurpose = "photo" | "avatar" | "video" | "voice" | "audio";
+export type UploadPurpose = "photo" | "avatar" | "cover" | "video" | "voice" | "audio";
 
 const EXT_TYPE: Record<string, string> = {
   jpg: "image/jpeg",
@@ -38,4 +39,26 @@ export async function uploadFile(input: { uri: string; purpose: UploadPurpose; c
   const put = await fetch(signed.uploadUrl, { method: "PUT", headers: signed.headers, body: blob });
   if (!put.ok) throw new Error("The upload didn't go through. Check your connection and try again.");
   return signed.url;
+}
+
+/**
+ * How big a profile photo or cover is stored. Photos are shrunk and
+ * re-encoded on the phone before they leave it, so a 12-megapixel shot
+ * becomes a ~50–250 KB file: fast to upload, cheap to store, and sharp at
+ * the size it's shown. The server refuses anything over 1 MB / 2 MB.
+ */
+const IMAGE_SIZES = {
+  avatar: { width: 512, compress: 0.72 },
+  cover: { width: 1500, compress: 0.7 },
+} as const;
+
+/** Shrinks, re-encodes as JPEG and uploads a profile photo or cover. */
+export async function uploadImage(input: { uri: string; width: number; kind: "avatar" | "cover" }) {
+  const size = IMAGE_SIZES[input.kind];
+  const context = ImageManipulator.manipulate(input.uri);
+  // Never scale up a small photo.
+  if (input.width > size.width) context.resize({ width: size.width });
+  const image = await context.renderAsync();
+  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: size.compress });
+  return uploadFile({ uri: saved.uri, purpose: input.kind, contentType: "image/jpeg" });
 }

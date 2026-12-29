@@ -25,6 +25,10 @@ const Env = z.object({
     .string()
     .default("")
     .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+  // "on": sign-up and code log-in send a real 6-digit code by SMS or email.
+  // "off" (for now, until Moolre and Resend are set up): sign-up skips the
+  // code and goes straight to the profile, and people log in with a password.
+  SIGNUP_CODES: z.enum(["on", "off"]).default("off"),
   // The iOS bundle id, plus the Services ID if Apple sign-in is offered on web.
   APPLE_CLIENT_IDS: z
     .string()
@@ -33,10 +37,10 @@ const Env = z.object({
 
   /* ------------------------------------------------------------- mail ---- */
 
-  APP_NAME: z.string().default("SpeakUp"),
+  APP_NAME: z.string().default("Forooms"),
   /** Empty means no provider is configured; mail is logged instead of sent. */
   RESEND_API_KEY: z.string().default(""),
-  MAIL_FROM: z.string().default("SpeakUp <onboarding@resend.dev>"),
+  MAIL_FROM: z.string().default("Forooms <onboarding@resend.dev>"),
 
   /**
    * Where a reset link points. The default is the app's own URL scheme, which
@@ -44,7 +48,7 @@ const Env = z.object({
    * mail client linkifies a custom scheme — many do not. Point this at a real
    * https page before launch and the flow needs no code change.
    */
-  PASSWORD_RESET_URL_BASE: z.string().default("speakup://reset-password"),
+  PASSWORD_RESET_URL_BASE: z.string().default("forooms://reset-password"),
   PASSWORD_RESET_TTL_MINUTES: z.coerce.number().default(30),
 
   /** The public website, used for shareable links (invites, posts). */

@@ -2,36 +2,36 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { SERIF } from "@/components/pin-grid";
-import { getTodaysLight } from "@/data/daily-lights";
+import { getTodaysPrompt } from "@/data/daily-prompts";
 import { useLightStreak } from "@/hooks/use-light-streak";
 import { pin, pinRadius } from "@/theme/pin";
 
 /**
- * The day's verse as the first card on Home: dark, with a warm glow and the
- * verse in serif. SpeakUp's own card — nothing in the feed looks like it.
+ * Today on forooms as the first card on Home: dark, with a warm glow and the
+ * day's prompt in serif. Nothing in the feed looks like it.
  */
 export function TodayLightCard({ width }: { width: number }) {
-  const light = getTodaysLight();
+  const today = getTodaysPrompt();
   const streak = useLightStreak();
   const streakLabel =
     streak.days > 0 ? `${streak.days}-day streak` : "Start your streak";
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Today's light, ${light.reference}. ${streakLabel}`}
+      accessibilityLabel={`Today on forooms: ${today.prompt} ${streakLabel}`}
       onPress={() => router.push("/today-light")}
       style={({ pressed }) => [styles.card, { width, opacity: pressed ? 0.85 : 1 }]}
     >
       <View style={styles.glow} />
       <View style={styles.label}>
         <View style={styles.dot} />
-        <Text style={styles.labelText}>Today&apos;s light</Text>
+        <Text style={styles.labelText}>Today on forooms</Text>
       </View>
       <Text numberOfLines={7} style={styles.verse}>
-        {light.scripture}
+        {today.prompt}
       </Text>
       <View style={styles.footer}>
-        <Text style={styles.reference}>{light.reference}</Text>
+        <Text numberOfLines={1} style={styles.reference}>{today.topic}</Text>
         <View style={styles.streak}>
           <View style={[styles.streakDot, streak.days === 0 && styles.streakDotIdle]} />
           <Text style={styles.streakText}>{streakLabel}</Text>

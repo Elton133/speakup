@@ -4,7 +4,7 @@ import axios, {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from "axios";
-import { Image } from "react-native";
+import { topicImage } from "@/data/topic-images";
 import type { ApiAuthor, ApiPost, ApiProfile, PostKind } from "@/api/types";
 import { forumRoute } from "./bypass-forums";
 import { dailyRoute } from "./bypass-daily";
@@ -54,21 +54,13 @@ const people = [
   person("u-joel", "JoelK", "Joel K.", "#E7DDFC"),
 ];
 
-/* eslint-disable @typescript-eslint/no-require-imports -- bundled dev assets */
-const PHOTOS = [
-  require("@/assets/brand/step-into-light.png"),
-  require("@/assets/brand/carry-the-light.png"),
-  require("@/assets/brand/share-the-light.png"),
-];
-/* eslint-enable @typescript-eslint/no-require-imports */
-
 /**
- * Bundled brand photos rather than a remote placeholder service, so the sample
- * feed renders offline. The seed only picks which photo; size sets the shape.
+ * The same Unsplash photos the topic cards use. The seed only picks which
+ * photo; size sets the shape.
  */
 const photo = (seed: string, width: number, height: number) => ({
   kind: "photo" as const,
-  url: Image.resolveAssetSource(PHOTOS[seed.length % PHOTOS.length]).uri,
+  url: topicImage(seed),
   posterUrl: null,
   width,
   height,

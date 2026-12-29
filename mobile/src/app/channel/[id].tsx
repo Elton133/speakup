@@ -54,11 +54,13 @@ import {
   usePostUpdate,
   useReactToUpdate,
   useToggleChannelFollow,
+  useUpdateChannelImages,
   useUpdateComments,
   type BroadcastChannel,
   type ChannelSummary,
   type ChannelUpdate,
 } from "@/api/channels";
+import { PhotoEditButton, usePhotoChange } from "@/components/photo-edit";
 import { REACTION_LABEL, REACTION_TYPES } from "@/api/reactions";
 import type { ApiMedia, ReactionType } from "@/api/types";
 import { formatCount, relativeTime } from "@/lib/format";
@@ -487,6 +489,9 @@ export default function ChannelScreen() {
   const follow = useToggleChannelFollow();
   const [commentsFor, setCommentsFor] = useState<ChannelUpdate | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const images = useUpdateChannelImages(id ?? "");
+  const cover = usePhotoChange("cover", Boolean(channel.data?.coverUrl), (coverUrl) => images.mutateAsync({ coverUrl }));
+  const avatar = usePhotoChange("avatar", Boolean(channel.data?.avatarUrl), (avatarUrl) => images.mutateAsync({ avatarUrl }));
 
   const c = channel.data;
   const list = flattenUpdates(updates.data);
@@ -550,11 +555,27 @@ export default function ChannelScreen() {
           <View style={styles.glow} />
         )}
         <View style={styles.coverShade} pointerEvents="none" />
+        {mayPost ? (
+          <PhotoEditButton
+            label={c.coverUrl ? "Change cover photo" : "Add cover photo"}
+            busy={cover.busy}
+            onPress={cover.open}
+            style={{ right: 14, bottom: 14 }}
+          />
+        ) : null}
       </View>
 
       <View style={styles.identity}>
         <View style={styles.avatarRing}>
           <ChannelAvatar channel={c} size={84} />
+          {mayPost ? (
+            <PhotoEditButton
+              label={c.avatarUrl ? "Change profile photo" : "Add profile photo"}
+              busy={avatar.busy}
+              onPress={avatar.open}
+              style={{ right: -4, bottom: -4 }}
+            />
+          ) : null}
         </View>
         <View style={styles.nameRow}>
           <Text accessibilityRole="header" numberOfLines={2} style={styles.name}>

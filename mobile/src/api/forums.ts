@@ -67,6 +67,8 @@ export type Forum = {
   name: string;
   description: string;
   color: string;
+  /** The forum's profile photo; null shows its colour and initial. */
+  avatarUrl: string | null;
   coverUrl: string | null;
   memberCount: number;
   /** The people in charge: the owner first, then moderators. */
@@ -273,4 +275,18 @@ export function flattenMessages(data: { pages: MessagePage[] } | undefined) {
 
 export function flattenForums(data: { pages: ForumPage[] } | undefined) {
   return data?.pages.flatMap((page) => page.forums) ?? [];
+}
+
+/** Owners and moderators: set or remove the forum's profile photo or cover. */
+export function useUpdateForumImages(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { avatarUrl?: string | null; coverUrl?: string | null }) =>
+      api<{ forum: Forum }>(`/forums/${id}`, { method: "PATCH", data }),
+    onSuccess: (data) => {
+      client.setQueryData(fk.forum(id), data);
+      client.invalidateQueries({ queryKey: ["forums", "list"] });
+      client.invalidateQueries({ queryKey: fk.mine() });
+    },
+  });
 }

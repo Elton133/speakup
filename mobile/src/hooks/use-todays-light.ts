@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { getTodayKey } from "@/data/daily-lights";
+import { getTodayKey } from "@/data/daily-prompts";
 
 const COMPLETION_PREFIX = "speakup.today-light.completed";
 const CARRY_PREFIX = "speakup.today-light.carry";

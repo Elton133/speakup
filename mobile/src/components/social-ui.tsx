@@ -86,10 +86,10 @@ export function SocialHeader({ title, search = true }: { title?: string; search?
           <RoundIcon label="Search" icon={Search01Icon} onPress={() => router.push("/search")} />
         ) : null}
         <RoundIcon
-          label="Messages"
+          label="Rooms"
           icon={Comment01Icon}
           badge
-          onPress={() => router.push("/messages")}
+          onPress={() => router.push("/rooms")}
         />
         <RoundIcon
           label="Notifications"
@@ -374,7 +374,7 @@ export function SocialPost({ post }: { post: ApiPost }) {
               paddingVertical: 6,
               borderRadius: socialRadius.pill,
               backgroundColor:
-                post.kind === "prayer" ? s.lavender : post.kind === "testimony" ? s.peach : s.mint,
+                post.kind === "question" ? s.peach : s.mint,
             }}
           >
             <Text style={{ color: s.onAccent, fontSize: 11, fontWeight: "800" }}>
@@ -604,7 +604,7 @@ export function SocialPost({ post }: { post: ApiPost }) {
             icon={CircleArrowUp01Icon}
             label="Share"
             hideLabel
-            onPress={() => Share.share({ message: `${post.body}\n\nShared from SpeakUp` })}
+            onPress={() => Share.share({ message: `${post.body}\n\nShared from forooms` })}
           />
         </View>
       </View>

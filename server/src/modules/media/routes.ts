@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import rateLimit from "../../lib/rate-limit.ts";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
 import { env } from "../../config/env.ts";
@@ -32,7 +32,11 @@ export const mediaRouter = Router();
 
 const LIMITS = {
   photo: { types: ["image/jpeg", "image/png", "image/webp", "image/heic"], max: 15 * 1024 * 1024 },
-  avatar: { types: ["image/jpeg", "image/png", "image/webp"], max: 5 * 1024 * 1024 },
+  // Profile photos and covers are shrunk on the phone before upload (a
+  // profile photo to 512px, a cover to 1500px wide), so these caps sit well
+  // above what a real one weighs and keep storage small.
+  avatar: { types: ["image/jpeg", "image/webp"], max: 1024 * 1024 },
+  cover: { types: ["image/jpeg", "image/webp"], max: 2 * 1024 * 1024 },
   video: { types: ["video/mp4", "video/quicktime"], max: 200 * 1024 * 1024 },
   voice: { types: ["audio/mp4", "audio/m4a", "audio/aac", "audio/mpeg", "audio/webm"], max: 20 * 1024 * 1024 },
   // A finished track (music, spoken word).
@@ -57,7 +61,7 @@ const EXT: Record<string, string> = {
 
 const uploadSchema = z
   .object({
-    purpose: z.enum(["photo", "avatar", "video", "voice", "audio"]),
+    purpose: z.enum(["photo", "avatar", "cover", "video", "voice", "audio"]),
     contentType: z.string(),
     bytes: z.number().int().positive(),
   })
@@ -94,6 +98,31 @@ export function isOwnMediaUrl(url: string) {
   if (isStreamUrl(url)) return true;
   if (!env.MEDIA_PUBLIC_URL) return true; // development without storage
   return url.startsWith(env.MEDIA_PUBLIC_URL.replace(/\/$/, "") + "/");
+}
+
+/**
+ * True when `url` is a profile photo or cover this user uploaded themselves.
+ * Forum and channel images must be, so nobody can point one at someone
+ * else's file (and then have it deleted when theirs is replaced).
+ */
+export function isOwnImageUpload(url: string, userId: string, purpose: "avatar" | "cover") {
+  if (!env.MEDIA_PUBLIC_URL) return true; // development without storage
+  return url.startsWith(`${env.MEDIA_PUBLIC_URL.replace(/\/$/, "")}/${purpose}/${userId}/`);
+}
+
+/**
+ * Removes a replaced profile photo or cover from storage. Best effort: a
+ * leftover file costs a little space, a failed request must not fail the save.
+ */
+export async function deleteReplacedImage(url: string | null | undefined) {
+  if (!url || !mediaConfigured()) return;
+  const base = `${env.MEDIA_PUBLIC_URL.replace(/\/$/, "")}/`;
+  if (!url.startsWith(base)) return;
+  const key = url.slice(base.length);
+  if (!/^(avatar|cover)\//.test(key)) return;
+  await client()
+    .send(new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: key }))
+    .catch(() => undefined);
 }
 
 const uploadLimit = rateLimit({ windowMs: 60 * 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false });

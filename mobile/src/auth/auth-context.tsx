@@ -26,10 +26,15 @@ export type Me = {
   bio: string;
   avatarUrl: string | null;
   avatarColor: string;
-  email: string;
+  /** Null for accounts made with a phone number alone. */
+  email: string | null;
+  phone?: string | null;
+  hasPassword?: boolean;
   isDiscoverable: boolean;
   standing: { state: string; strikes: number };
   /** True for accounts made by social sign-in that have not given a birth year yet. */
+  /** True until a new member finishes (or skips) the first-run steps. */
+  needsOnboarding?: boolean;
   needsAge?: boolean;
   /** Which space the account lives in. Absent on servers that predate ages. */
   ageGroup?: AgeGroup;
@@ -39,11 +44,24 @@ export type Me = {
 
 type AuthResponse = Tokens & { user: Me };
 
+export type CodeChannel = "sms" | "email";
+
 type AuthContextValue = {
   user: Me | null;
   /** False until the stored session has been checked. Gate routing on this. */
   ready: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  /** Password log-in with a phone number, an email or an @handle. */
+  signIn: (identifier: string, password: string) => Promise<void>;
+  /** Sends a 6-digit code by text (Ghana numbers) or email. */
+  /** With codes switched off on the server, a new sign-up comes back with its `ticket` directly. */
+  sendCode: (channel: CodeChannel, to: string) => Promise<{ expiresIn: number; resendIn: number; ticket?: string }>;
+  /**
+   * Checks a code. An existing account is signed in ("signedIn"); a new
+   * number or address gets a ticket for {@link completeSignup}.
+   */
+  verifyCode: (channel: CodeChannel, to: string, code: string) => Promise<{ signedIn: true } | { needsSignup: true; ticket: string }>;
+  /** Creates the account for a verified phone or email, and signs in. */
+  completeSignup: (input: { ticket: string; displayName: string; handle: string; birthDate: string; parentEmail?: string; password?: string }) => Promise<void>;
   signUp: (input: {
     email: string;
     password: string;
@@ -111,8 +129,34 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const signIn = useCallback<AuthContextValue["signIn"]>(
-    async (email, password) => {
-      adopt(await api<AuthResponse>("/auth/login", { method: "POST", skipAuth: true, data: { email, password } }));
+    async (identifier, password) => {
+      adopt(await api<AuthResponse>("/auth/login", { method: "POST", skipAuth: true, data: { identifier, password } }));
+    },
+    [adopt],
+  );
+
+  const sendCode = useCallback<AuthContextValue["sendCode"]>(
+    (channel, to) => api("/auth/otp/send", { method: "POST", skipAuth: true, data: { channel, to } }),
+    [],
+  );
+
+  const verifyCode = useCallback<AuthContextValue["verifyCode"]>(
+    async (channel, to, code) => {
+      const res = await api<AuthResponse | { needsSignup: true; ticket: string }>("/auth/otp/verify", {
+        method: "POST",
+        skipAuth: true,
+        data: { channel, to, code },
+      });
+      if ("needsSignup" in res) return { needsSignup: true, ticket: res.ticket };
+      await adopt(res);
+      return { signedIn: true };
+    },
+    [adopt],
+  );
+
+  const completeSignup = useCallback<AuthContextValue["completeSignup"]>(
+    async (input) => {
+      await adopt(await api<AuthResponse>("/auth/otp/complete", { method: "POST", skipAuth: true, data: input }));
     },
     [adopt],
   );
@@ -190,6 +234,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       user,
       ready,
       signIn,
+      sendCode,
+      verifyCode,
+      completeSignup,
       signUp,
       signInWithProvider,
       signOut,
@@ -201,6 +248,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       user,
       ready,
       signIn,
+      sendCode,
+      verifyCode,
+      completeSignup,
       signUp,
       signInWithProvider,
       signOut,

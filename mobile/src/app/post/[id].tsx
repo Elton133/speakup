@@ -2,6 +2,7 @@ import {
   ArrowDown01Icon,
   ArrowLeft01Icon,
   ArrowUp01Icon,
+  Bookmark02Icon,
   Comment01Icon,
   GoBackward15SecIcon,
   GoForward15SecIcon,
@@ -20,10 +21,13 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, {
   FadeIn,
   FadeInUp,
+  ZoomIn,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSequence,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
@@ -73,13 +77,58 @@ const ORANGE = "#EC5800";
 const KIND_LABEL: Record<ApiPost["kind"], string> = {
   thought: "Thought",
   question: "Question",
-  prayer: "Prayer",
-  testimony: "Testimony",
+  // Retired kinds; posts made before forooms still carry them.
+  prayer: "Thought",
+  testimony: "Thought",
   poll: "Poll",
   voice: "Voice note",
 };
 
 /* --------------------------------------------------------------- parts ---- */
+
+/**
+ * "Save" until it's saved, then a filled bookmark. Saving gives the button a
+ * small spring pop and drops the bookmark in; unsaving just swaps back.
+ */
+function SaveButton({ saved, reduced, onPress }: { saved: boolean; reduced: boolean; onPress: () => void }) {
+  const scale = useSharedValue(1);
+  const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={saved ? "Remove from saved" : "Save"}
+      accessibilityState={{ selected: saved }}
+      onPress={() => {
+        if (!saved) {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          if (!reduced) {
+            scale.set(
+              withSequence(
+                withTiming(0.88, { duration: 90 }),
+                withSpring(1, { damping: 9, stiffness: 320, mass: 0.6 }),
+              ),
+            );
+          }
+        } else {
+          Haptics.selectionAsync();
+        }
+        onPress();
+      }}
+    >
+      <Animated.View
+        style={[styles.pill, saved && styles.savedPill, { backgroundColor: saved ? "#191917" : ORANGE }, pop]}
+      >
+        {saved ? (
+          <Animated.View key="saved" entering={reduced ? undefined : ZoomIn.springify().damping(12)}>
+            <Icon icon={Bookmark02Icon} size={24} color={ORANGE} strokeWidth={1.8} filled />
+          </Animated.View>
+        ) : (
+          <Text style={styles.pillLabel}>Save</Text>
+        )}
+      </Animated.View>
+    </Pressable>
+  );
+}
 
 /** Edge to edge, rounded at the bottom like the reference. */
 function HeroSlide({
@@ -631,13 +680,7 @@ export default function PostScreen() {
                 style={styles.action}
               >
                 <LikeHeart liked={liked} size={26} />
-                {p.kind === "prayer" ? (
-                  // On a prayer, the heart means "I'm praying for this".
-                  <Text style={styles.actionCount}>
-                    {liked ? "Praying" : "Pray"}
-                    {p.counts.likes ? ` · ${formatCount(p.counts.likes)}` : ""}
-                  </Text>
-                ) : p.counts.likes ? (
+                {p.counts.likes ? (
                   <Text style={styles.actionCount}>{formatCount(p.counts.likes)}</Text>
                 ) : null}
               </Pressable>
@@ -671,17 +714,11 @@ export default function PostScreen() {
             >
               <Text style={styles.pillLabel}>Reply</Text>
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={saved ? "Remove from saved" : "Save"}
-              onPress={() => {
-                Haptics.selectionAsync();
-                save.mutate({ post: p, on: !saved });
-              }}
-              style={[styles.pill, { backgroundColor: saved ? "#191917" : ORANGE }]}
-            >
-              <Text style={styles.pillLabel}>{saved ? "Saved" : "Save"}</Text>
-            </Pressable>
+            <SaveButton
+              saved={saved}
+              reduced={reduced}
+              onPress={() => save.mutate({ post: p, on: !saved })}
+            />
           </View>
         </ReactionBar>
 
@@ -830,6 +867,7 @@ const styles = StyleSheet.create({
     marginLeft: -10,
   },
   pillLabel: { color: "#FFFFFF", fontSize: 17, fontWeight: "500" },
+  savedPill: { minWidth: 56, paddingHorizontal: 16 },
   body: { paddingHorizontal: 16, gap: 10 },
   author: { flexDirection: "row", alignItems: "center", gap: 8 },
   authorName: { color: pin.text, fontSize: 15 },

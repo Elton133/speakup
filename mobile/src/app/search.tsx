@@ -29,14 +29,14 @@ import { pin, pinRadius } from "@/theme/pin";
 
 /** Hand-picked starting points. "Popular" is computed from what people post. */
 const IDEAS = [
-  "Honest faith",
-  "Scripture",
-  "Prayer",
+  "Money",
+  "Relationships",
+  "Politics",
+  "Technology",
   "Family",
   "Culture",
-  "Beyond the walls",
-  "Testimony",
-  "Purpose",
+  "Career",
+  "Faith",
 ];
 
 const GAP = 8;
@@ -208,7 +208,7 @@ export default function SearchScreen() {
           setDraft(value);
           if (!value) setQuery("");
         }}
-        placeholder="Search SpeakUp"
+        placeholder="Search forooms"
         onSubmit={() => submit(draft)}
       />
     </View>
@@ -316,7 +316,7 @@ export default function SearchScreen() {
           <CreatorsRail />
           <TopicGrid title="Ideas for you" topics={IDEAS} onPick={submit} />
           {popular.length ? (
-<TopicGrid title="Popular on SpeakUp" topics={popular} onPick={submit} />
+<TopicGrid title="Popular on forooms" topics={popular} onPick={submit} />
           ) : null}
         </ScrollView>
       )}

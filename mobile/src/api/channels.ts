@@ -381,3 +381,16 @@ export function useAddUpdateComment(channelId: string, updateId: string) {
     },
   });
 }
+
+/** The owner and admins: set or remove the channel's profile photo or cover. */
+export function useUpdateChannelImages(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { avatarUrl?: string | null; coverUrl?: string | null }) =>
+      api<{ channel: BroadcastChannel }>(`/channels/${id}`, { method: "PATCH", data }),
+    onSuccess: (data) => {
+      client.setQueryData(chk.channel(id), data);
+      client.invalidateQueries({ queryKey: ["channels", "list"] });
+    },
+  });
+}

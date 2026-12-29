@@ -114,7 +114,8 @@ export type ApiProfile = ApiAuthor & {
   } | null;
 };
 
-export type UserPage = { users: ApiAuthor[]; nextCursor: string | null };
+/** In follower lists the server also says whether you follow each person. */
+export type UserPage = { users: (ApiAuthor & { viewerFollowing?: boolean })[]; nextCursor: string | null };
 
 export type CreatePostInput = {
   kind?: PostKind;

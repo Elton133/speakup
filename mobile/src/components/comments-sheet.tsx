@@ -22,8 +22,8 @@ import { pin } from "@/theme/pin";
 
 const ORANGE = "#EC5800";
 
-/** One-tap replies, in SpeakUp's voice. */
-const QUICK_REPLIES = ["Amen 🙏", "Praying for you", "So true", "Thank you for sharing"];
+/** One-tap replies that keep a conversation going. */
+const QUICK_REPLIES = ["So true", "Tell me more", "Same here", "Thanks for sharing"];
 
 function Comment({ reply }: { reply: ApiPost }) {
   const name = reply.author?.displayName ?? "Anonymous";
@@ -111,6 +111,8 @@ export function CommentsSheet({
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <Comment reply={item} />}
         keyboardShouldPersistTaps="handled"
+        // Scrolling down through the comments drags the keyboard away with it.
+        keyboardDismissMode="interactive"
         contentContainerStyle={{ paddingVertical: 12, flexGrow: 1 }}
         onEndReachedThreshold={0.5}
         onEndReached={() => {

@@ -3,9 +3,11 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
+import { PhotoEditButton, usePhotoChange } from "@/components/photo-edit";
 import { PinAvatar, PinHeader } from "@/components/pin-ui";
-import { me } from "@/data/mock-social";
-import { useToast } from "@/components/toast";
+import { errorText, useToast } from "@/components/toast";
+import { useAuth } from "@/auth/auth-context";
+import { api } from "@/lib/api-client";
 import { pin, tileColors } from "@/theme/pin";
 import { goBack } from "@/lib/navigation";
 
@@ -15,14 +17,38 @@ const SWATCHES = tileColors.map((item) => item.bg);
 export default function EditProfileScreen() {
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const [name, setName] = useState(me.name);
-  const [handle, setHandle] = useState(me.handle);
-  const [bio, setBio] = useState(me.bio);
-  const [color, setColor] = useState(me.color);
-  function save() {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    toast({ title: "Profile updated", tone: "success" });
-    goBack();
+  const { user, refreshUser } = useAuth();
+  // Starts from the signed-in account, not sample data.
+  const [name, setName] = useState(user?.displayName ?? "");
+  const [bio, setBio] = useState(user?.bio ?? "");
+  const [color, setColor] = useState(user?.avatarColor ?? SWATCHES[0]!);
+  const [saving, setSaving] = useState(false);
+  // The photo saves on its own as soon as it's uploaded (or removed), apart
+  // from the name and bio, which wait for Save.
+  const photo = usePhotoChange("avatar", Boolean(user?.avatarUrl), async (avatarUrl) => {
+    await api("/users/me", { method: "PATCH", data: { avatarUrl } });
+    await refreshUser();
+  });
+
+  async function save() {
+    if (saving) return;
+    if (!name.trim()) {
+      toast({ title: "Add your name", tone: "error" });
+      return;
+    }
+    setSaving(true);
+    try {
+      // Names and bios are screened like posts on the server.
+      await api("/users/me", { method: "PATCH", data: { displayName: name.trim(), bio: bio.trim(), avatarColor: color } });
+      await refreshUser();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      toast({ title: "Profile updated", tone: "success" });
+      goBack();
+    } catch (e) {
+      toast({ title: "Couldn't save", detail: errorText(e), tone: "error" });
+    } finally {
+      setSaving(false);
+    }
   }
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
@@ -36,7 +62,7 @@ export default function EditProfileScreen() {
             onPress={save}
             style={({ pressed }) => [styles.save, pressed && { opacity: 0.8 }]}
           >
-            <Text style={styles.saveLabel}>Save</Text>
+            <Text style={styles.saveLabel}>{saving ? "Saving…" : "Save"}</Text>
           </Pressable>
         }
       />
@@ -47,7 +73,19 @@ export default function EditProfileScreen() {
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 40, gap: 22 }}
       >
         <View style={{ alignItems: "center", gap: 16, paddingTop: 8 }}>
-          <PinAvatar name={name || me.name} color={color} size={96} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={user?.avatarUrl ? "Change profile photo" : "Add profile photo"}
+            onPress={photo.open}
+          >
+            <PinAvatar name={name || user?.displayName || ""} color={color} url={user?.avatarUrl} size={96} />
+            <PhotoEditButton
+              label={user?.avatarUrl ? "Change profile photo" : "Add profile photo"}
+              busy={photo.busy}
+              onPress={photo.open}
+              style={{ right: -2, bottom: -2 }}
+            />
+          </Pressable>
           <View style={styles.swatches}>
             {SWATCHES.map((item) => {
               const selected = color === item;
@@ -77,18 +115,14 @@ export default function EditProfileScreen() {
           autoCapitalize="words"
           returnKeyType="next"
         />
+        {/* Usernames can't be changed through the API yet, so this one is read-only. */}
         <Field
           label="Username"
-          value={handle}
-          onChangeText={(value) => setHandle(value.replace(/\s/g, "").toLowerCase())}
+          value={user?.handle ?? ""}
+          onChangeText={() => undefined}
+          editable={false}
           maxLength={24}
           prefix="@"
-          textContentType="username"
-          autoComplete="username"
-          autoCapitalize="none"
-          autoCorrect={false}
-          spellCheck={false}
-          returnKeyType="next"
         />
         <Field
           label="Bio"
@@ -99,8 +133,8 @@ export default function EditProfileScreen() {
           autoCapitalize="sentences"
         />
         <Text style={styles.note}>
-          Your name, bio and profile colour are public. You can still post anonymously whenever you
-          need to.
+          Your name, photo, bio and profile colour are public. Your username can&apos;t be changed yet. You can
+          still post anonymously whenever you need to.
         </Text>
       </ScrollView>
     </View>
@@ -152,7 +186,8 @@ function Field({
 
 const styles = StyleSheet.create({
   save: {
-    height: 34,
+    minWidth: 64,
+    paddingVertical: 8,
     paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
@@ -160,7 +195,9 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: ORANGE,
   },
-  saveLabel: { color: "#FFFFFF", fontSize: 15, fontWeight: "600" },
+  // An explicit line height keeps the label optically centred: the app font's
+  // ascender and descender aren't symmetric, so a fixed-height box sat it low.
+  saveLabel: { color: "#FFFFFF", fontSize: 15, lineHeight: 18, fontWeight: "600", textAlign: "center", includeFontPadding: false },
   swatches: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
   swatchRing: {
     width: 40,

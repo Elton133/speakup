@@ -69,7 +69,7 @@ export default function SpeakUpScreen() {
   if (query.isPending) {
     return (
       <View style={styles.screen}>
-        <PinHeader title="Add your voice" />
+        <PinHeader title="Reply with your voice" />
         <SkeletonList rows={3} />
       </View>
     );
@@ -77,7 +77,7 @@ export default function SpeakUpScreen() {
   if (query.error || !post) {
     return (
       <View style={styles.screen}>
-        <PinHeader title="Add your voice" />
+        <PinHeader title="Reply with your voice" />
         <ErrorState error={query.error} onRetry={query.refetch} title="That post is gone." />
       </View>
     );
@@ -87,7 +87,7 @@ export default function SpeakUpScreen() {
 
   return (
     <View style={styles.screen}>
-      <PinHeader title="Add your voice" />
+      <PinHeader title="Reply with your voice" />
       <ScrollView
         contentInsetAdjustmentBehavior="never"
         keyboardShouldPersistTaps="handled"

@@ -17,7 +17,7 @@ import { UserModel } from "../../models/user.ts";
  * link.
  *
  *   GET  /metrics/growth?days=7|30|90 → series, totals, retention, busiest, push, shares
- *   POST /metrics/arrival { via: "push" | "share" } → 204
+ *   POST /metrics/arrival { via: "push" | "push_phone" | "share" } → 204
  */
 export const metricsRouter = Router();
 
@@ -30,7 +30,7 @@ metricsRouter.post(
   "/arrival",
   optionalAuth,
   handler(async (req, res) => {
-    const { via } = z.object({ via: z.enum(["push", "share"]) }).parse(req.body);
+    const { via } = z.object({ via: z.enum(["push", "push_phone", "share"]) }).parse(req.body);
     bump(`arrival:${via}`);
     res.status(204).end();
   }),
@@ -169,6 +169,8 @@ metricsRouter.get(
     );
     const sentWeb = sum("push_sent_web");
     const opened = sum("arrival:push");
+    const sentPhone = sum("push_sent_phone");
+    const openedPhone = sum("arrival:push_phone");
 
     res.json({
       window: { days, from: firstDay, to: today },
@@ -194,9 +196,11 @@ metricsRouter.get(
       })),
       push: {
         sentWeb,
-        sentPhone: sum("push_sent_phone"),
+        sentPhone,
         openedWeb: opened,
+        openedPhone,
         openRate: sentWeb ? Math.round((opened / sentWeb) * 1000) / 10 : null,
+        openRatePhone: sentPhone ? Math.round((openedPhone / sentPhone) * 1000) / 10 : null,
       },
       shares: { made: shares, arrivals: sum("arrival:share") },
     });

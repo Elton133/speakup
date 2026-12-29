@@ -16,7 +16,7 @@ type Growth = {
   };
   topics: { topic: string; posts: number }[];
   forums: { id: string; name: string; messages: number; people: number }[];
-  push: { sentWeb: number; sentPhone: number; openedWeb: number; openRate: number | null };
+  push: { sentWeb: number; sentPhone: number; openedWeb: number; openedPhone: number; openRate: number | null; openRatePhone: number | null };
   shares: { made: number; arrivals: number };
 };
 
@@ -79,9 +79,14 @@ export function Growth() {
             />
             <Stat label="Posts" value={data.totals.posts} sub={`${data.totals.replies} replies`} />
             <Stat
+              label="Push opened (phones)"
+              value={data.push.openRatePhone === null ? "None sent" : `${data.push.openRatePhone}%`}
+              sub={`${data.push.openedPhone} of ${data.push.sentPhone} sent`}
+            />
+            <Stat
               label="Push opened (web)"
               value={data.push.openRate === null ? "None sent" : `${data.push.openRate}%`}
-              sub={`${data.push.openedWeb} of ${data.push.sentWeb} web · ${data.push.sentPhone} to phones`}
+              sub={`${data.push.openedWeb} of ${data.push.sentWeb} sent`}
             />
             <Stat label="Visits from shared links" value={data.shares.arrivals} sub={`${data.shares.made} shares made`} />
           </div>

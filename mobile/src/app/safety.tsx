@@ -23,7 +23,7 @@ export default function SafetyScreen() {
       <PinHeader title="Privacy and safety" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         <Text style={styles.intro}>
-          Control privacy, safety and how SpeakUp gets your attention.
+          Control privacy, safety and how forooms gets your attention.
         </Text>
 
         <SectionTitle>Privacy</SectionTitle>
@@ -103,7 +103,7 @@ export default function SafetyScreen() {
           label="Log out"
           plain
           onPress={() =>
-            Alert.alert("Log out of SpeakUp?", undefined, [
+            Alert.alert("Log out of forooms?", undefined, [
               { text: "Cancel", style: "cancel" },
               { text: "Log out", style: "destructive", onPress: () => signOut() },
             ])

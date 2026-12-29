@@ -25,6 +25,7 @@ import {
 } from "../../models/forum.ts";
 import { registerTarget } from "../reports/targets.ts";
 import { serializeForum, serializeForums, serializeMessages } from "./serialize.ts";
+import { deleteReplacedImage, isOwnImageUpload } from "../media/routes.ts";
 
 /**
  * Forums: category → forum (made by people, led by moderators) → channels
@@ -202,6 +203,39 @@ forumsRouter.get(
   optionalAuth,
   handler(async (req, res) => {
     const forum = await liveForum(oid(req.params.id));
+    res.json({ forum: await serializeForum(forum, req.userId) });
+  }),
+);
+
+/* -------------------------------------------------------------- images ---- */
+
+/**
+ * PATCH /forums/:id { avatarUrl?, coverUrl? } → { forum }. Owners and
+ * moderators set the forum's profile photo and cover; null removes one.
+ */
+forumsRouter.patch(
+  "/:id",
+  requireAuth,
+  handler(async (req, res) => {
+    const forum = await liveForum(oid(req.params.id));
+    const member = await membership(forum._id, req.userId);
+    if (!isStaff(member?.role)) throw forbidden("Only the forum's owner and moderators can change its photos.");
+    const input = z
+  .object({
+    avatarUrl: z.string().url().nullable().optional(),
+    coverUrl: z.string().url().nullable().optional(),
+  })
+  .refine((v) => v.avatarUrl !== undefined || v.coverUrl !== undefined, "Nothing to change.").parse(req.body);
+    for (const [field, purpose] of [["avatarUrl", "avatar"], ["coverUrl", "cover"]] as const) {
+      const url = input[field];
+      if (url && !isOwnImageUpload(url, req.userId!, purpose)) throw badRequest("Upload the photo from the app first.");
+    }
+    const previous = { avatarUrl: forum.avatarUrl, coverUrl: forum.coverUrl };
+    if (input.avatarUrl !== undefined) forum.avatarUrl = input.avatarUrl;
+    if (input.coverUrl !== undefined) forum.coverUrl = input.coverUrl;
+    await forum.save();
+    if (input.avatarUrl !== undefined && previous.avatarUrl !== forum.avatarUrl) void deleteReplacedImage(previous.avatarUrl);
+    if (input.coverUrl !== undefined && previous.coverUrl !== forum.coverUrl) void deleteReplacedImage(previous.coverUrl);
     res.json({ forum: await serializeForum(forum, req.userId) });
   }),
 );

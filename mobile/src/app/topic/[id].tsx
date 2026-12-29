@@ -2,42 +2,74 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { PostActionsSheet } from "@/components/home-sheets";
 import { PinGrid } from "@/components/pin-grid";
-import { Chip, PinHeader } from "@/components/pin-ui";
+import { PinHeader } from "@/components/pin-ui";
 import { EmptyState, ListState } from "@/components/screen-state";
+import { errorText, useToast } from "@/components/toast";
+import { interestKey, MAX_INTERESTS, useFeedSettings, useToggleInterest } from "@/api/feed";
 import { flattenPages, useTopicPosts } from "@/api/posts";
 import type { ApiPost } from "@/api/types";
-import { topics } from "@/data/mock-social";
+import { TOPIC_BLURBS, topicFromSlug } from "@/data/topics";
 import { topicImage } from "@/data/topic-images";
 import { pin, pinRadius } from "@/theme/pin";
 
 const ORANGE = "#EC5800";
-const tabs = ["Top", "Latest", "Media", "People"] as const;
 
+/**
+ * One of the twenty topics. Follow saves it to the person's interests, which
+ * the For You feed leans on.
+ */
 export default function TopicScreen() {
   const insets = useSafeAreaInsets();
+  const toast = useToast();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const topic = topics.find((item) => item.id === id) ?? topics[0];
-  const [followed, setFollowed] = useState(false);
-  const [tab, setTab] = useState<(typeof tabs)[number]>("Top");
-  // Posts carry a free-text topic, so the topic name is the filter.
-  const feed = useTopicPosts(topic.name);
+  // An unknown id still gets a page: posts carry free-text topics, so show
+  // whatever was asked for rather than a dead end.
+  const known = topicFromSlug(id);
+  const name = known ?? id ?? "";
+  const blurb = known ? TOPIC_BLURBS[known] : "Conversations tagged with this topic.";
+
+  const settings = useFeedSettings();
+  const toggle = useToggleInterest();
+  const interests = settings.data?.interests ?? [];
+  const followed = interests.includes(interestKey(name));
+
+  const feed = useTopicPosts(name);
   const rows = flattenPages(feed.data);
   const [actionsFor, setActionsFor] = useState<string | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const actionsPost: ApiPost | null = rows.find((p) => p.id === actionsFor) ?? null;
 
+  const onFollow = () => {
+    if (!followed && interests.length >= MAX_INTERESTS) {
+      toast({
+        title: `You can follow up to ${MAX_INTERESTS} topics`,
+        detail: "Unfollow one to make room.",
+        tone: "error",
+      });
+      return;
+    }
+    Haptics.selectionAsync();
+    toggle.mutate(
+      { topic: name, on: !followed },
+      {
+        onError: (e) =>
+          toast({ title: "Couldn't update topics", detail: errorText(e), tone: "error" }),
+      },
+    );
+  };
+
   const header = (
     <View>
-      <PinHeader title={topic.name} />
+      <PinHeader title={name} />
 
       <View style={styles.cover}>
         <Image
-          source={{ uri: topicImage(topic.name) }}
+          source={{ uri: topicImage(name) }}
           alt=""
           contentFit="cover"
           transition={200}
@@ -45,51 +77,35 @@ export default function TopicScreen() {
         />
         <View style={styles.shade} />
         <Text accessibilityRole="header" style={styles.coverTitle}>
-          {topic.name}
-        </Text>
-        <Text style={styles.coverMeta}>
-          {topic.followers} followers · {topic.postsToday} posts today
+          {name}
         </Text>
       </View>
 
       <View style={styles.intro}>
-        <Text style={styles.detail}>
-          Scripture, lived experience and honest conversations helping people grow in faith.
-        </Text>
+        <Text style={styles.detail}>{blurb}</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={followed ? "Following topic" : "Follow topic"}
-          accessibilityState={{ selected: followed }}
-          onPress={() => {
-            setFollowed((value) => !value);
-            Haptics.selectionAsync();
-          }}
+          accessibilityLabel={followed ? `Unfollow ${name}` : `Follow ${name}`}
+          accessibilityState={{ selected: followed, disabled: settings.isPending || toggle.isPending }}
+          disabled={settings.isPending || toggle.isPending}
+          onPress={onFollow}
           style={({ pressed }) => [
             styles.follow,
             { backgroundColor: followed ? pin.fill : ORANGE },
-            pressed && { opacity: 0.75 },
+            (pressed || toggle.isPending) && { opacity: 0.75 },
           ]}
         >
           <Text style={styles.followLabel}>{followed ? "Following" : "Follow"}</Text>
         </Pressable>
       </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-      >
-        {tabs.map((item) => (
-          <Chip key={item} label={item} active={tab === item} onPress={() => setTab(item)} />
-        ))}
-      </ScrollView>
+      <View style={{ height: 18 }} />
     </View>
   );
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
       <PinGrid
-        posts={tab === "People" ? [] : rows}
+        posts={rows}
         header={header}
         onMore={(post) => {
           setActionsFor(post.id);
@@ -100,29 +116,20 @@ export default function TopicScreen() {
         onRefresh={feed.refetch}
         loadingMore={feed.isFetchingNextPage}
         onEndReached={() => {
-          if (tab !== "People" && feed.hasNextPage && !feed.isFetchingNextPage)
-            feed.fetchNextPage();
+          if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage();
         }}
         empty={
-          tab === "People" ? (
-            <View style={{ padding: 40, alignItems: "center" }}>
-              <Text style={[styles.detail, { flex: 0, textAlign: "center" }]}>
-                Thoughtful voices in this faith topic will appear here.
-              </Text>
-            </View>
-          ) : (
-            <ListState
-              isLoading={feed.isPending}
-              error={feed.error}
-              onRetry={feed.refetch}
-              empty={
-                <EmptyState
-                  title={`Nothing under ${topic.name} yet`}
-                  detail="Post with this topic and it will show up here."
-                />
-              }
-            />
-          )
+          <ListState
+            isLoading={feed.isPending}
+            error={feed.error}
+            onRetry={feed.refetch}
+            empty={
+              <EmptyState
+                title={`Nothing in ${name} yet`}
+                detail="Start the first conversation here."
+              />
+            }
+          />
         }
       />
       <PostActionsSheet
@@ -140,7 +147,6 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     padding: 20,
     justifyContent: "flex-end",
-    gap: 4,
     borderRadius: pinRadius.card,
     borderCurve: "continuous",
     overflow: "hidden",
@@ -155,7 +161,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.45)",
   },
   coverTitle: { color: pin.text, fontSize: 28, lineHeight: 34, fontWeight: "600" },
-  coverMeta: { color: pin.text, fontSize: 13, fontWeight: "500", opacity: 0.85 },
   intro: {
     flexDirection: "row",
     alignItems: "center",
@@ -163,7 +168,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 16,
   },
-  detail: { flex: 1, color: pin.muted, fontSize: 15, lineHeight: 21, textAlign: "left" },
+  detail: { flex: 1, color: pin.muted, fontSize: 15, lineHeight: 21 },
   follow: {
     height: 40,
     paddingHorizontal: 18,
@@ -173,5 +178,4 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
   },
   followLabel: { color: pin.text, fontSize: 16, fontWeight: "600" },
-  chips: { gap: 6, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 14 },
 });

@@ -29,6 +29,9 @@ const KIND_OF: Record<NotificationType, NoticeKind> = {
   reaction: "like",
   follow: "like",
   forum_invite: "community",
+  circle_invite: "community",
+  circle_message: "comment",
+  room_message: "comment",
   forum_role: "community",
   channel_update: "community",
   daily: "community",
@@ -48,6 +51,9 @@ const TITLES: Record<NoticeKind, string> = {
   community: "Forooms",
 };
 
+/** A type the app doesn't know yet (the server added one) still gets a row. */
+const kindOf = (type: NotificationType): NoticeKind => KIND_OF[type] ?? "community";
+
 /** `null` is "everything". */
 const FILTERS = [
   { label: "All", kind: null },
@@ -62,13 +68,15 @@ function destination(n: ApiNotification): Href | null {
   if (n.forumId) return `/forum/${n.forumId}` as Href;
   if (n.channelId) return `/channel/${n.channelId}` as Href;
   if (n.type === "follow" && n.actors[0]) return `/member/${n.actors[0].id}` as Href;
+  if (n.type === "room_message") return "/rooms";
+  if (n.type === "circle_message" || n.type === "circle_invite") return "/circles";
   return null;
 }
 
 /** An Inbox "Updates" row: round icon tile, heading and message, time on the right. */
 function NoticeRow({ notice, onPress }: { notice: ApiNotification; onPress: () => void }) {
   const unread = !notice.read;
-  const kind = KIND_OF[notice.type];
+  const kind = kindOf(notice.type);
   const openable = Boolean(destination(notice));
   return (
     <Pressable
@@ -104,7 +112,7 @@ export default function NotificationsScreen() {
   const markRead = useMarkNotificationsRead();
 
   const all = useMemo(() => notices.data?.pages.flatMap((p) => p.notifications) ?? [], [notices.data]);
-  const rows = useMemo(() => all.filter((n) => !filter || KIND_OF[n.type] === filter), [all, filter]);
+  const rows = useMemo(() => all.filter((n) => !filter || kindOf(n.type) === filter), [all, filter]);
   const unread = useMemo(() => all.filter((n) => !n.read).map((n) => n.id), [all]);
 
   function openNotice(notice: ApiNotification) {

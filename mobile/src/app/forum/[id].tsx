@@ -6,6 +6,7 @@ import {
   UserAdd01Icon,
 } from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
@@ -25,12 +26,14 @@ import {
   useForum,
   useForumCategories,
   useToggleMembership,
+  useUpdateForumImages,
   type Forum,
 } from "@/api/forums";
 import { formatCount, relativeTime } from "@/lib/format";
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
 import { InviteSheet } from "@/components/invite-sheet";
+import { PhotoEditButton, usePhotoChange } from "@/components/photo-edit";
 
 const ORANGE = "#EC5800";
 const COVER = 180;
@@ -200,6 +203,9 @@ export default function ForumScreen() {
   const categories = useForumCategories();
   const [creating, setCreating] = useState(false);
   const [inviting, setInviting] = useState(false);
+  const images = useUpdateForumImages(id ?? "");
+  const cover = usePhotoChange("cover", Boolean(forum.data?.coverUrl), (coverUrl) => images.mutateAsync({ coverUrl }));
+  const avatar = usePhotoChange("avatar", Boolean(forum.data?.avatarUrl), (avatarUrl) => images.mutateAsync({ avatarUrl }));
 
   if (forum.isPending) {
     return (
@@ -230,8 +236,20 @@ export default function ForumScreen() {
       >
         {/* Cover */}
         <View style={{ height: COVER + insets.top, backgroundColor: f.color, overflow: "hidden" }}>
-          <View style={styles.coverGlow} />
+          {f.coverUrl ? (
+            <Image source={{ uri: f.coverUrl }} alt="" contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
+          ) : (
+            <View style={styles.coverGlow} />
+          )}
           <View style={styles.coverFoot} />
+          {moderates ? (
+            <PhotoEditButton
+              label={f.coverUrl ? "Change cover photo" : "Add cover photo"}
+              busy={cover.busy}
+              onPress={cover.open}
+              style={{ right: 14, bottom: 14 }}
+            />
+          ) : null}
         </View>
         <View style={[styles.overlay, { top: insets.top + 12 }]}>
           <GlassButton icon={ArrowLeft01Icon} label="Go back" onPress={() => goBack()} />
@@ -244,6 +262,23 @@ export default function ForumScreen() {
 
         {/* Intro */}
         <View style={styles.intro}>
+          <View style={styles.avatarWrap}>
+            <View style={[styles.avatar, { backgroundColor: f.color }]}>
+              {f.avatarUrl ? (
+                <Image source={{ uri: f.avatarUrl }} alt="" contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
+              ) : (
+                <Text style={styles.avatarLetter}>{f.name.trim().charAt(0).toUpperCase()}</Text>
+              )}
+            </View>
+            {moderates ? (
+              <PhotoEditButton
+                label={f.avatarUrl ? "Change profile photo" : "Add profile photo"}
+                busy={avatar.busy}
+                onPress={avatar.open}
+                style={{ right: -6, bottom: -6 }}
+              />
+            ) : null}
+          </View>
           {category ? <Text style={styles.category}>{category.name}</Text> : null}
           <Text accessibilityRole="header" style={styles.name}>
             {f.name}
@@ -409,7 +444,21 @@ const styles = StyleSheet.create({
   },
   glass: { width: 48, height: 48, borderRadius: 16 },
   glassInner: { flex: 1, alignItems: "center", justifyContent: "center" },
-  intro: { paddingHorizontal: 16, paddingTop: 18, gap: 6 },
+  intro: { paddingHorizontal: 16, paddingTop: 0, gap: 6 },
+  // The profile photo overlaps the bottom of the cover.
+  avatarWrap: { width: 84, height: 84, marginTop: -42, marginBottom: 8 },
+  avatar: {
+    width: 84,
+    height: 84,
+    borderRadius: 24,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 3,
+    borderColor: pin.bg,
+  },
+  avatarLetter: { color: "#FFFFFF", fontSize: 34, fontWeight: "700" },
   category: { color: pin.muted, fontSize: 13, fontWeight: "500" },
   name: { color: pin.text, fontSize: 28, fontWeight: "600", lineHeight: 34 },
   description: { color: pin.text, fontSize: 16, lineHeight: 23, opacity: 0.9 },

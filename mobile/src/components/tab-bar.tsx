@@ -1,5 +1,4 @@
-import { DiscoverCircleIcon,
-  Home01Icon, Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { Home01Icon, Search01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { forwardRef } from "react";
@@ -84,7 +83,7 @@ export const TabPill = forwardRef<View, TabTriggerSlotProps & { kind: TabKind; l
               <Animated.View style={iconStyle}>
                 {kind === "home" ? (
                   <Icon
-                    icon={DiscoverCircleIcon}
+                    icon={Home01Icon}
                     size={23}
                     color={pin.text}
                     strokeWidth={focused ? 1.8 : 1.6}
@@ -115,7 +114,7 @@ export const TabPill = forwardRef<View, TabTriggerSlotProps & { kind: TabKind; l
                 </Text>
               </Animated.View>
             </View>
-            {/* SpeakUp's point of light marks the selected tab. */}
+            {/* An orange point of light marks the selected tab. */}
             {focused ? <View style={styles.light} /> : null}
           </GlassSurface>
         </Animated.View>

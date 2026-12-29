@@ -16,6 +16,12 @@ const BY_TOPIC: Record<string, string> = {
   purpose: unsplash("1500530855697-b586d89ba3ee"),
   worship: unsplash("1507692049790-de58290a4334"),
   youth: unsplash("1484712401471-05c7215830eb"),
+  faith: unsplash("1490730141103-6cac27aaab94"),
+  // Forooms topics that have a fitting photo above.
+  "religion & spirituality": unsplash("1507692049790-de58290a4334"),
+  "family & parenting": unsplash("1476234251651-f353703a034d"),
+  "culture & traditions": unsplash("1501386761578-eac5c94b800a"),
+  "personal development": unsplash("1500530855697-b586d89ba3ee"),
 };
 
 /** For topics without a chosen photo, picked by name so each keeps its photo. */
