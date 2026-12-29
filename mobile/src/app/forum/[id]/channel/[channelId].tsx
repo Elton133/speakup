@@ -1,7 +1,9 @@
-import { Cancel01Icon, CircleArrowUp01Icon } from "@hugeicons/core-free-icons";
+import { ArrowUp02Icon, Cancel01Icon, HashtagIcon } from "@hugeicons/core-free-icons";
+import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
+import Animated, { FadeInDown, ZoomIn, ZoomOut, useReducedMotion } from "react-native-reanimated";
 import {
   Alert,
   FlatList,
@@ -16,10 +18,11 @@ import { AppText as Text } from "@/components/app-text";
 import { GlassSurface } from "@/components/glass-surface";
 import { Icon } from "@/components/icon";
 import { LiveDot } from "@/components/live-dot";
-import { PinAvatar, PinHeader } from "@/components/pin-ui";
+import { PinAvatar } from "@/components/pin-ui";
+import { ChatHeader, clock, dayLabel, sameDay } from "@/components/chat";
 import { TypingIndicator } from "@/components/typing-indicator";
 import { useLiveChannel } from "@/lib/realtime";
-import { EmptyState, ListState } from "@/components/screen-state";
+import { ListState } from "@/components/screen-state";
 import {
   flattenMessages,
   useChannelMessages,
@@ -29,7 +32,7 @@ import {
   type ChannelMessage,
 } from "@/api/forums";
 import { useAuth } from "@/auth/auth-context";
-import { formatCount, relativeTime } from "@/lib/format";
+import { formatCount } from "@/lib/format";
 import { pin } from "@/theme/pin";
 
 const ORANGE = "#EC5800";
@@ -40,6 +43,7 @@ function sameRun(a: ChannelMessage | undefined, b: ChannelMessage | undefined) {
   if (!a || !b) return false;
   return (
     a.author.id === b.author.id &&
+    sameDay(new Date(a.createdAt), new Date(b.createdAt)) &&
     Math.abs(new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) < RUN_GAP_MS
   );
 }
@@ -62,14 +66,20 @@ function Message({
   mine,
   first,
   last,
+  newDay,
+  fresh,
   onReply,
 }: {
   message: ChannelMessage;
   mine: boolean;
-  /** First in a run: shows the avatar and name. */
+  /** First in a run: shows the name (and, at the run's end, the photo). */
   first: boolean;
-  /** Last in a run: a little more space after it. */
+  /** Last in a run: shows the time and the photo. */
   last: boolean;
+  /** The first message of its day: a day label above it. */
+  newDay: boolean;
+  /** Arrived while the channel was open: slides in. */
+  fresh: boolean;
   onReply: () => void;
 }) {
   const bubble = (
@@ -90,12 +100,14 @@ function Message({
           ? {
               alignSelf: "flex-end",
               backgroundColor: ORANGE,
-              borderBottomRightRadius: last ? 6 : 20,
+              borderTopRightRadius: first ? 20 : 6,
+              borderBottomRightRadius: last ? 20 : 6,
             }
           : {
               alignSelf: "flex-start",
-              backgroundColor: pin.fill,
-              borderBottomLeftRadius: last ? 6 : 20,
+              backgroundColor: "#1F1F1D",
+              borderTopLeftRadius: first ? 20 : 6,
+              borderBottomLeftRadius: last ? 20 : 6,
             },
       ]}
     >
@@ -106,23 +118,32 @@ function Message({
     </Pressable>
   );
 
+  const day = newDay ? (
+    <View style={styles.day}>
+      <Text style={styles.dayLabel}>{dayLabel(message.createdAt)}</Text>
+    </View>
+  ) : null;
+  const time = last ? <Text style={[styles.time, mine && { alignSelf: "flex-end" }]}>{clock(message.createdAt)}</Text> : null;
+  const enter = fresh ? FadeInDown.springify().damping(18).stiffness(220) : undefined;
+
   if (mine) {
     return (
-      <View style={[styles.mineWrap, { marginTop: first ? 12 : 3 }]}>
-        {first ? (
-          <Text style={[styles.time, { alignSelf: "flex-end" }]}>
-            {relativeTime(message.createdAt)}
-          </Text>
-        ) : null}
-        {bubble}
-      </View>
+      <Animated.View entering={enter}>
+        {day}
+        <View style={[styles.mineWrap, { marginTop: first ? 12 : 2 }]}>
+          {bubble}
+          {time}
+        </View>
+      </Animated.View>
     );
   }
 
   return (
-    <View style={[styles.theirs, { marginTop: first ? 12 : 3 }]}>
-      <View style={styles.avatarSlot}>
-        {first ? (
+    <Animated.View entering={enter}>
+      {day}
+    <View style={[styles.theirs, { marginTop: first ? 12 : 2 }]}>
+      <View style={[styles.avatarSlot, { justifyContent: "flex-end", paddingBottom: last ? 20 : 0 }]}>
+        {last ? (
           <PinAvatar
             name={message.author.displayName}
             color={message.author.avatarColor}
@@ -133,16 +154,15 @@ function Message({
       </View>
       <View style={{ flex: 1, gap: 4 }}>
         {first ? (
-          <View style={styles.byline}>
-            <Text numberOfLines={1} style={styles.author}>
-              {message.author.displayName}
-            </Text>
-            <Text style={styles.time}>{relativeTime(message.createdAt)}</Text>
-          </View>
+          <Text numberOfLines={1} style={styles.author}>
+            {message.author.displayName}
+          </Text>
         ) : null}
         {bubble}
+        {time}
       </View>
     </View>
+    </Animated.View>
   );
 }
 
@@ -160,6 +180,9 @@ export default function ChannelScreen() {
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<ChannelMessage | null>(null);
   const [composerHeight, setComposerHeight] = useState(80);
+  const reduced = useReducedMotion();
+  // Messages sent before the channel opened are history and don't animate.
+  const [openedAt] = useState(() => Date.now() - 5000);
 
   const f = forum.data;
   const channel = f?.channels.find((c) => c.id === channelId);
@@ -172,8 +195,8 @@ export default function ChannelScreen() {
     (n) => n !== user?.displayName,
   );
 
-  function submit() {
-    const body = draft.trim();
+  function submit(text = draft) {
+    const body = text.trim();
     if (!body || send.isPending) return;
     send.mutate(
       { body, replyToId: replyTo?.id },
@@ -194,24 +217,26 @@ export default function ChannelScreen() {
       style={{ flex: 1, backgroundColor: pin.bg }}
       behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined}
     >
-      <PinHeader title={`# ${name}`} />
-      {f ? (
-        <View style={styles.subtitle}>
-          <Text numberOfLines={1} style={styles.subtitleText}>
-            {f.name}
-          </Text>
-          {here > 0 ? (
-            <View
-              accessible
-              accessibilityLabel={`${formatCount(here)} here now`}
-              style={styles.here}
-            >
-              <LiveDot size={6} />
-              <Text style={styles.hereText}>{formatCount(here)} here now</Text>
+      <ChatHeader
+        title={`# ${name}`}
+        subtitle={f ? (here > 0 ? `${f.name} · ${formatCount(here)} here now` : f.name) : undefined}
+        avatar={
+          f ? (
+            <View style={[styles.forumBadge, { backgroundColor: f.color }]}>
+              {f.avatarUrl ? (
+                <Image source={{ uri: f.avatarUrl }} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+              ) : (
+                <Text style={styles.forumLetter}>{f.name.trim().charAt(0).toUpperCase()}</Text>
+              )}
+              {here > 0 ? (
+                <View style={styles.liveBadge}>
+                  <LiveDot size={6} />
+                </View>
+              ) : null}
             </View>
-          ) : null}
-        </View>
-      ) : null}
+          ) : undefined
+        }
+      />
 
       <View style={{ flex: 1 }}>
         <FlatList
@@ -225,6 +250,8 @@ export default function ChannelScreen() {
               mine={item.author.id === user?.id}
               first={!sameRun(item, list[index + 1])}
               last={!sameRun(item, list[index - 1])}
+              newDay={!list[index + 1] || !sameDay(new Date(list[index + 1].createdAt), new Date(item.createdAt))}
+              fresh={!reduced && new Date(item.createdAt).getTime() > openedAt}
               onReply={() => setReplyTo(item)}
             />
           )}
@@ -236,10 +263,22 @@ export default function ChannelScreen() {
                 error={messages.error}
                 onRetry={messages.refetch}
                 empty={
-                  <EmptyState
-                    title={`This is the start of #${name}`}
-                    detail={channel?.topic || "Say hello and get the conversation going."}
-                  />
+                  <View style={styles.start}>
+                    <View style={styles.startBadge}>
+                      <Icon icon={HashtagIcon} size={34} color="#FFFFFF" strokeWidth={2} />
+                    </View>
+                    <Text style={styles.startTitle}>Welcome to #{name}</Text>
+                    <Text style={styles.startDetail}>{channel?.topic || "This is the very beginning. Say hello and get it going."}</Text>
+                    {member ? (
+                      <View style={styles.starters}>
+                        {["Hi everyone 👋", "What's on your mind today?", "Glad to be here"].map((s) => (
+                          <Pressable key={s} accessibilityRole="button" accessibilityLabel={`Send: ${s}`} onPress={() => submit(s)} style={({ pressed }) => [styles.starter, pressed && { opacity: 0.7 }]}>
+                            <Text style={styles.starterLabel}>{s}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    ) : null}
+                  </View>
                 }
               />
             </View>
@@ -304,22 +343,13 @@ export default function ChannelScreen() {
                     maxLength={2000}
                     style={styles.inputText}
                   />
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Send"
-                    accessibilityState={{ disabled: !hasDraft }}
-                    disabled={!hasDraft}
-                    hitSlop={8}
-                    onPress={submit}
-                    style={styles.send}
-                  >
-                    <Icon
-                      icon={CircleArrowUp01Icon}
-                      size={22}
-                      color={hasDraft ? ORANGE : pin.muted}
-                      strokeWidth={1.8}
-                    />
-                  </Pressable>
+                  {hasDraft ? (
+                    <Animated.View entering={reduced ? undefined : ZoomIn.springify().damping(14)} exiting={reduced ? undefined : ZoomOut.duration(120)} style={styles.sendSlot}>
+                      <Pressable accessibilityRole="button" accessibilityLabel="Send" hitSlop={8} onPress={() => submit()} style={styles.send}>
+                        <Icon icon={ArrowUp02Icon} size={20} color="#FFFFFF" strokeWidth={2.2} />
+                      </Pressable>
+                    </Animated.View>
+                  ) : null}
                 </View>
               </View>
             ) : (
@@ -348,23 +378,10 @@ export default function ChannelScreen() {
 }
 
 const styles = StyleSheet.create({
-  subtitle: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    marginTop: -12,
-    paddingBottom: 10,
-    paddingHorizontal: 56,
-  },
-  subtitleText: { color: pin.muted, fontSize: 13, textAlign: "center", flexShrink: 1 },
-  here: { flexDirection: "row", alignItems: "center", gap: 6 },
-  hereText: { color: pin.text, fontSize: 12, fontWeight: "500" },
   mineWrap: { alignItems: "flex-end", gap: 4 },
   theirs: { flexDirection: "row", gap: 8 },
   avatarSlot: { width: 32 },
-  byline: { flexDirection: "row", alignItems: "baseline", gap: 8 },
-  author: { color: pin.text, fontSize: 14, fontWeight: "600", flexShrink: 1 },
+  author: { color: "#FFB48A", fontSize: 13, fontWeight: "700", marginLeft: 4 },
   time: { color: pin.muted, fontSize: 12 },
   bubble: {
     maxWidth: "82%",
@@ -420,7 +437,20 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: "GoogleSansFlex",
   },
-  send: { height: 41, justifyContent: "center" },
+  sendSlot: { height: 44, justifyContent: "center" },
+  send: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
+  forumBadge: { width: 38, height: 38, borderRadius: 12, borderCurve: "continuous", alignItems: "center", justifyContent: "center", overflow: "visible" },
+  forumLetter: { color: "#FFFFFF", fontSize: 17, fontWeight: "700" },
+  liveBadge: { position: "absolute", right: -3, bottom: -3, padding: 3, borderRadius: 8, backgroundColor: pin.bg },
+  day: { alignItems: "center", marginTop: 18, marginBottom: 2 },
+  dayLabel: { color: pin.muted, fontSize: 12, fontWeight: "600", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 10, backgroundColor: "#1A1A18", overflow: "hidden" },
+  start: { alignItems: "center", gap: 10, paddingHorizontal: 24, paddingVertical: 40 },
+  startBadge: { width: 72, height: 72, borderRadius: 24, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
+  startTitle: { color: pin.text, fontSize: 20, fontWeight: "700", textAlign: "center", marginTop: 6 },
+  startDetail: { color: pin.muted, fontSize: 15, lineHeight: 21, textAlign: "center" },
+  starters: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8, marginTop: 10 },
+  starter: { height: 38, paddingHorizontal: 16, justifyContent: "center", borderRadius: 19, borderWidth: 1.5, borderColor: "rgba(236,88,0,0.5)", backgroundColor: "rgba(236,88,0,0.1)" },
+  starterLabel: { color: "#FFB48A", fontSize: 15, fontWeight: "600" },
   joinRow: {
     flexDirection: "row",
     alignItems: "center",

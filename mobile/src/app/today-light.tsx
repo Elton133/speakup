@@ -15,6 +15,7 @@ import { topicSlug } from "@/data/topics";
 import { readLightStreak, useLightStreak } from "@/hooks/use-light-streak";
 import { todayLightCarryKey, todayLightCompletionKey } from "@/hooks/use-todays-light";
 import { pin } from "@/theme/pin";
+import { syncTodayWidget } from "@/widgets/sync-today";
 
 const ORANGE = "#EC5800";
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
@@ -57,6 +58,7 @@ export default function TodayScreen() {
         [todayLightCarryKey(), text],
       ]);
       setJustEarned((await readLightStreak()).days);
+      void syncTodayWidget();
     } catch {
       setJustEarned(stored.doneToday ? stored.days : stored.days + 1);
     }

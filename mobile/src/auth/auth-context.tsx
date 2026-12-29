@@ -53,7 +53,8 @@ type AuthContextValue = {
   /** Password log-in with a phone number, an email or an @handle. */
   signIn: (identifier: string, password: string) => Promise<void>;
   /** Sends a 6-digit code by text (Ghana numbers) or email. */
-  sendCode: (channel: CodeChannel, to: string) => Promise<{ expiresIn: number; resendIn: number }>;
+  /** With codes switched off on the server, a new sign-up comes back with its `ticket` directly. */
+  sendCode: (channel: CodeChannel, to: string) => Promise<{ expiresIn: number; resendIn: number; ticket?: string }>;
   /**
    * Checks a code. An existing account is signed in ("signedIn"); a new
    * number or address gets a ticket for {@link completeSignup}.

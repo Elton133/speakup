@@ -3,6 +3,7 @@ import { router, type Href } from "expo-router";
 import { useEffect } from "react";
 import { api } from "@/lib/api-client";
 import { registerForPushNotificationsAsync } from "@/services/notifications";
+import { syncTodayWidget } from "@/widgets/sync-today";
 
 /**
  * Tapping a push notification opens what it is about, and the open is counted
@@ -37,6 +38,8 @@ export function NotificationRouting() {
   // Keeps this phone registered for push. Only when permission was already
   // given (onboarding or Settings asks for it); it never pops the prompt here.
   useEffect(() => {
+    // The home-screen widget gets today's question and the next fortnight's.
+    void syncTodayWidget();
     Notifications.getPermissionsAsync()
       .then((p) => (p.granted ? registerForPushNotificationsAsync() : null))
       .catch(() => undefined);

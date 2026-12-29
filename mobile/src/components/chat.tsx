@@ -69,12 +69,12 @@ export function ChatHeader({
 
 /* -------------------------------------------------------------- time ---- */
 
-function sameDay(a: Date, b: Date) {
+export function sameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
 /** "Today", "Yesterday", "Monday", or "Mon, 23 Dec" (with the year if it isn't this one). */
-function dayLabel(iso: string) {
+export function dayLabel(iso: string) {
   const d = new Date(iso);
   const now = new Date();
   const yesterday = new Date(now);
@@ -91,7 +91,7 @@ function dayLabel(iso: string) {
   });
 }
 
-function clock(iso: string) {
+export function clock(iso: string) {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 

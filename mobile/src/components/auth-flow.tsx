@@ -76,7 +76,8 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
   const [step, setStep] = useState<Step>("choose");
   const [dir, setDir] = useState(1);
   const [tab, setTab] = useState<"phone" | "email">("phone");
-  const [usePassword, setUsePassword] = useState(false);
+  // Log-in codes are off on the server for now, so the password comes first.
+  const [usePassword, setUsePassword] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -138,6 +139,12 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
   async function send(channel: CodeChannel, to: string) {
     const r = await auth.sendCode(channel, to);
     setSentTo({ channel, to });
+    if (r.ticket) {
+      // Codes are switched off for now: straight on to the profile.
+      setTicket(r.ticket);
+      go("profile");
+      return;
+    }
     setResendAt(Date.now() + r.resendIn * 1000);
     setCode("");
     go("code");
@@ -152,9 +159,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
       ? tab === "phone"
         ? Boolean(phoneE164) && (!usePassword || password.length > 0)
         : identifier.trim().length > 0 && password.length > 0
-      : signupEmail
-        ? isEmail(email) && password.length >= 12
-        : Boolean(phoneE164);
+      : (signupEmail ? isEmail(email) : Boolean(phoneE164)) && password.length >= 12;
 
   function submitForm() {
     if (!formReady || busy) return;
@@ -199,7 +204,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
         handle,
         birthDate,
         ...(isKid ? { parentEmail: parentEmail.trim() } : {}),
-        ...(signupEmail && password ? { password } : {}),
+        ...(password ? { password } : {}),
       });
       done();
     });
@@ -263,6 +268,12 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
                   <>
                     <PhoneField value={phone} onChange={setPhone} onSubmit={submitForm} />
                     {mode === "login" && usePassword ? <PasswordField value={password} onChange={setPassword} onSubmit={submitForm} /> : null}
+                    {mode === "signup" ? (
+                      <>
+                        <PasswordField value={password} onChange={setPassword} newPassword onSubmit={submitForm} />
+                        <Text style={styles.hint}>At least 12 characters. You&apos;ll use it to log in.</Text>
+                      </>
+                    ) : null}
                     <LinkText
                       onPress={() => {
                         setError(null);
@@ -298,7 +309,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
 
                 {error ? <Text style={styles.error}>{error}</Text> : null}
                 <Submit
-                  label={mode === "signup" || (!usePassword && tab === "phone") ? "Send code" : "Log in"}
+                  label={mode === "signup" ? "Next" : !usePassword && tab === "phone" ? "Send code" : "Log in"}
                   enabled={formReady}
                   busy={busy}
                   onPress={submitForm}
@@ -465,6 +476,12 @@ function Option({ icon, label, onPress, busy }: { icon: IconType; label: string;
 }
 
 /**
+ * Off until account deletion also revokes the Apple sign-in (an App Store
+ * rule). Flip to true once that's built; everything else is in place.
+ */
+const APPLE_SIGN_IN = false;
+
+/**
  * Apple and Google, shown only where they work: Apple on iPhones that support
  * it, Google once its client ids are configured. Nothing half-ready is shown.
  */
@@ -474,6 +491,7 @@ function Providers({ onDone, onError }: { onDone: () => void; onError: (m: strin
   const [busy, setBusy] = useState<"google" | "apple" | null>(null);
   const google = isGoogleConfigured();
   useEffect(() => {
+    if (!APPLE_SIGN_IN) return;
     isAppleAvailable().then(setApple).catch(() => setApple(false));
   }, []);
   async function run(provider: "google" | "apple") {
