@@ -215,6 +215,18 @@ function route(
     return { status: 200, data: { user: demoMe } };
   }
 
+  if (method === "get" && path === "/search") {
+    const q = String(params.q ?? "").toLowerCase();
+    const starts = (v: string) => v.toLowerCase().startsWith(q);
+    return {
+      status: 200,
+      data: {
+        people: people.filter((p) => starts(p.handle) || p.displayName.toLowerCase().split(" ").some(starts)).map((p) => ({ ...p, viewerFollowing: false })),
+        topics: [],
+        posts: params.type === "people" ? [] : store.filter((p) => p.body.toLowerCase().includes(q)),
+      },
+    };
+  }
   if (method === "get" && (path === "/posts/explore" || path === "/posts/feed")) {
     const topic = typeof params.topic === "string" ? params.topic.toLowerCase() : null;
     return {

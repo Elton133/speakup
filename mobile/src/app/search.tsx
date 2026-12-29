@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import * as Haptics from "expo-haptics";
+import { useEffect, useMemo, useState } from "react";
 import { Keyboard, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
@@ -13,7 +14,8 @@ import { EmptyState, ListState } from "@/components/screen-state";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { useTabBarScroll } from "@/components/tab-bar-scroll";
 import { flattenPages, useExplore, useTopicPosts } from "@/api/posts";
-import { useProfile } from "@/api/users";
+import { useToggleFollow } from "@/api/users";
+import { useSearch, type SearchPerson } from "@/api/search";
 import { useHiddenPosts } from "@/api/feedback";
 import {
   CRAFTS,
@@ -143,12 +145,67 @@ function CraftCreators({ craft }: { craft: Craft }) {
   );
 }
 
+/** People in search results: photo, name, @handle, and a Follow button. */
+function PeopleRows({ people }: { people: SearchPerson[] }) {
+  const toggle = useToggleFollow();
+  const [changed, setChanged] = useState<Record<string, boolean>>({});
+  return (
+    <View style={{ paddingHorizontal: 8 }}>
+      {people.map((person) => {
+        const on = changed[person.id] ?? person.viewerFollowing;
+        return (
+          <Pressable
+            key={person.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${person.displayName}, @${person.handle}`}
+            onPress={() => router.push({ pathname: "/member/[id]", params: { id: person.id } })}
+            style={({ pressed }) => [styles.person, pressed && { opacity: 0.7 }]}
+          >
+            <PinAvatar name={person.displayName} color={person.avatarColor} url={person.avatarUrl} />
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={styles.personName}>{person.displayName}</Text>
+              <Text numberOfLines={1} style={styles.personMeta}>
+                @{person.handle}
+                {person.bio ? ` · ${person.bio}` : ""}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${on ? "Unfollow" : "Follow"} ${person.displayName}`}
+              hitSlop={6}
+              onPress={() => {
+                Haptics.selectionAsync();
+                setChanged((c) => ({ ...c, [person.id]: !on }));
+                toggle.mutate(
+                  { userId: person.id, handle: person.handle, on: !on },
+                  { onError: () => setChanged((c) => ({ ...c, [person.id]: on })) },
+                );
+              }}
+              style={({ pressed }) => [styles.followBtn, on ? styles.followingBtn : null, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={styles.followLabel}>{on ? "Following" : "Follow"}</Text>
+            </Pressable>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function SearchScreen() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ q?: string }>();
   const [draft, setDraft] = useState(typeof params.q === "string" ? params.q : "");
   const [query, setQuery] = useState(typeof params.q === "string" ? params.q.trim() : "");
+  // What's typed, a moment after typing stops: drives live people suggestions.
+  const [typed, setTyped] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setTyped(draft.trim()), 280);
+    return () => clearTimeout(timer);
+  }, [draft]);
+  const suggesting = draft.trim().length > 0 && draft.trim() !== query;
+  const suggestions = useSearch(suggesting ? typed : "", "people");
   const [actionsFor, setActionsFor] = useState<string | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [craft, setCraft] = useState<Craft | null>(null);
@@ -175,20 +232,18 @@ export default function SearchScreen() {
       .slice(0, 6);
   }, [loaded]);
 
-  // Results: the topic, plus any loaded post whose text mentions the query.
-  // The API has no full-text search yet, so text matches only cover posts
-  // already on the device.
-  const handle = query.replace(/^@/, "");
-  const person = useProfile(query && /^@?[A-Za-z0-9_]{3,24}$/.test(query) ? handle : undefined);
+  // Results: people by name or @handle, posts in the topic, and the server's
+  // full-text search over every post.
+  const search = useSearch(query);
   const topic = useTopicPosts(query || undefined);
   const results = useMemo(() => {
     if (!query) return [];
-    const needle = query.toLowerCase();
     const seen = new Set<string>();
-    return [...flattenPages(topic.data), ...loaded.filter((p) => p.body.toLowerCase().includes(needle))].filter(
+    return [...flattenPages(topic.data), ...(search.data?.posts ?? [])].filter(
       (p) => !hidden.has(p.id) && (seen.has(p.id) ? false : (seen.add(p.id), true)),
     );
-  }, [query, topic.data, loaded, hidden]);
+  }, [query, topic.data, search.data, hidden]);
+  const foundPeople = search.data?.people ?? [];
 
   const actionsPost =
     [...results, ...craftPosts, ...loaded].find((p) => p.id === actionsFor) ?? null;
@@ -216,7 +271,29 @@ export default function SearchScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      {query ? (
+      {suggesting ? (
+        <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + insets.bottom }}>
+          {field}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Search for ${draft.trim()}`}
+            onPress={() => submit(draft)}
+            style={({ pressed }) => [styles.searchFor, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={styles.searchForText}>
+              Search for <Text style={{ color: "#FFFFFF", fontWeight: "700" }}>&ldquo;{draft.trim()}&rdquo;</Text>
+            </Text>
+          </Pressable>
+          {suggestions.data?.people.length ? (
+            <>
+              <Text accessibilityRole="header" style={styles.gridTitle}>People</Text>
+              <PeopleRows people={suggestions.data.people} />
+            </>
+          ) : typed && !suggestions.isFetching ? (
+            <Text style={[styles.personMeta, { paddingHorizontal: 16, paddingTop: 12 }]}>No people match &ldquo;{typed}&rdquo;.</Text>
+          ) : null}
+        </ScrollView>
+      ) : query ? (
         <PinGrid
           posts={results}
           onMore={(post) => {
@@ -227,41 +304,27 @@ export default function SearchScreen() {
           header={
             <View>
               {field}
-              {person.data ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() =>
-                    router.push({ pathname: "/member/[id]", params: { id: person.data!.id } })
-                  }
-                  style={styles.person}
-                >
-                  <PinAvatar
-                    name={person.data.displayName}
-                    color={person.data.avatarColor}
-                    url={person.data.avatarUrl}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.personName}>{person.data.displayName}</Text>
-                    <Text style={styles.personMeta}>
-                      @{person.data.handle} · {person.data.counts.followers} followers
-                    </Text>
-                  </View>
-                </Pressable>
+              {foundPeople.length ? (
+                <>
+                  <Text accessibilityRole="header" style={styles.gridTitle}>People</Text>
+                  <PeopleRows people={foundPeople.slice(0, 5)} />
+                  {results.length ? <Text accessibilityRole="header" style={styles.gridTitle}>Posts</Text> : null}
+                </>
               ) : null}
             </View>
           }
           empty={
             <ListState
-              isLoading={topic.isPending}
+              isLoading={topic.isPending || search.isPending}
               error={null}
               onRetry={topic.refetch}
               empty={
-                person.data ? (
+                foundPeople.length ? (
                   <View />
                 ) : (
                   <EmptyState
                     title={`Nothing for “${query}” yet`}
-                    detail="Try a topic below the search bar, or a person's @handle."
+                    detail="Try another word, a topic, or someone's name."
                   />
                 )
               }
@@ -362,6 +425,11 @@ const styles = StyleSheet.create({
   faceName: { flexDirection: "row", alignItems: "center", gap: 3, maxWidth: 68 },
   faceText: { flexShrink: 1, color: pin.text, fontSize: 12 },
   personName: { color: pin.text, fontSize: 16, fontWeight: "600" },
+  followBtn: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: "#EC5800" },
+  followingBtn: { backgroundColor: pin.fill },
+  followLabel: { color: "#FFFFFF", fontSize: 14, fontWeight: "600", lineHeight: 18 },
+  searchFor: { paddingHorizontal: 16, paddingVertical: 12 },
+  searchForText: { color: pin.muted, fontSize: 16 },
   personMeta: { color: pin.muted, fontSize: 13, marginTop: 2 },
 });
 
