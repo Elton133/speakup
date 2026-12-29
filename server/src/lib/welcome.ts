@@ -9,7 +9,7 @@ export const TEAM_EMAIL = "team@forooms.invalid";
  * It has no password and an address that can't receive mail, so nobody can
  * sign in as it; its handle is reserved so nobody can pose as it.
  */
-async function teamAccount() {
+export async function teamAccount() {
   const existing = await UserModel.findOne({ email: TEAM_EMAIL });
   if (existing) return existing;
   return UserModel.create({
