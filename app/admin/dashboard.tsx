@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, bootstrap, signOut, useSession } from "../lib/forooms-api";
 import { Brand } from "../components/brand";
 import { Growth } from "./growth";
+import { Inbox } from "./inbox";
 
 /**
  * The staff dashboard: everything moderators and admins need, on the same API
@@ -13,7 +14,7 @@ import { Growth } from "./growth";
  * the server, so this page hiding a button is convenience, not security.
  */
 
-type Tab = "queue" | "growth" | "health" | "editorial" | "daily" | "outreach";
+type Tab = "queue" | "inbox" | "growth" | "health" | "editorial" | "daily" | "outreach";
 
 type Case = {
   id: string;
@@ -69,9 +70,9 @@ export function Dashboard() {
       <header className="adm__top">
         <strong><Brand /> staff</strong>
         <nav className="adm__tabs">
-          {(["queue", "growth", "health", "editorial", "daily", "outreach"] as const).map((t) => (
+          {(["queue", "inbox", "growth", "health", "editorial", "daily", "outreach"] as const).map((t) => (
             <button key={t} className={t === tab ? "is-on" : ""} onClick={() => setTab(t)}>
-              {{ queue: "Review queue", growth: "Growth", health: "Feed health", editorial: "Editorial", daily: "Daily question", outreach: "Outreach" }[t]}
+              {{ queue: "Review queue", inbox: "Inbox", growth: "Growth", health: "Feed health", editorial: "Editorial", daily: "Daily question", outreach: "Outreach" }[t]}
             </button>
           ))}
         </nav>
@@ -81,6 +82,7 @@ export function Dashboard() {
         </span>
       </header>
       {tab === "queue" ? <Queue isAdmin={role === "admin"} /> : null}
+      {tab === "inbox" ? <Inbox /> : null}
       {tab === "growth" ? <Growth /> : null}
       {tab === "health" ? <Health /> : null}
       {tab === "editorial" ? <Editorial /> : null}
