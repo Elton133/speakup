@@ -42,7 +42,12 @@ searchRouter.get(
             deletedAt: null,
             isDiscoverable: true,
             ...(hidden.length ? { _id: trusted({ $nin: hidden }) } : {}),
-            $or: [{ handle: trusted({ $regex: prefix }) }, { displayName: trusted({ $regex: prefix, $options: "i" }) }],
+            // A handle from its start; a name from the start of any word in it,
+            // so "mensah" finds Kwame Mensah.
+            $or: [
+              { handle: trusted({ $regex: prefix }) },
+              { displayName: trusted({ $regex: `(^|\\s)${escape(q.toLowerCase())}`, $options: "i" }) },
+            ],
           }).limit(type === "people" ? 30 : 6)
         : [],
       type === "all" || type === "topics"
