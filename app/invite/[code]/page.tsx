@@ -41,7 +41,7 @@ export default function InvitePage() {
             <h1>{invite.forum.name}</h1>
             {invite.forum.description ? <p>{invite.forum.description}</p> : null}
             <p className="acct__note">{invite.forum.memberCount} members</p>
-            <a className="acct__button" style={{ display: "grid", placeItems: "center", textDecoration: "none" }} href={`speakup://invite/${encodeURIComponent(code)}`}>
+            <a className="acct__button" style={{ display: "grid", placeItems: "center", textDecoration: "none" }} href={`forooms://invite/${encodeURIComponent(code)}`}>
               Open in the app
             </a>
             <p className="acct__note">Don&apos;t have the app yet? It&apos;s coming soon to the App Store and Google Play.</p>
