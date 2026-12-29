@@ -1,5 +1,10 @@
+import * as Notifications from "expo-notifications";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { useNotificationPrefs, useUpdateNotificationPrefs, type NotificationPrefs } from "@/api/account";
-import { ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { errorText, useToast } from "@/components/toast";
+import { registerForPushNotificationsAsync } from "@/services/notifications";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { PinHeader, SectionTitle } from "@/components/pin-ui";
@@ -20,11 +25,64 @@ export default function NotificationSettingsScreen() {
   const insets = useSafeAreaInsets();
   const prefs = useNotificationPrefs();
   const update = useUpdateNotificationPrefs();
+  const toast = useToast();
+  // Whether this iPhone lets Forooms show notifications at all, separate from
+  // the account's choices below. Checked each time the screen comes back,
+  // since people flip it in iOS Settings.
+  const [device, setDevice] = useState<{ granted: boolean; canAskAgain: boolean } | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      Notifications.getPermissionsAsync()
+        .then((p) => live && setDevice({ granted: p.granted, canAskAgain: p.canAskAgain }))
+        .catch(() => undefined);
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
+
+  /** Asks iOS (or opens its Settings, if it was refused before), then registers this phone. */
+  async function turnOnDevice() {
+    if (device && !device.granted && !device.canAskAgain) {
+      await Linking.openSettings();
+      return;
+    }
+    try {
+      await registerForPushNotificationsAsync();
+      setDevice({ granted: true, canAskAgain: true });
+      toast({ title: "Notifications are on", tone: "success" });
+    } catch (e) {
+      const p = await Notifications.getPermissionsAsync().catch(() => null);
+      if (p) setDevice({ granted: p.granted, canAskAgain: p.canAskAgain });
+      if (!p?.granted) toast({ title: "Notifications are still off", detail: "You can turn them on in iPhone Settings.", tone: "error" });
+      else toast({ title: "Couldn't turn on notifications", detail: errorText(e), tone: "error" });
+    }
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
       <PinHeader title="Notifications" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         <Text style={styles.intro}>Choose which moments can reach you.</Text>
+
+        {device && !device.granted ? (
+          <View style={styles.deviceCard}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.title}>Notifications are off on this phone</Text>
+              <Text style={styles.detail}>
+                {device.canAskAgain ? "Turn them on to hear about replies and invites." : "Turn them on in Settings, then come back."}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={turnOnDevice}
+              style={({ pressed }) => [styles.deviceButton, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={styles.deviceButtonLabel}>{device.canAskAgain ? "Turn on" : "Settings"}</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         <SectionTitle>Push notifications</SectionTitle>
         {options.map((option) => (
@@ -37,7 +95,11 @@ export default function NotificationSettingsScreen() {
               accessibilityLabel={option.title}
               value={prefs.data?.[option.key] ?? true}
               disabled={!prefs.data}
-              onValueChange={(value) => update.mutate({ [option.key]: value })}
+              onValueChange={(value) => {
+                update.mutate({ [option.key]: value });
+                // Turning push on also asks this phone, if it hasn't said yes yet.
+                if (option.key === "push" && value && device && !device.granted) void turnOnDevice();
+              }}
               trackColor={{ false: pin.fill, true: ORANGE }}
               thumbColor="#FFFFFF"
               ios_backgroundColor={pin.fill}
@@ -65,5 +127,20 @@ const styles = StyleSheet.create({
   },
   title: { color: pin.text, fontSize: 17, fontWeight: "500" },
   detail: { color: pin.muted, fontSize: 13 },
+  deviceCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    margin: 16,
+    marginBottom: 0,
+    padding: 16,
+    borderRadius: 20,
+    borderCurve: "continuous",
+    backgroundColor: "rgba(236,88,0,0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(236,88,0,0.4)",
+  },
+  deviceButton: { height: 38, paddingHorizontal: 16, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
+  deviceButtonLabel: { color: "#FFFFFF", fontSize: 15, fontWeight: "700", lineHeight: 18 },
   footnote: { color: pin.muted, fontSize: 13, lineHeight: 18, paddingHorizontal: 16, paddingTop: 24 },
 });

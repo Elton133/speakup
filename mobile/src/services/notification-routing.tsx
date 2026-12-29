@@ -5,6 +5,18 @@ import { api } from "@/lib/api-client";
 import { registerForPushNotificationsAsync } from "@/services/notifications";
 import { syncTodayWidget } from "@/widgets/sync-today";
 
+// A push that arrives while the app is open still shows as a banner, like
+// any other app. (Without this, iOS keeps it silent while Forooms is in front.)
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    // Android only shows the drop-down banner when it may play a sound.
+    shouldPlaySound: process.env.EXPO_OS === "android",
+    shouldSetBadge: false,
+  }),
+});
+
 /**
  * Tapping a push notification opens what it is about, and the open is counted
  * for the team's growth numbers ("push_phone"). Covers both a tap while the
