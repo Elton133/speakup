@@ -9,7 +9,7 @@ import { Icon } from "@/components/icon";
 import { DevAgePreview } from "./dev-age-preview";
 import { kids } from "./kids-theme";
 
-const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://speakup.forum";
+const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
 
 function Row({
   icon,
@@ -58,7 +58,7 @@ export function GrownUpsPanel() {
           For grown-ups
         </Text>
         <Text style={{ color: kids.muted, fontSize: 16, lineHeight: 23 }}>
-          {user ? `${user.displayName} is using SpeakUp Kids.` : "This is SpeakUp Kids."} Here is how this account is
+          {user ? `${user.displayName} is using forooms Kids.` : "This is forooms Kids."} Here is how this account is
           kept safe.
         </Text>
       </View>
@@ -72,7 +72,7 @@ export function GrownUpsPanel() {
       </View>
       <Row
         icon={CustomerSupportIcon}
-        label="Contact SpeakUp"
+        label="Contact us"
         onPress={() =>
           WebBrowser.openBrowserAsync(`${WEB}/contact`, {
             presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
@@ -84,7 +84,7 @@ export function GrownUpsPanel() {
         label="Sign out"
         danger
         onPress={() =>
-          Alert.alert("Sign out of SpeakUp Kids?", "Stars and badges are kept for next time.", [
+          Alert.alert("Sign out of forooms Kids?", "Stars and badges are kept for next time.", [
             { text: "Cancel", style: "cancel" },
             { text: "Sign out", style: "destructive", onPress: () => signOut() },
           ])

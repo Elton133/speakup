@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { getTodayKey } from "@/data/daily-lights";
+import { getTodayKey } from "@/data/daily-prompts";
 
 const COMPLETION_PREFIX = "speakup.today-light.completed";
 /** How far back to look. A year is plenty and keeps the read to one multiGet. */

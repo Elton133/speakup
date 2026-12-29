@@ -2,178 +2,262 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
-import Animated, { FadeIn, FadeInDown, useReducedMotion } from "react-native-reanimated";
+import { Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  Keyframe,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from "react-native-svg";
 import { AppText as Text } from "@/components/app-text";
 import { BrandMark } from "@/components/brand-mark";
-import { pin } from "@/theme/pin";
+import { EASE_OUT } from "@/theme/motion";
 
-/* eslint-disable @typescript-eslint/no-require-imports -- bundled brand photos */
-const DOOR = require("@/assets/brand/step-into-light.png");
-const LANTERN = require("@/assets/brand/carry-the-light.png");
-const CANDLE = require("@/assets/brand/share-the-light.png");
-/* eslint-enable @typescript-eslint/no-require-imports */
-
-const unsplash = (id: string) =>
-  ({ uri: `https://images.unsplash.com/photo-${id}?w=700&h=900&fit=crop&auto=format&q=70` }) as const;
-
-/**
- * What the collage cycles through: the brand photos plus Unsplash pictures
- * (free to use under the Unsplash License). Each tile starts on a different
- * picture so no two tiles match.
- */
-const POOL = [
-  DOOR,
-  unsplash("1504052434569-70ad5836ab65"), // open Bible
-  CANDLE,
-  unsplash("1511632765486-a01980e01a18"), // friends at sunset
-  unsplash("1476234251651-f353703a034d"), // children reading
-  unsplash("1438232992991-995b7058bbb3"), // worship
-  LANTERN,
-  unsplash("1491438590914-bc09fcaaf77a"), // friends laughing
-  unsplash("1490730141103-6cac27aaab94"), // reflection at sunset
-  unsplash("1529156069898-49953e39b3ac"), // group on a hill
-  unsplash("1544027993-37dbfe43562a"), // reaching hands
-];
-
-/** One tile changes at a time, each in turn. */
-const STEP_MS = 1400;
-
-const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://speakup.forum";
+const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
 const ORANGE = "#EC5800";
+// People together (Unsplash, free to use). Bundled, so the first screen never
+// waits on the network. Each is ~150–220 KB.
+/* eslint-disable @typescript-eslint/no-require-imports */
+const PHOTOS = [
+  require("@/assets/images/welcome-bg.jpg"), // friends arm in arm at sunset
+  require("@/assets/images/welcome-2.jpg"), // friends by the sea
+  require("@/assets/images/welcome-3.jpg"), // laughing on a bench
+  require("@/assets/images/welcome-4.jpg"), // a joke over a laptop
+];
+/* eslint-enable @typescript-eslint/no-require-imports */
+const PHOTO_EVERY = 6000;
+const PHOTO_IN = FadeIn.duration(1600).easing(Easing.inOut(Easing.quad));
+// The outgoing photo stays solid underneath until the new one has fully
+// faded in over it, so the crossfade never dips toward black.
+const PHOTO_OUT = new Keyframe({
+  0: { opacity: 1 },
+  99: { opacity: 1 },
+  100: { opacity: 0 },
+}).duration(1700);
 
 /**
- * The collage, laid out on the design's 390pt-wide frame and scaled to the
- * screen. Cards that touch a screen edge are square on that side.
+ * The backdrop: one photo at a time, each drifting slowly closer, crossfading
+ * into the next. Reduce Motion keeps the first photo, still.
  */
-const TILES = [
-  { start: 2, x: 0, y: 0, w: 150, h: 178, edge: "left" },
-  { start: 6, x: 238, y: 0, w: 152, h: 85, edge: "right" },
-  { start: 4, x: 306, y: 198, w: 52, h: 114, edge: "none" },
-  { start: 8, x: 0, y: 298, w: 137, h: 198, edge: "left" },
-  { start: 10, x: 298, y: 364, w: 92, h: 110, edge: "right" },
-  { start: 0, x: 83, y: 99, w: 223, h: 297, edge: "none" },
-] as const;
-
-export default function WelcomeScreen() {
-  const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const reduced = useReducedMotion();
-  // Shrink the collage on short screens so the buttons always fit.
-  const scale = Math.min(width / 390, (height * 0.56) / 496);
-
-  // A rotating wave: every STEP_MS the next tile in turn moves to its next
-  // picture. Reduce Motion keeps the collage still.
-  const [tick, setTick] = useState(0);
+function Slideshow({ reduced }: { reduced: boolean }) {
+  const [index, setIndex] = useState(0);
   useEffect(() => {
     if (reduced) return;
-    POOL.forEach((item) => {
-      if (typeof item === "object") Image.prefetch(item.uri).catch(() => undefined);
-    });
-    const id = setInterval(() => setTick((t) => t + 1), STEP_MS);
-    return () => clearInterval(id);
+    const timer = setInterval(() => setIndex((i) => (i + 1) % PHOTOS.length), PHOTO_EVERY);
+    return () => clearInterval(timer);
   }, [reduced]);
-
-  const open = (path: string) => WebBrowser.openBrowserAsync(`${WEB}${path}`).catch(() => undefined);
-
   return (
-    <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <View style={{ height: 496 * scale }}>
-        {TILES.map((tile, i) => {
-          const r = 22 * scale;
-          return (
-            <Animated.View
-              key={i}
-              entering={reduced ? undefined : FadeIn.delay(80 * i).duration(600)}
-              style={{
-                position: "absolute",
-                left: tile.x * scale,
-                top: tile.y * scale,
-                width: tile.w * scale,
-                height: tile.h * scale,
-                overflow: "hidden",
-                borderCurve: "continuous",
-                borderTopLeftRadius: tile.edge === "left" || tile.y === 0 ? 0 : r,
-                borderBottomLeftRadius: tile.edge === "left" ? 0 : r,
-                borderTopRightRadius: tile.edge === "right" || tile.y === 0 ? 0 : r,
-                borderBottomRightRadius: tile.edge === "right" ? 0 : r,
-              }}
-            >
-              <Image
-                source={POOL[(tile.start + Math.floor((tick + TILES.length - 1 - i) / TILES.length)) % POOL.length]}
-                alt=""
-                contentFit="cover"
-                transition={{ duration: 700, effect: "cross-dissolve" }}
-                style={StyleSheet.absoluteFill}
-              />
-            </Animated.View>
-          );
-        })}
-      </View>
-
+    <View style={StyleSheet.absoluteFill}>
       <Animated.View
-        entering={reduced ? undefined : FadeInDown.delay(300).duration(600)}
-        style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}
+        key={index}
+        entering={reduced || index === 0 ? undefined : PHOTO_IN}
+        exiting={reduced ? undefined : PHOTO_OUT}
+        style={StyleSheet.absoluteFill}
       >
-        <BrandMark size={52} />
-        <Text maxFontSizeMultiplier={1.3} style={styles.headline}>
-          Find the courage{"\n"}to speak up
-        </Text>
-
-        <View style={styles.buttons}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/sign-up")}
-            style={({ pressed }) => [styles.button, { backgroundColor: ORANGE }, pressed && { opacity: 0.85 }]}
-          >
-            <Text style={styles.buttonLabel}>Sign up</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/sign-in")}
-            style={({ pressed }) => [styles.button, { backgroundColor: pin.fill }, pressed && { opacity: 0.85 }]}
-          >
-            <Text style={styles.buttonLabel}>Log in</Text>
-          </Pressable>
-        </View>
-
-        <Text style={styles.legal}>
-          By continuing, you agree to SpeakUp&apos;s{" "}
-          <Text style={styles.link} onPress={() => open("/terms")}>
-            Terms of Service
-          </Text>{" "}
-          and acknowledge that you&apos;ve read our{" "}
-          <Text style={styles.link} onPress={() => open("/privacy")}>
-            Privacy Policy
-          </Text>
-          .
-        </Text>
+        <Slide source={PHOTOS[index]} reduced={reduced} />
       </Animated.View>
     </View>
   );
 }
 
+/** One photo with a slow push-in that lasts past the crossfade. */
+function Slide({ source, reduced }: { source: number; reduced: boolean }) {
+  const zoom = useSharedValue(reduced ? 1 : 1.12);
+  useEffect(() => {
+    if (!reduced) zoom.set(withTiming(1, { duration: PHOTO_EVERY + 1600, easing: Easing.out(Easing.quad) }));
+  }, [reduced, zoom]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: zoom.get() }] }));
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, style]}>
+      <Image source={source} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+    </Animated.View>
+  );
+}
+
+/**
+ * "Welcome", in Ghana's languages first, then from further away. The
+ * language is noted here for whoever edits the list; only the word is shown.
+ */
+const WELCOMES = [
+  { word: "Akwaaba", lang: "Twi" },
+  { word: "Woezɔ", lang: "Ewe" },
+  { word: "Barka da zuwa", lang: "Hausa" },
+  { word: "Maraaba", lang: "Dagbani" },
+  { word: "Karibu", lang: "Swahili" },
+  { word: "Ẹ kú àbọ̀", lang: "Yoruba" },
+  { word: "Nnọọ", lang: "Igbo" },
+  { word: "Bienvenue", lang: "French" },
+  { word: "Bem-vindo", lang: "Portuguese" },
+  { word: "Welcome", lang: "English" },
+] as const;
+const WELCOME_EVERY = 3200;
+
+// A short, soft drift: the word rises 8px as it fades in, and the outgoing
+// one lifts away a little faster, so the two cross over rather than queue.
+const WELCOME_IN = new Keyframe({
+  0: { opacity: 0, transform: [{ translateY: 8 }] },
+  100: { opacity: 1, transform: [{ translateY: 0 }], easing: Easing.bezier(0.22, 1, 0.36, 1) },
+}).duration(900);
+const WELCOME_OUT = new Keyframe({
+  0: { opacity: 1, transform: [{ translateY: 0 }] },
+  100: { opacity: 0, transform: [{ translateY: -8 }], easing: Easing.bezier(0.64, 0, 0.78, 0) },
+}).duration(550);
+
+/**
+ * Cycles through WELCOMES: the old word slides up and fades out as the next
+ * rises in. Screen readers hear one steady "Welcome" instead of a ticker, and
+ * Reduce Motion keeps "Akwaaba" still.
+ */
+function Welcomes({ reduced }: { reduced: boolean }) {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    if (reduced) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % WELCOMES.length), WELCOME_EVERY);
+    return () => clearInterval(timer);
+  }, [reduced]);
+  const item = WELCOMES[index];
+  return (
+    <View accessible accessibilityLabel="Welcome" style={styles.welcomeSlot}>
+      <Animated.View
+        key={item.word}
+        entering={reduced ? undefined : WELCOME_IN}
+        exiting={reduced ? undefined : WELCOME_OUT}
+        style={styles.welcomeRow}
+      >
+        <Text style={styles.hello}>{item.word}</Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * The first screen a signed-out person sees: a warm photo of people together,
+ * a welcome and the two ways in. The photo drifts in slowly; Reduce Motion keeps it still.
+ */
+export default function WelcomeScreen() {
+  const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
+
+
+  const open = (path: string) => WebBrowser.openBrowserAsync(`${WEB}${path}`).catch(() => undefined);
+  const rise = (delay: number) => (reduced ? undefined : FadeInDown.delay(delay).duration(650).easing(EASE_OUT));
+
+  return (
+    <View style={styles.screen}>
+      <Slideshow reduced={reduced} />
+
+      {/* Warm shade: dark at the top for the wordmark, a glow of sunset
+          orange through the middle, near-black at the bottom for the words
+          and buttons. */}
+      <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Defs>
+          <LinearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#120A05" stopOpacity="0.78" />
+            <Stop offset="0.3" stopColor="#1A0C04" stopOpacity="0.25" />
+            <Stop offset="0.55" stopColor="#0B0705" stopOpacity="0.55" />
+            <Stop offset="0.75" stopColor="#050403" stopOpacity="0.92" />
+            <Stop offset="1" stopColor="#000000" stopOpacity="1" />
+          </LinearGradient>
+          <RadialGradient id="glow" cx="50%" cy="42%" r="60%">
+            <Stop offset="0" stopColor={ORANGE} stopOpacity="0.32" />
+            <Stop offset="1" stopColor={ORANGE} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#shade)" />
+        <Rect width="100%" height="100%" fill="url(#glow)" />
+      </Svg>
+
+      <View style={[styles.content, { paddingTop: insets.top + 28, paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
+        <Animated.View entering={reduced ? undefined : FadeIn.duration(900)} style={{ alignItems: "center" }}>
+          <Text style={styles.maker}>A PRODUCT OF SPEAKUP</Text>
+          <BrandMark size={64} />
+        </Animated.View>
+
+        <View style={{ gap: 28 }}>
+          <View style={styles.pitch}>
+            <Animated.View entering={rise(400)}>
+              <Welcomes reduced={reduced} />
+            </Animated.View>
+            <Animated.View entering={rise(650)}>
+              <Text maxFontSizeMultiplier={1.25} style={styles.line}>
+                Pull up a <Text style={[styles.line, { color: ORANGE }]}>seat.</Text>
+              </Text>
+            </Animated.View>
+            <Animated.View entering={rise(900)}>
+              <Text maxFontSizeMultiplier={1.3} style={styles.sub}>
+                Your people, your topics, real conversations.
+              </Text>
+            </Animated.View>
+          </View>
+
+          <Animated.View entering={rise(1150)} style={styles.bottom}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push("/sign-up")}
+              style={({ pressed }) => [styles.button, { backgroundColor: ORANGE }, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
+            >
+              <Text style={styles.buttonLabel}>Join the conversation</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push("/sign-in")}
+              style={({ pressed }) => [styles.button, styles.secondary, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
+            >
+              <Text style={styles.buttonLabel}>I already have an account</Text>
+            </Pressable>
+            <Text style={styles.legal}>
+              By continuing, you agree to our{" "}
+              <Text style={styles.link} onPress={() => open("/terms")}>
+                Terms
+              </Text>{" "}
+              and acknowledge that you&apos;ve read our{" "}
+              <Text style={styles.link} onPress={() => open("/privacy")}>
+                Privacy Policy
+              </Text>
+              .
+            </Text>
+          </Animated.View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  bottom: { flex: 1, justifyContent: "flex-end", alignItems: "center", paddingHorizontal: 24 },
-  headline: {
-    marginTop: 14,
-    color: pin.text,
-    fontSize: 28,
-    lineHeight: 32,
-    fontWeight: "600",
-    letterSpacing: -0.6,
-    textAlign: "center",
+  screen: { flex: 1, backgroundColor: "#000000", overflow: "hidden" },
+  content: { flex: 1, paddingHorizontal: 24, justifyContent: "space-between" },
+  maker: { color: "#FFB48A", fontSize: 11, fontWeight: "700", letterSpacing: 2.4, marginBottom: 6 },
+  pitch: { gap: 8 },
+  // A fixed-height slot so the headline below never jumps as words change.
+  welcomeSlot: { height: 24, justifyContent: "center" },
+  welcomeRow: { position: "absolute", left: 0 },
+  hello: { color: "#FFB48A", fontSize: 18, fontWeight: "700", letterSpacing: 0.4 },
+  line: {
+    color: "#FFFFFF",
+    // Titan One, the wordmark's face: rounded and friendly at headline size.
+    fontFamily: "TitanOne",
+    fontSize: 42,
+    lineHeight: 50,
+    fontWeight: "400",
+    letterSpacing: 0.2,
+    textShadowColor: "rgba(0,0,0,0.35)",
+    textShadowRadius: 12,
   },
-  buttons: { alignSelf: "stretch", gap: 8, marginTop: 22 },
-  button: {
-    height: 50,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 16,
-    borderCurve: "continuous",
+  sub: { color: "#E7DDD5", fontSize: 18, lineHeight: 25, maxWidth: 320 },
+  bottom: { gap: 10 },
+  button: { height: 54, alignItems: "center", justifyContent: "center", borderRadius: 999 },
+  secondary: {
+    backgroundColor: "rgba(255,255,255,0.12)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255,255,255,0.28)",
   },
-  buttonLabel: { color: pin.text, fontSize: 17, fontWeight: "600" },
-  legal: { marginTop: 20, color: pin.muted, fontSize: 12, lineHeight: 16, textAlign: "center" },
-  link: { color: pin.text, textDecorationLine: "underline" },
+  buttonLabel: { color: "#FFFFFF", fontSize: 17, fontWeight: "700" },
+  legal: { marginTop: 8, color: "#9A9189", fontSize: 12, lineHeight: 17, textAlign: "center" },
+  link: { color: "#E6E6E6", textDecorationLine: "underline" },
 });

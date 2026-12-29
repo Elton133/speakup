@@ -146,7 +146,7 @@ export function ShareablePostCard({
   return (
     <View
       {...viewProps}
-      accessibilityLabel={`SpeakUp post: ${text}`}
+      accessibilityLabel={`forooms post: ${text}`}
       style={[
         {
           width: size.width,
@@ -199,7 +199,7 @@ export function ShareablePostCard({
             }}
           >
             <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "600", letterSpacing: 0.2 }}>
-              {post.topic ? `#${post.topic}` : "SpeakUp"}
+              {post.topic ? `#${post.topic}` : "forooms"}
             </Text>
           </View>
           {story ? <BrandMark size={26} /> : null}
@@ -260,7 +260,7 @@ export function ShareablePostCard({
           {story ? null : <BrandMark size={24} />}
           <View style={{ flex: 1, gap: 2 }}>
             <Text numberOfLines={1} style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "600" }}>
-              Join the conversation on SpeakUp
+              Join the conversation on forooms
             </Text>
             <Text numberOfLines={1} style={{ color: ORANGE, fontSize: 12, fontWeight: "500" }}>
               {shortLink}

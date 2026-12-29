@@ -12,7 +12,7 @@ import { DevAgePreview } from "@/components/kids/dev-age-preview";
 import { shareProfile } from "@/lib/share-profile";
 import { pin } from "@/theme/pin";
 
-const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://speakup.forum";
+const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
 
 function open(path: string) {
   WebBrowser.openBrowserAsync(`${WEB}${path}`, {
@@ -135,6 +135,17 @@ export default function SettingsScreen() {
         <ListRow label="Community guidelines" external onPress={() => open("/community-guidelines")} />
         <ListRow label="Terms of Service" external onPress={() => open("/terms")} />
         <ListRow label="Privacy Policy" external onPress={() => open("/privacy")} />
+
+        {/* Features from the SpeakUp days, kept for the people who still use them. */}
+        <SectionTitle>Extras</SectionTitle>
+        <ListRow
+          label="Bible reader"
+          onPress={() =>
+            router.push({ pathname: "/scripture/[book]/[chapter]", params: { book: "John", chapter: "1" } })
+          }
+        />
+        <ListRow label="Beyond the walls" onPress={() => router.push("/beyond-walls")} />
+        <ListRow label="Outreach" onPress={() => router.push("/outreach")} />
       </ScrollView>
     </View>
   );

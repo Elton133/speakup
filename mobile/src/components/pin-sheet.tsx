@@ -1,6 +1,7 @@
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState, type ReactNode } from "react";
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -73,6 +74,19 @@ export function PinSheet({
   /** The backdrop's own fade, so it never trails the sheet. */
   const fade = useSharedValue(0);
   const [mounted, setMounted] = useState(visible);
+  // How tall the iOS keyboard is while it's up. A fixed-height sheet shrinks
+  // by this much, so lifting it above the keyboard never pushes its top (and
+  // the grabber you'd drag it down by) off the screen.
+  const [keyboard, setKeyboard] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    const show = Keyboard.addListener("keyboardWillShow", (e) => setKeyboard(e.endCoordinates.height));
+    const hide = Keyboard.addListener("keyboardWillHide", () => setKeyboard(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   // Mount immediately on open; stay mounted through the closing slide.
   if (visible && !mounted) setMounted(true);
@@ -108,6 +122,10 @@ export function PinSheet({
 
   const drag = Gesture.Pan()
     .activeOffsetY(8)
+    // Pulling the sheet down while typing first puts the keyboard away.
+    .onStart(() => {
+      scheduleOnRN(dismissKeyboard);
+    })
     .onUpdate((event) => {
       offset.set(Math.max(0, event.translationY));
     })
@@ -162,7 +180,11 @@ export function PinSheet({
       style={[
         styles.sheet,
         { paddingBottom: fixed ? 0 : Math.max(insets.bottom, 16) + 12 },
-        fixed && { height: height * heightRatio },
+        fixed && {
+          height: keyboard
+            ? Math.min(height * heightRatio, height - keyboard - insets.top - 12)
+            : height * heightRatio,
+        },
         sheetStyle,
       ]}
     >
@@ -176,7 +198,9 @@ export function PinSheet({
       {fixed ? (
         <>
           <GestureDetector gesture={drag}>{top}</GestureDetector>
-          <View style={{ flex: 1, paddingBottom: Math.max(insets.bottom, 12) }}>{children}</View>
+          <View style={{ flex: 1, paddingBottom: keyboard ? 8 : Math.max(insets.bottom, 12) }}>
+            {children}
+          </View>
         </>
       ) : (
         <>
@@ -207,6 +231,14 @@ export function PinSheet({
       </GestureHandlerRootView>
     </Modal>
   );
+}
+
+/**
+ * A plain function for the drag gesture to call back to. The gesture runs on
+ * the UI thread, which can't be handed the `Keyboard` module object itself.
+ */
+function dismissKeyboard() {
+  Keyboard.dismiss();
 }
 
 const styles = StyleSheet.create({

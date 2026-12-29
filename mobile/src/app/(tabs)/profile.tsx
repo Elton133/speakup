@@ -7,7 +7,6 @@ import { Notification01Icon,
   Settings01Icon,
   SentIcon,
 } from "@hugeicons/core-free-icons";
-import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -43,8 +42,8 @@ type Tab = (typeof TABS)[number];
 
 const FILTERS: { label: string; kind: PostKind }[] = [
   { label: "Questions", kind: "question" },
-  { label: "Prayers", kind: "prayer" },
-  { label: "Testimonies", kind: "testimony" },
+  { label: "Polls", kind: "poll" },
+  { label: "Voice notes", kind: "voice" },
 ];
 
 export default function SavedScreen() {
@@ -148,23 +147,19 @@ export default function SavedScreen() {
         ))}
       </ScrollView>
 
-      {/* Today's light — SpeakUp's daily verse, where Pinterest has Memories */}
+      {/* Today on forooms: the day's prompt, one tap from your profile */}
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel="Today's light"
+        accessibilityLabel="Today on forooms"
         onPress={() => router.push("/today-light")}
         style={styles.lightCard}
       >
-        <Image
-          // eslint-disable-next-line @typescript-eslint/no-require-imports
-          source={require("@/assets/brand/step-into-light.png")}
-          alt=""
-          contentFit="cover"
-          style={styles.lightThumb}
-        />
+        <View style={styles.lightThumb}>
+          <View style={styles.lightDot} />
+        </View>
         <View style={{ flex: 1, gap: 4 }}>
-          <Text style={styles.lightTitle}>Today&apos;s light</Text>
-          <Text style={styles.lightSub}>One verse to start your day</Text>
+          <Text style={styles.lightTitle}>Today on forooms</Text>
+          <Text style={styles.lightSub}>One question to think about today</Text>
         </View>
         <Icon icon={ArrowRight01Icon} size={22} color={pin.text} strokeWidth={1.6} />
       </PressableScale>
@@ -386,7 +381,22 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: pin.fill,
   },
-  lightThumb: { width: 60, height: 60, borderRadius: 14 },
+  lightThumb: {
+    width: 60,
+    height: 60,
+    borderRadius: 14,
+    borderCurve: "continuous",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#17120E",
+  },
+  lightDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: "#FF8A4C",
+    boxShadow: "0 0 14px #EC5800",
+  },
   lightTitle: { color: pin.text, fontSize: 17, fontWeight: "500" },
   lightSub: { color: pin.muted, fontSize: 14 },
 });

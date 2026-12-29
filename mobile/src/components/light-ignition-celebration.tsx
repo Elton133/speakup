@@ -37,7 +37,7 @@ function Ray({ index, burst }: { index: number; burst: SharedValue<number> }) {
 }
 
 /**
- * The moment a day's light is received: a small spark swells into a warm
+ * The moment today's prompt is done: a small spark swells into a warm
  * orange light, a ring and rays burst outward, then the copy (and the streak,
  * when given) rises in. Reduce Motion fades it all in instead.
  */
@@ -134,8 +134,8 @@ export function LightIgnitionCelebration({
       accessibilityViewIsModal
       accessibilityLabel={
         daily
-          ? `Today’s light has been received.${streakLine ? ` ${streakLine}` : ""}`
-          : "Let your light shine."
+          ? `Today on forooms, done.${streakLine ? ` ${streakLine}` : ""}`
+          : "Welcome to forooms."
       }
       style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}
     >
@@ -151,14 +151,14 @@ export function LightIgnitionCelebration({
       </View>
 
       <Animated.View style={[styles.copy, messageStyle]}>
-        <Text style={styles.eyebrow}>{daily ? "TODAY’S LIGHT" : "MATTHEW 5:16"}</Text>
+        <Text style={styles.eyebrow}>{daily ? "TODAY ON FOROOMS" : "WELCOME"}</Text>
         <Text selectable style={styles.title}>
-          {daily ? "Carry it into the world." : "Now, let your light shine."}
+          {daily ? "Thought through." : "Say what you think."}
         </Text>
         <Text selectable style={styles.body}>
           {daily
-            ? "What you received becomes light when you live it."
-            : "Speak the truth. Stand on Scripture. Carry the love of Christ beyond the walls."}
+            ? "A new prompt is waiting tomorrow."
+            : "Real conversations, with people who listen."}
         </Text>
         {daily && streakLine ? (
           <View style={styles.streak}>

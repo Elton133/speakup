@@ -36,6 +36,7 @@
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.3",
     "expo-system-ui": "~57.0.4",
+    "expo-updates": "~57.0.29",
     "expo-video": "~57.0.5",
     "expo-web-browser": "~57.0.3",
     "react": "19.2.3",
@@ -66,7 +67,10 @@
     "icons:native-tabs": "node ./scripts/generate-native-tab-icons.mjs",
     "lint": "expo lint",
     "design:check": "node scripts/design-check.mjs",
-    "ios:device": "IOS_FREE_TEAM=1 expo run:ios --device"
+    "ios:device": "IOS_FREE_TEAM=1 expo run:ios --device",
+    "build:ios": "eas build -p ios --profile production --auto-submit",
+    "update:preview": "eas update --channel preview --environment preview",
+    "update:prod": "eas update --channel production --environment production"
   },
   "private": true,
   "packageManager": "pnpm@12.3.4"

@@ -6,7 +6,7 @@ type Reply = { status: number; data?: unknown };
 
 type StoredInvite = { code: string; forumId: string; invitedBy: ApiAuthor; expiresAt: number };
 
-const WEB_BASE = process.env.EXPO_PUBLIC_WEB_URL ?? "https://speakup.forum";
+const WEB_BASE = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
 const WEEK = 7 * 24 * 60 * 60_000;
 const invites = new Map<string, StoredInvite>();
 

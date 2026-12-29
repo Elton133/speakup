@@ -162,6 +162,9 @@ export function accountRoute(
   if (method === "get" && path === "/rooms") {
     return { status: 200, data: { rooms: state.rooms.map((r) => { const last = r.messages.at(-1); return { id: r.id, with: r.with, lastMessageAt: last?.createdAt ?? null, lastMessagePreview: last?.body ?? "", lastFromMe: last?.authorId === me.id, unread: last ? last.authorId !== me.id : false }; }) } };
   }
+  if (method === "get" && path === "/users/suggested") {
+    return { status: 200, data: { people: people.slice(0, 6).map((p, i) => ({ ...p, followedByYourFollows: i % 3 })) } };
+  }
   if (method === "get" && path === "/rooms/eligible") return { status: 200, data: { people: people.slice(0, 6) } };
   if (method === "post" && path === "/rooms") {
     const person = people.find((p) => p.id === input.userId);

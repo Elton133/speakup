@@ -67,6 +67,7 @@ function seed(me: ApiAuthor, people: ApiAuthor[]): Store {
       name,
       description,
       color,
+      avatarUrl: null,
       coverUrl: null,
       memberCount: members,
       moderators: [
@@ -241,6 +242,7 @@ function route(
       name: input.name,
       description: input.description,
       color: category.color,
+      avatarUrl: null,
       coverUrl: null,
       memberCount: 1,
       moderators: [{ ...me, role: "owner" }],

@@ -12,7 +12,7 @@ export default function GrownUpsScreen() {
     <View style={{ flex: 1, backgroundColor: kids.bgDeep }}>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 28, paddingBottom: insets.bottom + 32, gap: 20 }}>
         <GrownUpsPanel />
-        <KidButton label="Back to SpeakUp Kids" color="sun" onPress={goBack} />
+        <KidButton label="Back to forooms Kids" color="sun" onPress={goBack} />
       </ScrollView>
     </View>
   );

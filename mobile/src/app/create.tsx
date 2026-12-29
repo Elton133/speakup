@@ -4,9 +4,11 @@ import {
   AtIcon,
   AudioWaveformIcon,
   BookOpen01Icon,
+  BubbleChatQuestionIcon,
   Cancel01Icon,
   Comment01Icon,
   GlobeIcon,
+  HashtagIcon,
   Image01Icon,
   UserGroupIcon,
 } from "@hugeicons/core-free-icons";
@@ -52,6 +54,7 @@ import { useAuth } from "@/auth/auth-context";
 import { useCreatePost } from "@/api/posts";
 import { uploadFile } from "@/api/media";
 import type { PostKind, ReplyAudience } from "@/api/types";
+import { TOPICS, type Topic } from "@/data/topics";
 import { CSS_EASE_OUT, EASE_OUT } from "@/theme/motion";
 import { pin, tileColorFor, tileColors } from "@/theme/pin";
 import { goBack } from "@/lib/navigation";
@@ -62,7 +65,7 @@ const MAX_LENGTH = 1200;
 /** A line holding only this splits a text post into swipeable cards. */
 const CARD_BREAK = "\n---\n";
 
-const formats = ["Thought", "Question", "Prayer", "Testimony", "Poll", "Voice"] as const;
+const formats = ["Thought", "Question", "Poll", "Voice"] as const;
 type Format = (typeof formats)[number];
 type Audience = "Everyone" | "People you follow" | "People you mention";
 
@@ -70,8 +73,6 @@ type Audience = "Everyone" | "People you follow" | "People you mention";
 const FORMAT_KIND: Record<Format, PostKind> = {
   Thought: "thought",
   Question: "question",
-  Prayer: "prayer",
-  Testimony: "testimony",
   Poll: "poll",
   Voice: "voice",
 };
@@ -85,7 +86,7 @@ const AUDIENCE_OPTIONS: SheetOption<Audience>[] = [
     key: "Everyone",
     label: "Everyone",
     icon: GlobeIcon,
-    description: "Anyone on SpeakUp can reply.",
+    description: "Anyone on forooms can reply.",
   },
   {
     key: "People you follow",
@@ -108,6 +109,9 @@ const scriptures = [
     text: "Be joyful in hope, patient in affliction, faithful in prayer.",
   },
 ] as const;
+/** Verses are offered only on posts in this topic. */
+const FAITH_TOPIC: Topic = "Religion & Spirituality";
+const TOPIC_OPTIONS: SheetOption[] = TOPICS.map((name) => ({ key: name, label: name }));
 const VERSE_OPTIONS: SheetOption[] = scriptures.map((item) => ({
   key: item.reference,
   label: item.reference,
@@ -116,11 +120,9 @@ const VERSE_OPTIONS: SheetOption[] = scriptures.map((item) => ({
 }));
 
 const PLACEHOLDER: Record<Format, string> = {
-  Thought: "What is coming to light?",
-  Question: "What are you wrestling with?",
-  Prayer: "What should we hold with you?",
-  Testimony: "Where have you seen God at work?",
-  Poll: "Ask the community a clear faith question…",
+  Thought: "What's on your mind?",
+  Question: "What do you want to ask?",
+  Poll: "Ask something people can vote on…",
   Voice: "Add context to your voice post…",
 };
 
@@ -145,12 +147,19 @@ export default function CreateScreen() {
   const { user } = useAuth();
   const createPost = useCreatePost();
   // Each card keeps an id so deleting one in the middle animates the right card.
-  const [cards, setCards] = useState<{ id: number; text: string }[]>([{ id: 0, text: "" }]);
+  // The create sheet on Home opens this screen with a format already chosen;
+  // Today on forooms opens it with a topic and the person's draft.
+  const params = useLocalSearchParams<{ format?: string; topic?: string; body?: string }>();
+  const [cards, setCards] = useState<{ id: number; text: string }[]>(() => [
+    { id: 0, text: params.body ?? "" },
+  ]);
   const nextId = useRef(1);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
-  // The create sheet on Home opens this screen with a format already chosen.
-  const params = useLocalSearchParams<{ format?: string }>();
+  const [topic, setTopic] = useState<Topic | null>(
+    () => TOPICS.find((t) => t === params.topic) ?? null,
+  );
+  const [showTopics, setShowTopics] = useState(false);
   const [format, setFormat] = useState<Format>(
     formats.find((f) => f === params.format) ?? "Thought",
   );
@@ -276,6 +285,7 @@ export default function CreateScreen() {
     setCards([{ id: nextId.current++, text: "" }]);
     setPollOptions(["", ""]);
     setScripture(null);
+    setTopic(null);
     setAnonymous(false);
     router.replace("/");
   }
@@ -323,7 +333,8 @@ export default function CreateScreen() {
         media,
         kind: FORMAT_KIND[format],
         body: trimmed,
-        scripture: scripture?.reference ?? null,
+        topic,
+        scripture: topic === FAITH_TOPIC ? (scripture?.reference ?? null) : null,
         isAnonymous: anonymous,
         replyAudience: AUDIENCE_VALUE[audience],
         ...(format === "Poll" ? { pollOptions: options } : {}),
@@ -576,14 +587,25 @@ export default function CreateScreen() {
               onPress={toggleRecording}
             />
             <ToolButton
-              icon={BookOpen01Icon}
-              label={scripture ? `Verse: ${scripture.reference}` : "Attach a verse"}
-              active={Boolean(scripture)}
+              icon={HashtagIcon}
+              label={topic ? `Topic: ${topic}` : "Add a topic"}
+              active={Boolean(topic)}
               onPress={() => {
                 Keyboard.dismiss();
-                setShowScriptures(true);
+                setShowTopics(true);
               }}
             />
+            {topic === FAITH_TOPIC ? (
+              <ToolButton
+                icon={BookOpen01Icon}
+                label={scripture ? `Verse: ${scripture.reference}` : "Attach a verse"}
+                active={Boolean(scripture)}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setShowScriptures(true);
+                }}
+              />
+            ) : null}
             <ToolButton
               icon={Comment01Icon}
               label={`Who can reply: ${audience}`}
@@ -620,6 +642,19 @@ export default function CreateScreen() {
         </View>
       </KeyboardAvoidingView>
 
+      <ListSheet
+        visible={showTopics}
+        onClose={() => setShowTopics(false)}
+        title="Topic"
+        options={TOPIC_OPTIONS}
+        selected={topic ?? undefined}
+        onSelect={(key) => {
+          const next = topic === key ? null : (TOPICS.find((t) => t === key) ?? null);
+          setTopic(next);
+          // A verse only belongs on a faith post.
+          if (next !== FAITH_TOPIC) setScripture(null);
+        }}
+      />
       <ListSheet
         visible={showScriptures}
         onClose={() => setShowScriptures(false)}
@@ -698,8 +733,7 @@ function CanvasCard({
   const reduced = useReducedMotion();
   const type = canvasType(value.length);
   const soft = `${color.fg}1F`;
-  const watermark =
-    format === "Question" ? "?" : format === "Testimony" ? "“" : null;
+  const watermark = format === "Question";
 
   return (
     <Animated.View
@@ -719,16 +753,16 @@ function CanvasCard({
       ]}
     >
       {watermark ? (
-        <Animated.Text
+        <Animated.View
           key={format}
           entering={reduced ? undefined : FadeIn.duration(320)}
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[styles.watermark, { color: color.fg }]}
+          style={styles.watermark}
         >
-          {watermark}
-        </Animated.Text>
+          <Icon icon={BubbleChatQuestionIcon} size={260} color={color.fg} strokeWidth={1.3} />
+        </Animated.View>
       ) : null}
 
       <View style={styles.cardHead}>
@@ -1032,12 +1066,10 @@ const styles = StyleSheet.create({
   },
   watermark: {
     position: "absolute",
-    right: -10,
-    bottom: -60,
-    fontSize: 300,
-    lineHeight: 320,
-    fontFamily: "GoogleSansFlex SemiBold",
+    right: -40,
+    bottom: -40,
     opacity: 0.1,
+    transform: [{ rotate: "-8deg" }],
   },
   cardHead: { flexDirection: "row", alignItems: "center", minHeight: 28 },
   cardKind: { flex: 1, fontSize: 13, fontWeight: "600", opacity: 0.75 },

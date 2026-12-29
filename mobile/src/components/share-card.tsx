@@ -19,7 +19,7 @@ import { errorText, useToast } from "@/components/toast";
  * route before telling anyone to share. Set EXPO_PUBLIC_WEB_URL to point it
  * somewhere real.
  */
-const WEB_BASE = process.env.EXPO_PUBLIC_WEB_URL ?? "https://speakup.forum";
+const WEB_BASE = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
 export const postUrl = (id: string) => `${WEB_BASE}/post/${id}`;
 
 /**
@@ -97,7 +97,7 @@ export function useShareCard(post?: ShareablePost) {
         result: "tmpfile",
       });
       await Sharing.shareAsync(uri, {
-        dialogTitle: format === "story" ? "Share to your Story" : "Share this SpeakUp card",
+        dialogTitle: format === "story" ? "Share to your Story" : "Share this forooms card",
         mimeType: "image/jpeg",
         UTI: "public.jpeg",
       });

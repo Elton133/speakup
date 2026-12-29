@@ -11,6 +11,7 @@ import { ToastProvider } from "@/components/toast";
 import { AuthProvider, useAuth } from "@/auth/auth-context";
 import { ScreenshotShare } from "@/components/screenshot-share";
 import { ThemePreferenceProvider, useTheme } from "@/theme";
+import { NotificationRouting } from "@/services/notification-routing";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -59,6 +60,8 @@ function RootNavigator() {
   // Social sign-in accounts arrive without an age; nothing else opens until
   // they give one, because the server cannot apply the age rules without it.
   const needsAge = Boolean(user?.needsAge);
+  // New members set up topics, a photo, people and alerts before the feed.
+  const needsOnboarding = Boolean(user?.needsOnboarding) && !isKid && !needsAge;
 
   // Hold the splash until the stored session has been checked: showing the
   // feed and then bouncing to the welcome screen is worse than waiting a
@@ -70,6 +73,8 @@ function RootNavigator() {
       {/* Follows the resolved theme, not the OS, so a manual override keeps the
           clock and battery legible against the canvas. */}
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      {/* Tapped notifications open what they're about (signed-in, main app only). */}
+      {user && !isKid && !needsAge && !needsOnboarding ? <NotificationRouting /> : null}
       <Stack screenOptions={{ headerShown: false }}>
         {/* `Stack.Protected` rather than conditionally rendering the screens:
             it actively redirects to the anchor route when a guard flips, AND it
@@ -93,7 +98,11 @@ function RootNavigator() {
           <Stack.Screen name="(kids)" />
         </Stack.Protected>
 
-        <Stack.Protected guard={!!user && !isKid && !needsAge}>
+        <Stack.Protected guard={!!user && needsOnboarding}>
+          <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+        </Stack.Protected>
+
+        <Stack.Protected guard={!!user && !isKid && !needsAge && !needsOnboarding}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="today-light"
@@ -153,7 +162,6 @@ function RootNavigator() {
         <Stack.Screen name="muted-topics" options={{ presentation: "card" }} />
         <Stack.Screen name="account-standing" options={{ presentation: "card" }} />
         <Stack.Screen name="member/[id]" options={{ presentation: "card" }} />
-        <Stack.Screen name="discovery" options={{ presentation: "card" }} />
         <Stack.Screen name="beyond-walls" options={{ presentation: "card" }} />
         <Stack.Screen name="outreach" options={{ presentation: "card" }} />
         <Stack.Screen name="outreach/[id]" options={{ presentation: "card" }} />

@@ -24,7 +24,7 @@ import { pin } from "@/theme/pin";
  * saves could be filed into named groups; nothing on the server stores that, so
  * what is left is what can actually be derived from a saved post.
  */
-const filters = ["Scripture", "Prayers", "Questions"] as const;
+const filters = ["Questions", "Polls", "Voice notes"] as const;
 type Filter = "All" | (typeof filters)[number];
 
 export default function SavedScreen() {
@@ -38,11 +38,11 @@ export default function SavedScreen() {
   const visible = all.filter((post) =>
     filter === "All"
       ? true
-      : filter === "Scripture"
-        ? Boolean(post.scripture)
-        : filter === "Prayers"
-          ? post.kind === "prayer"
-          : post.kind === "question",
+      : filter === "Questions"
+        ? post.kind === "question"
+        : filter === "Polls"
+          ? post.kind === "poll"
+          : post.kind === "voice",
   );
 
   return (

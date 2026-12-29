@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import { qk } from "./keys";
-import type { ApiProfile, UserPage } from "./types";
+import type { ApiAuthor, ApiProfile, UserPage } from "./types";
 
 export function useProfile(handle: string | undefined) {
   return useQuery({
@@ -105,5 +105,18 @@ export function useToggleFollow() {
       client.invalidateQueries({ queryKey: qk.feed() });
       client.invalidateQueries({ queryKey: qk.profile("me") });
     },
+  });
+}
+
+export type SuggestedPerson = ApiAuthor & { followedByYourFollows: number };
+
+/** Who to follow: friends of friends first, then active voices. */
+export function useSuggestedPeople(enabled = true) {
+  return useQuery({
+    queryKey: ["users", "suggested"] as const,
+    queryFn: () => api<{ people: SuggestedPerson[] }>("/users/suggested"),
+    enabled,
+    select: (data) => data.people,
+    staleTime: 5 * 60_000,
   });
 }

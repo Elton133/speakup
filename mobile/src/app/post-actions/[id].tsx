@@ -185,12 +185,15 @@ export default function PostActionsScreen() {
               <Action
                 icon={HelpCircleIcon}
                 title="Why am I seeing this?"
-                detail="Because you follow related faith topics and people"
+                detail={post.reason ?? "Based on topics and people you follow"}
                 onPress={() =>
                   toast({
                     title: "Why this post",
                     detail:
-                      "You follow Honest Faith and two people who joined this conversation.",
+                      post.reason ??
+                      (post.topic
+                        ? `It's in ${post.topic}, and your feed leans on what you follow and read.`
+                        : "Your feed leans on the topics and people you follow and read."),
                   })
                 }
               />

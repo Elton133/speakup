@@ -71,7 +71,7 @@ export default function ForgotPasswordScreen() {
                 you a link" would be a lie half the time and would turn this
                 screen into a way to test which emails are registered. */}
             <Text style={{ color: s.muted, fontSize: 15, lineHeight: 22 }}>
-              If {email.trim()} has a SpeakUp account, a reset link is on its way. It expires in 30
+              If {email.trim()} has a forooms account, a reset link is on its way. It expires in 30
               minutes.
             </Text>
             <Text style={{ marginTop: 6, color: s.muted, fontSize: 14, lineHeight: 21 }}>

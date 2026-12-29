@@ -20,7 +20,7 @@ const COLORS = ["#EC5800", "#D9485F", "#C2690A", "#2B6CB0", "#2B2B6B", "#0F7A6C"
 const KINDS: CreateChannelInput["kind"][] = ["leader", "ministry", "movement"];
 const KIND_HINT: Record<CreateChannelInput["kind"], string> = {
   leader: "You, sharing with the people you lead.",
-  ministry: "A church, team or ministry and its people.",
+  ministry: "An organisation, team or group and its people.",
   movement: "A cause or community moving together.",
 };
 

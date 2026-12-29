@@ -158,7 +158,7 @@ http.interceptors.response.use(
       throw new ApiError(
         0,
         "network",
-        "Could not reach SpeakUp. Check your connection and try again.",
+        "Could not reach forooms. Check your connection and try again.",
       );
     }
 

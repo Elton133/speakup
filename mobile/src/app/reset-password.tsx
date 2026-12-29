@@ -17,7 +17,7 @@ const MIN_LENGTH = 12;
 export default function ResetPasswordScreen() {
   const insets = useSafeAreaInsets();
   const { resetPassword } = useAuth();
-  // Arrives on the deep link: speakup://reset-password?token=…
+  // Arrives on the deep link: forooms://reset-password?token=…
   const { token } = useLocalSearchParams<{ token?: string }>();
 
   const [password, setPassword] = useState("");
