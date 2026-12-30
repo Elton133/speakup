@@ -2,12 +2,31 @@ import { Schema, Types } from "mongoose";
 import { z } from "zod";
 
 /**
- * What a chat message (DMs and circles) can carry besides text: a photo, a
- * voice note, a short video or a sticker, plus tapback reactions.
+ * What a chat message (DMs, circles, foroom rooms) can carry besides text: a
+ * photo, a voice note, a short video, a GIF or a sticker, plus tapbacks.
+ *
+ * Stickers come four ways: the Forooms pack (an id the app draws), animated
+ * emoji (Google's Noto set), GIPHY stickers, and people's own (uploaded).
  */
 
 /** The sticker pack. The app draws them; the server only checks the id. */
 export const STICKER_IDS = [
+  "eye-ye",
+  "chop-life",
+  "no-wahala",
+  "god-dey",
+  "ebei",
+  "herh",
+  "omo",
+  "on-god",
+  "me-nso",
+  "how-far",
+  "make-we-go",
+  "yoo",
+  "ampa",
+  "ete-sen",
+  "wo-ho-ye-fe",
+  "me-do-wo",
   "chale",
   "ei",
   "akwaaba",
@@ -27,9 +46,11 @@ export const REACTIONS = ["❤️", "👍", "👎", "😂", "‼️", "❓"] as 
 
 export const messageMediaSchema = new Schema(
   {
-    kind: { type: String, enum: ["photo", "voice", "video", "sticker"], required: true },
+    kind: { type: String, enum: ["photo", "voice", "video", "sticker", "gif"], required: true },
     url: { type: String, default: null },
     sticker: { type: String, default: null },
+    /** Where a sticker or GIF came from: "pack" (by id), "emoji", "giphy", or "custom" (uploaded). */
+    source: { type: String, default: null },
     width: { type: Number, default: null },
     height: { type: Number, default: null },
     durationMs: { type: Number, default: null },
@@ -47,15 +68,31 @@ export const reactionSchema = new Schema(
 
 const VIDEO_MAX_MS = 3 * 60_000;
 
-const mediaInput = z.discriminatedUnion("kind", [
+/** GIPHY serves its files from these hosts only. */
+const GIPHY_HOST = /^https:\/\/(media[0-9]?|i)\.giphy\.com\//;
+/** Google's animated Noto emoji. */
+const EMOJI_HOST = /^https:\/\/fonts\.gstatic\.com\/s\/e\/notoemoji\//;
+export const isGiphyUrl = (url: string) => GIPHY_HOST.test(url);
+export const isEmojiUrl = (url: string) => EMOJI_HOST.test(url);
+
+const size = { width: z.number().int().positive().max(4000).nullable().optional(), height: z.number().int().positive().max(4000).nullable().optional() };
+const httpsUrl = z.url({ protocol: /^https$/ }).max(2048);
+
+const mediaInput = z.union([
   z.object({
     kind: z.enum(["photo", "voice", "video"]),
     url: z.string().url().max(2048),
-    width: z.number().int().positive().nullable().optional(),
-    height: z.number().int().positive().nullable().optional(),
+    ...size,
     durationMs: z.number().int().positive().max(5 * 60_000).nullable().optional(),
   }),
+  // The Forooms pack, by id.
   z.object({ kind: z.literal("sticker"), sticker: z.enum(STICKER_IDS) }),
+  // A sticker by its picture: animated emoji, GIPHY, or someone's own upload.
+  z
+    .object({ kind: z.literal("sticker"), source: z.enum(["emoji", "giphy", "custom"]), url: httpsUrl, ...size })
+    .refine((m) => (m.source === "emoji" ? isEmojiUrl(m.url) : m.source === "giphy" ? isGiphyUrl(m.url) : true), "That sticker isn't from a source Forooms supports."),
+  // A GIF from GIPHY.
+  z.object({ kind: z.literal("gif"), url: httpsUrl, ...size }).refine((m) => isGiphyUrl(m.url), "GIFs come from GIPHY."),
 ]);
 
 /** Text, a photo, voice note, video or sticker (or media with a caption). */
@@ -69,15 +106,37 @@ export const messageInput = z
 
 export type MessageInputMedia = z.infer<typeof messageInput>["media"];
 
-/** The uploaded file's URL, when the media has one (stickers don't). */
+/**
+ * The URL that must be one of our own uploads, if any: photos, voice notes,
+ * videos and people's own stickers. GIPHY and emoji links are checked against
+ * their hosts by the schema instead.
+ */
 export function mediaUrl(media: MessageInputMedia) {
-  return media && media.kind !== "sticker" ? media.url : null;
+  if (!media) return null;
+  if (media.kind === "gif") return null;
+  if (media.kind === "sticker") return "source" in media && media.source === "custom" ? media.url : null;
+  return media.url;
+}
+
+/** Pictures to screen like a photo: photos, and stickers people made themselves. */
+export function imagesToScreen(media: MessageInputMedia): string[] {
+  if (!media) return [];
+  if (media.kind === "photo") return [media.url];
+  if (media.kind === "sticker" && "source" in media && media.source === "custom") return [media.url];
+  return [];
 }
 
 export function savedMedia(media: MessageInputMedia) {
   if (!media) return null;
-  if (media.kind === "sticker") return { kind: "sticker" as const, url: null, sticker: media.sticker, width: null, height: null, durationMs: null };
-  return { kind: media.kind, url: media.url, sticker: null, width: media.width ?? null, height: media.height ?? null, durationMs: media.durationMs ?? null };
+  if (media.kind === "sticker" && "sticker" in media)
+    return { kind: "sticker" as const, url: null, sticker: media.sticker, source: "pack", width: null, height: null, durationMs: null };
+  // `sticker: "sticker"` is for apps from before picture stickers: they draw
+  // every sticker from its pack id and would crash on none; this way they
+  // show a small "sticker" tag instead. Newer apps draw the picture.
+  if (media.kind === "sticker" && "source" in media)
+    return { kind: "sticker" as const, url: media.url, sticker: "sticker", source: media.source, width: media.width ?? null, height: media.height ?? null, durationMs: null };
+  if (media.kind === "gif") return { kind: "gif" as const, url: media.url, sticker: null, source: "giphy", width: media.width ?? null, height: media.height ?? null, durationMs: null };
+  return { kind: media.kind, url: media.url, sticker: null, source: null, width: media.width ?? null, height: media.height ?? null, durationMs: media.durationMs ?? null };
 }
 
 export function mediaPreview(body: string, media: { kind: string } | null | undefined) {
@@ -89,6 +148,8 @@ export function mediaPreview(body: string, media: { kind: string } | null | unde
       return "🎬 Video";
     case "sticker":
       return "Sent a sticker";
+    case "gif":
+      return "Sent a GIF";
     default:
       return "🎤 Voice message";
   }

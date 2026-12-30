@@ -11,7 +11,7 @@ import type { PostMediaInput } from "@/api/types";
  * Contract: POST /media/uploads { purpose, contentType, bytes }
  *           → { uploadUrl, method: "PUT", headers, url, expiresAt }
  */
-export type UploadPurpose = "photo" | "avatar" | "cover" | "video" | "voice" | "audio";
+export type UploadPurpose = "photo" | "avatar" | "cover" | "video" | "voice" | "audio" | "sticker";
 
 /** Called with 0…1 as the file goes up. */
 export type OnProgress = (fraction: number) => void;

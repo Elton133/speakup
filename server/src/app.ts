@@ -21,6 +21,7 @@ import { dailyRouter } from "./modules/daily/routes.ts";
 import { invitesRouter } from "./modules/invites/routes.ts";
 import { kidsRouter } from "./modules/kids/routes.ts";
 import { liveRouter } from "./modules/live/routes.ts";
+import { stickersRouter } from "./modules/stickers/routes.ts";
 import { reportsRouter } from "./modules/reports/routes.ts";
 import { feedRouter } from "./modules/feed/routes.ts";
 import { safetyRouter } from "./modules/safety/routes.ts";
@@ -92,6 +93,7 @@ export function createApp() {
   app.use("/rooms", roomsRouter);
   // Live audio rooms (LiveKit). Not the same as /rooms, which are one-on-one chats.
   app.use("/live", liveRouter);
+  app.use("/stickers", stickersRouter);
   app.use("/metrics", metricsRouter);
   app.use("/team-inbox", teamInboxRouter);
   app.use("/official", officialRouter);

@@ -27,7 +27,7 @@ import {
 import { registerTarget } from "../reports/targets.ts";
 import { serializeForum, serializeForums, serializeMessages } from "./serialize.ts";
 import { deleteReplacedImage, isOwnImageUpload, isOwnMediaUrl } from "../media/routes.ts";
-import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, savedMedia, setReaction } from "../../lib/message-media.ts";
+import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, savedMedia, setReaction, imagesToScreen } from "../../lib/message-media.ts";
 
 /**
  * Forums: category → forum (made by people, led by moderators) → channels
@@ -707,7 +707,7 @@ forumsRouter.post(
       kind: "message",
       authorId: req.userId!,
       youthAudience: true,
-      imageUrls: input.media?.kind === "photo" ? [input.media.url] : [],
+      imageUrls: imagesToScreen(input.media),
     });
     const message = await ChannelMessageModel.create({
       forumId,

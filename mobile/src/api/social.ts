@@ -37,8 +37,13 @@ export type Room = {
 };
 
 export type MessageMedia =
-  | { kind: "photo" | "voice" | "video"; url: string; width: number | null; height: number | null; durationMs: number | null; sticker?: null }
-  | { kind: "sticker"; sticker: string; url?: null; width?: null; height?: null; durationMs?: null };
+  | { kind: "photo" | "voice" | "video"; url: string; width: number | null; height: number | null; durationMs: number | null; sticker?: null; source?: null }
+  /** The Forooms pack, drawn by the app from its id. */
+  | { kind: "sticker"; sticker: string; source?: "pack" | null; url?: null; width?: null; height?: null; durationMs?: null }
+  /** A sticker by its picture: animated emoji, GIPHY, or one someone made. */
+  | { kind: "sticker"; source: "emoji" | "giphy" | "custom"; url: string; width?: number | null; height?: number | null; sticker?: string | null; durationMs?: null }
+  /** A GIF from GIPHY. */
+  | { kind: "gif"; url: string; width?: number | null; height?: number | null; source?: "giphy" | null; sticker?: null; durationMs?: null };
 
 /** iMessage-style tapbacks; the server accepts only these. */
 export const TAPBACKS = ["❤️", "👍", "👎", "😂", "‼️", "❓"] as const;

@@ -15,7 +15,7 @@ import { UserModel, isMinor, publicUser } from "../../models/user.ts";
 import { CIRCLE_MAX, CircleMemberModel, CircleMessageModel, CircleModel, type CircleDoc } from "../../models/circle.ts";
 import { registerTarget } from "../reports/targets.ts";
 import { isOwnMediaUrl } from "../media/routes.ts";
-import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, savedMedia, setReaction } from "../../lib/message-media.ts";
+import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, savedMedia, setReaction, imagesToScreen } from "../../lib/message-media.ts";
 
 /**
  * Circles: small private groups with a chat.
@@ -558,7 +558,7 @@ circlesRouter.post(
       kind: "message",
       authorId: req.userId!,
       youthAudience: true,
-      imageUrls: media?.kind === "photo" ? [media.url] : [],
+      imageUrls: imagesToScreen(media),
     });
     const saved = savedMedia(media);
     const message = await CircleMessageModel.create({ circleId: id, authorId: req.userId, body, media: saved, status: check.status });

@@ -1,4 +1,4 @@
-import { ArrowDown01Icon, ArrowLeft01Icon, ArrowTurnBackwardIcon, Cancel01Icon, GlobeIcon, ArrowUp02Icon, Camera01Icon, Clock01Icon, Copy01Icon, Image01Icon, LockIcon, Mic01Icon, MoreHorizontalIcon, Share03Icon, SmileIcon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowLeft01Icon, ArrowTurnBackwardIcon, Cancel01Icon, GlobeIcon, ArrowUp02Icon, Camera01Icon, Clock01Icon, Copy01Icon, Image01Icon, StickerIcon, LockIcon, Mic01Icon, MoreHorizontalIcon, Share03Icon, SmileIcon } from "@hugeicons/core-free-icons";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { cardFor } from "@/theme/cards";
@@ -14,7 +14,9 @@ import type { ApiAuthor } from "@/api/types";
 import { TAPBACKS, type MessageMedia, type MessageReaction } from "@/api/social";
 import { MediaViewer } from "@/components/media-viewer";
 import { PhotoBubble, RecordingBar, VideoBubble, VoiceBubble, usePhotoSender, useVoiceRecorder } from "@/components/chat-media";
-import { Sticker, StickerSheet } from "@/components/stickers";
+import { StickerMedia, StickerSheet } from "@/components/stickers";
+import { useSaveSticker } from "@/api/stickers";
+import { errorText, useToast } from "@/components/toast";
 import { DRAWER_FILL, StageDrawer } from "@/components/stage-drawer";
 import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { goBack } from "@/lib/navigation";
@@ -292,8 +294,12 @@ function TapbackMenu({
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
+  const saveSticker = useSaveSticker();
+  const toast = useToast();
   if (!target) return null;
   const { line } = target;
+  // Stickers by picture (emoji, GIPHY, someone's own) can go in your tray.
+  const savable = line.media && (line.media.kind === "sticker" || line.media.kind === "gif") && line.media.url ? line.media : null;
   const current = line.reactions?.find((r) => r.mine)?.emoji ?? null;
   const top = Math.max(insets.top + 12, Math.min(target.y - 90, height - insets.bottom - 200));
   return (
@@ -341,6 +347,31 @@ function TapbackMenu({
             >
               <Icon icon={ArrowTurnBackwardIcon} size={17} color={pin.text} strokeWidth={1.8} />
               <Text style={styles.menuActionText}>Reply</Text>
+            </Pressable>
+          ) : null}
+          {savable ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => undefined);
+                saveSticker.mutate(
+                  {
+                    url: savable.url!,
+                    source: savable.kind === "gif" ? "giphy" : savable.source === "emoji" || savable.source === "giphy" ? savable.source : "custom",
+                    width: savable.width ?? null,
+                    height: savable.height ?? null,
+                  },
+                  {
+                    onSuccess: () => toast({ title: "Saved to your stickers", tone: "success" }),
+                    onError: (e) => toast({ title: "Couldn't save it", detail: errorText(e), tone: "error" }),
+                  },
+                );
+                onClose();
+              }}
+              style={({ pressed }) => [styles.menuAction, line.mine ? { alignSelf: "flex-end" } : { alignSelf: "flex-start" }, pressed && { opacity: 0.7 }]}
+            >
+              <Icon icon={StickerIcon} size={17} color={pin.text} strokeWidth={1.8} />
+              <Text style={styles.menuActionText}>Save sticker</Text>
             </Pressable>
           ) : null}
           {line.body ? (
@@ -480,7 +511,7 @@ export function Chat({
 
   const latest = lines.find((l) => !l.held);
   const peek = latest
-    ? `${latest.mine ? "You" : (latest.author?.displayName.split(" ")[0] ?? "Someone")}: ${latest.body || (latest.media?.kind === "photo" ? "📷 Photo" : latest.media?.kind === "video" ? "🎬 Video" : latest.media?.kind === "sticker" ? "Sent a sticker" : "🎤 Voice message")}`
+    ? `${latest.mine ? "You" : (latest.author?.displayName.split(" ")[0] ?? "Someone")}: ${latest.body || (latest.media?.kind === "photo" ? "📷 Photo" : latest.media?.kind === "video" ? "🎬 Video" : latest.media?.kind === "sticker" ? "Sent a sticker" : latest.media?.kind === "gif" ? "Sent a GIF" : "🎤 Voice message")}`
     : (stage?.hint ?? "");
   const messages = (
     <>
@@ -572,9 +603,9 @@ export function Chat({
                     {item.media?.kind === "photo" ? <PhotoBubble media={item.media} /> : null}
                     {item.media?.kind === "voice" ? <VoiceBubble media={item.media} mine={item.mine} /> : null}
                     {item.media?.kind === "video" ? <VideoBubble media={item.media} /> : null}
-                    {item.media?.kind === "sticker" ? (
+                    {item.media?.kind === "sticker" || item.media?.kind === "gif" ? (
                       <View style={styles.stickerWrap}>
-                        <Sticker id={item.media.sticker} size={124} />
+                        <StickerMedia media={item.media} size={130} />
                       </View>
                     ) : null}
                     {item.body ? (
@@ -710,9 +741,9 @@ export function Chat({
         <StickerSheet
           visible={stickers}
           onClose={() => setStickers(false)}
-          onPick={(sticker) => {
+          onPick={(media) => {
             setStickers(false);
-            onSendMedia({ kind: "sticker", sticker });
+            onSendMedia(media);
           }}
         />
       ) : null}
