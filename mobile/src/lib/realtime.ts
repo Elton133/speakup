@@ -110,3 +110,73 @@ export function useLiveChannel(forumId: string | undefined, channelId: string | 
 
   return { typing, live, notifyTyping };
 }
+
+/**
+ * Live updates for a DM ("dm:<roomId>") or circle ("circle:<circleId>"):
+ * new messages and tapbacks refresh the cached chat at once (the 8-second
+ * poll stays as a fallback), unsent messages disappear, and `typing` lists
+ * who's typing. `notifyTyping` sends at most one event every 3 seconds.
+ */
+export function useLiveChat(kind: "dm" | "circle", id: string | undefined, key: readonly unknown[], myName?: string) {
+  const client = useQueryClient();
+  const [typing, setTyping] = useState<string[]>([]);
+  const lastTyping = useRef(0);
+  const room = id ? `${kind}:${id}` : null;
+  const keyString = JSON.stringify(key);
+
+  useEffect(() => {
+    const s = getSocket();
+    if (!s || !room) return;
+    const queryKey = JSON.parse(keyString) as unknown[];
+    const events = kind === "dm" ? { message: "dm_message", deleted: "dm_message_deleted", reaction: "dm_reaction" } : { message: "circle_message", deleted: "circle_message_deleted", reaction: "circle_reaction" };
+    const join = () => s.emit("join", { room });
+    let refetch: ReturnType<typeof setTimeout> | null = null;
+    // A burst of messages or tapbacks becomes one refetch.
+    const refresh = () => {
+      if (refetch) clearTimeout(refetch);
+      refetch = setTimeout(() => void client.invalidateQueries({ queryKey }), 150);
+    };
+    const onMessage = (m: { author?: { displayName?: string } }) => {
+      refresh();
+      const name = m.author?.displayName;
+      setTyping((names) => (kind === "dm" ? [] : names.filter((n) => n !== name)));
+    };
+    const onDeleted = ({ id: messageId }: { id: string }) =>
+      client.setQueryData<{ pages: { messages: { id: string }[] }[]; pageParams: unknown[] }>(queryKey, (data) =>
+        data ? { ...data, pages: data.pages.map((p) => ({ ...p, messages: p.messages.filter((m) => m.id !== messageId) })) } : data,
+      );
+    let clear: ReturnType<typeof setTimeout> | null = null;
+    const onTyping = (payload: { room: string; names: string[] }) => {
+      if (payload.room !== room) return;
+      setTyping(payload.names.filter((n) => n !== myName));
+      if (clear) clearTimeout(clear);
+      clear = setTimeout(() => setTyping([]), 6000);
+    };
+
+    if (s.connected) join();
+    s.on("connect", join);
+    s.on(events.message, onMessage);
+    s.on(events.deleted, onDeleted);
+    s.on(events.reaction, refresh);
+    s.on("typing", onTyping);
+    return () => {
+      s.emit("leave", { room });
+      s.off("connect", join);
+      s.off(events.message, onMessage);
+      s.off(events.deleted, onDeleted);
+      s.off(events.reaction, refresh);
+      s.off("typing", onTyping);
+      if (clear) clearTimeout(clear);
+      if (refetch) clearTimeout(refetch);
+    };
+  }, [room, kind, keyString, client, myName]);
+
+  function notifyTyping() {
+    const s = getSocket();
+    if (!s || !room || Date.now() - lastTyping.current < 3000) return;
+    lastTyping.current = Date.now();
+    s.emit("typing", { room });
+  }
+
+  return { typing, notifyTyping };
+}

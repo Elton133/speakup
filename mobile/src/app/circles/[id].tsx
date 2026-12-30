@@ -9,9 +9,10 @@ import { Chat, SheetGrabber } from "@/components/chat";
 import { CircleInviteSheet } from "@/components/invite-friends-sheet";
 import { PeopleGrid, StageNudge, StagePrompt } from "@/components/stage-people";
 import { Icon } from "@/components/icon";
-import { useCircle, useCircleLink, useCircleMessages, useJoinPublicCircle, useReactCircleMessage, useRespondToCircle, useSendCircleMessage, type Circle } from "@/api/social";
+import { sk, useCircle, useCircleLink, useDeleteCircleMessage, useCircleMessages, useJoinPublicCircle, useReactCircleMessage, useRespondToCircle, useSendCircleMessage, type Circle } from "@/api/social";
 import { errorText } from "@/components/toast";
 import { goBack } from "@/lib/navigation";
+import { useLiveChat } from "@/lib/realtime";
 import { pin } from "@/theme/pin";
 import { ArtShareSheet, CircleArtCard, circleLink } from "@/components/art-share";
 
@@ -27,6 +28,9 @@ export default function CircleScreen() {
   const messages = useCircleMessages(id, member);
   const send = useSendCircleMessage(id);
   const react = useReactCircleMessage(id);
+  const remove = useDeleteCircleMessage(id);
+  const live = useLiveChat("circle", member ? id : undefined, sk.circleMessages(id), user?.displayName);
+  const runs = circle.data?.viewerRole === "owner" || circle.data?.viewerRole === "admin";
   const join = useJoinPublicCircle(id);
   const respond = useRespondToCircle();
   const [note, setNote] = useState<string | null>(null);
@@ -41,8 +45,9 @@ export default function CircleScreen() {
         mine: m.author.id === user?.id,
         author: m.author,
         held: m.held,
+        canDelete: m.author.id === user?.id ? ("unsend" as const) : runs ? ("delete" as const) : (false as const),
       })),
-    [messages.data, user?.id],
+    [messages.data, user?.id, runs],
   );
   const c = circle.data;
   const handlers = {
@@ -112,7 +117,9 @@ export default function CircleScreen() {
         showNames
         sending={send.isPending}
         placeholder={`Message ${c?.name ?? ""}`}
-        note={note}
+        note={live.typing.length ? typingLabel(live.typing) : note}
+        onTyping={member ? live.notifyTyping : undefined}
+        onDelete={(line) => remove.mutate(line.id, { onError: (err) => setNote(errorText(err)) })}
         onEndReached={() => messages.hasNextPage && !messages.isFetchingNextPage && messages.fetchNextPage()}
         onSend={(body) => send.mutate(body, handlers)}
         onSendMedia={(media) => send.mutate({ media }, handlers)}
@@ -191,6 +198,13 @@ function CircleTop({
       </Pressable>
     </View>
   );
+}
+
+function typingLabel(names: string[]) {
+  const firsts = names.map((n) => n.split(" ")[0]);
+  if (firsts.length === 1) return `${firsts[0]} is typing…`;
+  if (firsts.length === 2) return `${firsts[0]} and ${firsts[1]} are typing…`;
+  return "several people are typing…";
 }
 
 const styles = StyleSheet.create({

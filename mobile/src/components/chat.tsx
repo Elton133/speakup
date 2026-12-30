@@ -1,10 +1,10 @@
-import { ArrowDown01Icon, ArrowLeft01Icon, ArrowTurnBackwardIcon, Cancel01Icon, GlobeIcon, ArrowUp02Icon, Camera01Icon, Clock01Icon, Copy01Icon, Image01Icon, StickerIcon, LockIcon, Mic01Icon, MoreHorizontalIcon, Share03Icon, SmileIcon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowLeft01Icon, ArrowTurnBackwardIcon, Cancel01Icon, GlobeIcon, ArrowUp02Icon, Camera01Icon, Clock01Icon, Copy01Icon, Delete02Icon, Image01Icon, StickerIcon, LockIcon, Mic01Icon, MoreHorizontalIcon, Share03Icon, SmileIcon } from "@hugeicons/core-free-icons";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { cardFor } from "@/theme/cards";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn, ZoomOut, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
@@ -38,6 +38,8 @@ export type ChatLine = {
   held?: boolean;
   /** The message this one answers (rooms). */
   replyTo?: { authorName: string; body: string } | null;
+  /** You may remove it: "unsend" for your own, "delete" when you run the place. */
+  canDelete?: "unsend" | "delete" | false;
 };
 
 /* ------------------------------------------------------------ header ---- */
@@ -285,11 +287,13 @@ function TapbackMenu({
   onClose,
   onReact,
   onReply,
+  onDelete,
 }: {
   target: { line: ChatLine; y: number } | null;
   onClose: () => void;
   onReact?: (line: ChatLine, emoji: string | null) => void;
   onReply?: (line: ChatLine) => void;
+  onDelete?: (line: ChatLine) => void;
 }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -374,6 +378,23 @@ function TapbackMenu({
               <Text style={styles.menuActionText}>Save sticker</Text>
             </Pressable>
           ) : null}
+          {onDelete && line.canDelete && !line.held ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                onClose();
+                const unsend = line.canDelete === "unsend";
+                Alert.alert(unsend ? "Unsend this message?" : "Delete this message?", unsend ? "It disappears for everyone in the chat." : "It's removed for everyone in the circle.", [
+                  { text: "Cancel", style: "cancel" },
+                  { text: unsend ? "Unsend" : "Delete", style: "destructive", onPress: () => onDelete(line) },
+                ]);
+              }}
+              style={({ pressed }) => [styles.menuAction, line.mine ? { alignSelf: "flex-end" } : { alignSelf: "flex-start" }, pressed && { opacity: 0.7 }]}
+            >
+              <Icon icon={Delete02Icon} size={17} color="#FF6B6B" strokeWidth={1.8} />
+              <Text style={[styles.menuActionText, { color: "#FF6B6B" }]}>{line.canDelete === "unsend" ? "Unsend" : "Delete"}</Text>
+            </Pressable>
+          ) : null}
           {line.body ? (
             <Pressable
               accessibilityRole="button"
@@ -423,6 +444,7 @@ export function Chat({
   replyingTo,
   onCancelReply,
   onTyping,
+  onDelete,
   backgroundSeed,
 }: {
   lines: ChatLine[];
@@ -458,6 +480,8 @@ export function Chat({
   onCancelReply?: () => void;
   /** Called as you type (for "… is typing"). */
   onTyping?: () => void;
+  /** Unsend or delete a message (lines say which with `canDelete`). */
+  onDelete?: (line: ChatLine) => void;
   /** Picks this chat's background card (e.g. the conversation's id), so each chat keeps its own. */
   backgroundSeed?: string;
 }) {
@@ -736,7 +760,7 @@ export function Chat({
   );
   const overlays = (
     <>
-      <TapbackMenu target={pressed} onClose={() => setPressed(null)} onReact={onReact} onReply={onReply} />
+      <TapbackMenu target={pressed} onClose={() => setPressed(null)} onReact={onReact} onReply={onReply} onDelete={onDelete} />
       {onSendMedia ? (
         <StickerSheet
           visible={stickers}
