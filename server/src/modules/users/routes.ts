@@ -7,6 +7,7 @@ import { z } from "zod";
 import { handler } from "../../lib/async-handler.ts";
 import { optionalAuth, requireAuth } from "../../middleware/auth.ts";
 import { POST_CARDS } from "../../models/post.ts";
+import { teamAccount } from "../../lib/welcome.ts";
 import { UserModel, isMinor, privateUser, publicUser } from "../../models/user.ts";
 import { PostModel } from "../../models/post.ts";
 import { FollowModel } from "../../models/follow.ts";
@@ -258,6 +259,12 @@ usersRouter.get(
       .filter((u): u is NonNullable<typeof u> => Boolean(u) && (!me || isMinor(me) === isMinor(u!)))
       .slice(0, 8)
       .map((u) => ({ ...publicUser(u), followedByYourFollows: mutualCount.get(String(u._id)) ?? 0 }));
+    // The official account leads the list until you follow it.
+    const team = await teamAccount();
+    if (!exclude.some((id) => String(id) === String(team._id))) {
+      people.unshift({ ...publicUser(team), followedByYourFollows: 0 });
+      people.splice(8);
+    }
     // Followers and friends (mutual follows) for each card in Make friends.
     const ids = people.map((p) => new Types.ObjectId(p.id));
     const [followerRows, followRows] = await Promise.all([

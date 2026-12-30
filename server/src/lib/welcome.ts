@@ -1,8 +1,26 @@
 import { RoomMessageModel, RoomModel } from "../models/room.ts";
-import { UserModel, ageGroupOf, type UserDoc } from "../models/user.ts";
+import { TEAM_EMAIL, UserModel, ageGroupOf, type UserDoc } from "../models/user.ts";
+import { FollowModel } from "../models/follow.ts";
 import { logger } from "./logger.ts";
+import { env } from "../config/env.ts";
 
-export const TEAM_EMAIL = "team@forooms.invalid";
+export { TEAM_EMAIL };
+
+const OFFICIAL_BIO = "the official forooms account ✨ news, today's questions and the best conversations on forooms. a speakup product. say hi any time.";
+const SITE = env.WEB_URL.includes("localhost") ? "https://www.forooms.co" : env.WEB_URL.replace(/\/$/, "");
+
+/** How the official account presents itself. Filled in when empty; edits made in the app are kept. */
+const OFFICIAL_PROFILE = {
+  displayName: "Forooms",
+  bio: OFFICIAL_BIO,
+  pronouns: "we/us",
+  location: "Accra, Ghana",
+  link: "https://www.forooms.co",
+  vibe: "✨",
+  profileCard: "aurora",
+  avatarColor: "#EC5800",
+  avatarUrl: `${SITE}/icon.png`,
+} as const;
 
 /**
  * The Forooms team account that says hello. Made the first time it's needed.
@@ -11,15 +29,32 @@ export const TEAM_EMAIL = "team@forooms.invalid";
  */
 export async function teamAccount() {
   const existing = await UserModel.findOne({ email: TEAM_EMAIL });
-  if (existing) return existing;
+  if (existing) {
+    // It's a public account now: findable in search, with its profile filled in.
+    let changed = false;
+    if (!existing.isDiscoverable) {
+      existing.isDiscoverable = true;
+      changed = true;
+    }
+    if (!existing.bio || existing.bio === "The team behind Forooms. Reply any time.") {
+      existing.bio = OFFICIAL_BIO;
+      changed = true;
+    }
+    for (const key of ["pronouns", "location", "link", "vibe", "profileCard", "avatarUrl"] as const) {
+      if (!existing[key]) {
+        existing.set(key, OFFICIAL_PROFILE[key]);
+        changed = true;
+      }
+    }
+    if (changed) await existing.save();
+    return existing;
+  }
   return UserModel.create({
     handle: "forooms",
     handleDisplay: "forooms",
-    displayName: "Forooms",
+    ...OFFICIAL_PROFILE,
     email: TEAM_EMAIL,
-    bio: "The team behind Forooms. Reply any time.",
-    avatarColor: "#EC5800",
-    isDiscoverable: false,
+    isDiscoverable: true,
     onboardedAt: new Date(),
   });
 }
@@ -39,6 +74,16 @@ function welcomeText(user: UserDoc) {
  * must never fail the sign-up. Not sent to children's accounts.
  */
 export async function welcomeNewMember(user: UserDoc) {
+  // Everyone follows the official account from day one (they can unfollow).
+  void teamAccount()
+    .then((team) =>
+      FollowModel.updateOne(
+        { followerId: user._id, followeeId: team._id },
+        { $setOnInsert: { followerId: user._id, followeeId: team._id } },
+        { upsert: true },
+      ),
+    )
+    .catch(() => undefined);
   try {
     if (ageGroupOf(user) === "kids") return;
     const team = await teamAccount();

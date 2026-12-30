@@ -14,6 +14,8 @@ export type ApiAuthor = {
   bio: string;
   avatarUrl: string | null;
   avatarColor: string;
+  /** The official @forooms account. */
+  official?: boolean;
 };
 
 export type PostKind = "thought" | "question" | "prayer" | "testimony" | "poll" | "voice";

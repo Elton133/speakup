@@ -9,6 +9,8 @@ import { teamAccount } from "../../lib/welcome.ts";
 import { requireAuth } from "../../middleware/auth.ts";
 import { RoomMessageModel, RoomModel } from "../../models/room.ts";
 import { UserModel, publicUser } from "../../models/user.ts";
+import { FollowModel } from "../../models/follow.ts";
+import { POST_CARDS, PostModel } from "../../models/post.ts";
 
 /**
  * The team inbox: conversations with the official @forooms account (the
@@ -123,5 +125,64 @@ teamInboxRouter.post(
     emitTo(`dm:${room._id}`, "dm_message", { id: String(message._id), roomId: String(room._id), authorId: String(team._id), body, createdAt: now.toISOString(), held: false });
     void notify({ userId: memberId, type: "room_message", actorId: String(team._id), channelId: room._id });
     res.status(201).json({ message: { id: String(message._id), body, fromTeam: true, held: false, createdAt: now.toISOString() } });
+  }),
+);
+
+/* ------------------------------------------------------------ official ---- */
+
+/**
+ * The official @forooms account, run by staff:
+ *
+ *   GET  /official                 → { account, followers, posts }
+ *   POST /official/posts { body, topic?, card?, kind?, pollOptions? } → { post }
+ */
+export const officialRouter = Router();
+
+officialRouter.get(
+  "/",
+  requireAuth,
+  handler(async (req, res) => {
+    await requireStaff(req);
+    const team = await teamAccount();
+    const [followers, posts] = await Promise.all([
+      FollowModel.countDocuments({ followeeId: team._id }),
+      PostModel.find({ authorId: team._id, parentId: null, deletedAt: null }).sort({ _id: -1 }).limit(20).select("body topic createdAt likeCount replyCount").lean(),
+    ]);
+    res.json({
+      account: publicUser(team),
+      followers,
+      posts: posts.map((p) => ({ id: String(p._id), body: p.body, topic: p.topic ?? null, createdAt: p.createdAt.toISOString(), likes: p.likeCount ?? 0, replies: p.replyCount ?? 0 })),
+    });
+  }),
+);
+
+officialRouter.post(
+  "/posts",
+  requireAuth,
+  handler(async (req, res) => {
+    await requireStaff(req);
+    const input = z
+      .object({
+        body: z.string().trim().min(1).max(600),
+        topic: z.string().trim().max(40).nullish(),
+        card: z.enum(POST_CARDS).nullish(),
+        kind: z.enum(["thought", "question", "poll"]).default("thought"),
+        pollOptions: z.array(z.string().trim().min(1).max(80)).min(2).max(4).optional(),
+      })
+      .refine((v) => v.kind !== "poll" || (v.pollOptions?.length ?? 0) >= 2, { message: "A poll needs at least two options.", path: ["pollOptions"] })
+      .parse(req.body);
+    const team = await teamAccount();
+    const post = await PostModel.create({
+      status: "live",
+      authorId: team._id,
+      isAnonymous: false,
+      kind: input.kind,
+      body: input.body,
+      topic: input.topic ?? null,
+      card: input.card ?? null,
+      media: [],
+      poll: input.kind === "poll" && input.pollOptions ? { options: input.pollOptions.map((text) => ({ text, votes: 0 })), endsAt: null } : undefined,
+    });
+    res.status(201).json({ post: { id: String(post._id), body: post.body } });
   }),
 );

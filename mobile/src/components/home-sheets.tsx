@@ -558,8 +558,6 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderCurve: "continuous",
     overflow: "hidden",
-    borderWidth: 2,
-    borderColor: pin.text,
   },
   shareCardBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, marginHorizontal: 20, marginBottom: 18, borderRadius: 26, backgroundColor: "#EC5800" },
   shareCardText: { color: "#FFFFFF", fontSize: 17, fontFamily: "TitanOne", lineHeight: 22 },

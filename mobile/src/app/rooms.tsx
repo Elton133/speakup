@@ -1,5 +1,4 @@
-import { ArrowLeft01Icon, BubbleChatAddIcon, Cancel01Icon, Link01Icon, MailAccount01Icon, Search01Icon } from "@hugeicons/core-free-icons";
-import * as Haptics from "expo-haptics";
+import { ArrowLeft01Icon, BubbleChatAddIcon, Link01Icon, MailAccount01Icon } from "@hugeicons/core-free-icons";
 import { router, type Href } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, Share, StyleSheet, TextInput, View } from "react-native";
@@ -15,8 +14,9 @@ import { useCircles, useOpenRoom, useRooms } from "@/api/social";
 import { useSearch } from "@/api/search";
 import { relativeTime } from "@/lib/format";
 import { pin } from "@/theme/pin";
+import { SegmentSearch } from "@/components/segment-search";
 import { usePullRefresh } from "@/hooks/use-pull-refresh";
-import { field, fieldBox, fieldInput } from "@/theme/field";
+import { fieldBox, fieldInput } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
@@ -112,51 +112,20 @@ export default function MessagesScreen() {
       </View>
 
       <View style={styles.filters}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Search chats"
-          onPress={() => {
-            setSearching((s) => !s);
-            setNeedle("");
-          }}
-          style={styles.searchButton}
-        >
-          <Icon icon={searching ? Cancel01Icon : Search01Icon} size={22} color={pin.text} strokeWidth={1.8} />
-        </Pressable>
-        {searching ? (
-          <TextInput
-            autoFocus
-            value={needle}
-            onChangeText={setNeedle}
-            placeholder="Search chats"
-            placeholderTextColor={pin.muted}
-            keyboardAppearance="dark"
-            selectionColor={ORANGE}
-            style={styles.searchInput}
-          />
-        ) : (
-          <View style={styles.segment} accessibilityRole="tablist">
-            {(["all", "dms"] as const).map((f) => {
-              const on = filter === f;
-              return (
-                <Pressable
-                  key={f}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => {
-                    Haptics.selectionAsync().catch(() => undefined);
-                    setFilter(f);
-                  }}
-                  style={[styles.segmentItem, on && styles.segmentOn]}
-                >
-                  <Text style={[styles.segmentLabel, !on && { color: pin.muted }]}>
-                    {f === "all" ? "all" : `DMs${dms.length ? ` ${dms.length}` : ""}`}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
+        <SegmentSearch
+          stretch
+          options={[
+            { key: "all", label: "all" },
+            { key: "dms", label: `dms${dms.length ? ` ${dms.length}` : ""}` },
+          ]}
+          value={filter}
+          onChange={setFilter}
+          searching={searching}
+          onSearching={setSearching}
+          query={needle}
+          onQuery={setNeedle}
+          placeholder="search chats"
+        />
       </View>
 
       <FlatList
@@ -308,13 +277,7 @@ const styles = StyleSheet.create({
   requests: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   badge: { position: "absolute", top: 4, right: 2, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: ORANGE, alignItems: "center", justifyContent: "center" },
   badgeText: { color: "#FFFFFF", fontSize: 11, fontWeight: "700" },
-  filters: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
-  searchButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  searchInput: { ...field, flex: 1 },
-  segment: { flex: 1, flexDirection: "row", height: 44, padding: 4, borderRadius: 22, backgroundColor: "#121212" },
-  segmentItem: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 18 },
-  segmentOn: { backgroundColor: "#262626" },
-  segmentLabel: { color: pin.text, fontSize: 15, fontWeight: "700" },
+  filters: { paddingBottom: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingRight: 16, paddingVertical: 10 },
   unreadSlot: { width: 18, alignItems: "center" },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: ORANGE },

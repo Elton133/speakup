@@ -2,7 +2,7 @@ import { ArrowDown01Icon, GlobeIcon, LockIcon, MoreHorizontalIcon, Share03Icon }
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { useAuth } from "@/auth/auth-context";
 import { Chat, SheetGrabber } from "@/components/chat";
@@ -13,15 +13,9 @@ import { useCircle, useCircleLink, useCircleMessages, useJoinPublicCircle, useRe
 import { errorText } from "@/components/toast";
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
+import { ArtShareSheet, CircleArtCard, circleLink } from "@/components/art-share";
 
-const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
 
-/** Shares the circle's invite link. */
-function shareCircle(circle: Circle | undefined, code: string | undefined) {
-  if (!circle || !code) return;
-  const url = `${WEB}/c/${code}`;
-  Share.share({ message: `Join my circle “${circle.name}” on forooms: ${url}`, url }).catch(() => undefined);
-}
 
 /** A circle's group chat. */
 export default function CircleScreen() {
@@ -62,6 +56,7 @@ export default function CircleScreen() {
   // Anyone in a public circle can bring friends in; a private one is up to its owner and admins.
   const canInvite = canRun || (member && c?.visibility === "public");
   const [inviting, setInviting] = useState(false);
+  const [sharingCircle, setSharingCircle] = useState(false);
   const [noteDismissed, setNoteDismissed] = useState(false);
   const members = (c?.members ?? []).filter((m) => m.status === "active");
   const me = members.find((m) => m.id === user?.id);
@@ -90,7 +85,7 @@ export default function CircleScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.sheet }}>
-      <CircleTop circle={c} fallbackName={name} onShare={member ? () => shareCircle(c, link.data) : undefined} onMore={openSettings} />
+      <CircleTop circle={c} fallbackName={name} onShare={member && link.data ? () => setSharingCircle(true) : undefined} onMore={openSettings} />
       {/* The main screen is the circle's people; the chat lives in the drawer. */}
       <ScrollView contentContainerStyle={styles.stage}>
         {canRun && !noteDismissed && c && !c.description && openSettings ? (
@@ -124,6 +119,16 @@ export default function CircleScreen() {
         onReact={(line, emoji) => react.mutate({ messageId: line.id, emoji })}
       />
       <CircleInviteSheet circle={c} visible={inviting} onClose={() => setInviting(false)} />
+      {c && link.data ? (
+        <ArtShareSheet
+          visible={sharingCircle}
+          onClose={() => setSharingCircle(false)}
+          title="invite to the circle"
+          card={<CircleArtCard circle={{ ...c, members: members }} code={link.data} />}
+          link={circleLink(link.data)}
+          message={`Join my circle “${c.name}” on forooms`}
+        />
+      ) : null}
     </View>
   );
 }

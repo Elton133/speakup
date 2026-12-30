@@ -4,13 +4,14 @@ import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { PinAvatar } from "@/components/pin-ui";
 import { ChoiceRow } from "@/components/choice-row";
 import { CircleInviteSheet } from "@/components/invite-friends-sheet";
+import { ArtShareSheet, CircleArtCard, circleLink } from "@/components/art-share";
 import { cardFor } from "@/theme/cards";
 import { errorText, useToast } from "@/components/toast";
 import { useAuth } from "@/auth/auth-context";
@@ -55,6 +56,7 @@ export default function CircleSettingsScreen() {
   const [name, setName] = useState<string | null>(null);
   const [about, setAbout] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
+  const [sharingCard, setSharingCard] = useState(false);
 
   if (!c) return <View style={{ flex: 1, backgroundColor: pin.sheet }} />;
 
@@ -244,7 +246,7 @@ export default function CircleSettingsScreen() {
               icon={Share03Icon}
               label="share"
               disabled={!url}
-              onPress={() => Share.share({ message: `Join my circle “${c.name}” on forooms: ${url}`, url }).catch(() => undefined)}
+              onPress={() => setSharingCard(true)}
             />
             {staff ? (
               <LinkAction
@@ -313,6 +315,16 @@ export default function CircleSettingsScreen() {
         </Pressable>
       </View>
       <CircleInviteSheet circle={c} visible={inviting} onClose={() => setInviting(false)} />
+      {link.data ? (
+        <ArtShareSheet
+          visible={sharingCard}
+          onClose={() => setSharingCard(false)}
+          title="invite to the circle"
+          card={<CircleArtCard circle={{ ...c, members: members }} code={link.data} />}
+          link={circleLink(link.data)}
+          message={`Join my circle “${c.name}” on forooms`}
+        />
+      ) : null}
     </ScrollView>
   );
 }

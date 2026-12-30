@@ -65,12 +65,12 @@ import {
   useReplies,
   useToggleLike,
   useToggleSave,
-  useVote,
 } from "@/api/posts";
 import type { ApiPost } from "@/api/types";
 import { useHiddenPosts } from "@/api/feedback";
 import { formatCount, relativeTime } from "@/lib/format";
 import { pin } from "@/theme/pin";
+import { PollView } from "@/components/poll-view";
 import { CardBackdrop } from "@/components/card-backdrop";
 import { cardFor } from "@/theme/cards";
 
@@ -533,48 +533,6 @@ function GlassButton({
   );
 }
 
-function Poll({ post }: { post: ApiPost }) {
-  const vote = useVote();
-  const poll = post.poll!;
-  const voted = post.viewer?.votedOptionId ?? null;
-  const total = poll.options.reduce((sum, o) => sum + o.votes, 0);
-  return (
-    <View style={{ gap: 8 }}>
-      {poll.options.map((option) => {
-        const share = total ? Math.round((option.votes / total) * 100) : 0;
-        const mine = voted === option.id;
-        return (
-          <Pressable
-            key={option.id}
-            accessibilityRole="button"
-            accessibilityState={{ selected: mine, disabled: Boolean(voted) }}
-            disabled={Boolean(voted) || vote.isPending}
-            onPress={() => {
-              Haptics.selectionAsync();
-              vote.mutate({ postId: post.id, optionId: option.id });
-            }}
-            style={styles.pollOption}
-          >
-            {voted ? (
-              <View
-                style={[
-                  styles.pollFill,
-                  { width: `${share}%`, backgroundColor: mine ? ORANGE : pin.fill },
-                ]}
-              />
-            ) : null}
-            <Text style={styles.pollText}>{option.text}</Text>
-            {voted ? <Text style={styles.pollText}>{share}%</Text> : null}
-          </Pressable>
-        );
-      })}
-      <Text style={styles.muted}>
-        {formatCount(total)} {total === 1 ? "vote" : "votes"}
-      </Text>
-    </View>
-  );
-}
-
 /* -------------------------------------------------------------- screen ---- */
 
 export default function PostScreen() {
@@ -773,7 +731,7 @@ export default function PostScreen() {
             </Text>
           ) : null}
 
-          {p.poll ? <Poll post={p} /> : null}
+          {p.poll ? <PollView post={p} /> : null}
 
           <Pressable accessibilityRole="button" onPress={() => setCommenting(true)}>
             {firstReply ? (
