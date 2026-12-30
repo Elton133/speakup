@@ -11,6 +11,7 @@ import { ForumMark } from "@/components/forum-art";
 import { UnionCircleIcon } from "@/components/custom-icons";
 import { PostActionsSheet } from "@/components/home-sheets";
 import { Icon } from "@/components/icon";
+import { OfficialBadge } from "@/components/official-badge";
 import { PinGrid } from "@/components/pin-grid";
 import { PinAvatar } from "@/components/pin-ui";
 import { EmptyState, ListState } from "@/components/screen-state";
@@ -365,9 +366,12 @@ function PeopleRows({ people, onOpen }: { people: SearchPerson[]; onOpen?: () =>
         >
           <PinAvatar name={person.displayName} color={person.avatarColor} url={person.avatarUrl} size={46} />
           <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={styles.rowName}>
-              {person.displayName}
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+              <Text numberOfLines={1} style={[styles.rowName, { flexShrink: 1 }]}>
+                {person.displayName}
+              </Text>
+              {person.official ? <OfficialBadge size={15} /> : null}
+            </View>
             <Text numberOfLines={1} style={styles.rowMeta}>
               @{person.handle}
               {person.bio ? ` · ${person.bio}` : ""}

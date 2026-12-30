@@ -16,6 +16,7 @@ import { AppText as Text } from "@/components/app-text";
 import { CreatorBadge } from "@/components/creator-badge";
 import { CraftChip, FeaturedThumb } from "@/components/creators-rail";
 import { Icon } from "@/components/icon";
+import { OfficialBadge } from "@/components/official-badge";
 import { OrangeGradient } from "@/components/orange-gradient";
 import { PinGrid } from "@/components/pin-grid";
 import { FillButton, HeaderIcon, PinAvatar, PinHeader } from "@/components/pin-ui";
@@ -175,6 +176,7 @@ export default function ProfileScreen() {
               {person.displayName}
             </Text>
             {creator?.verified ? <CreatorBadge size={20} /> : null}
+            {person.official ? <OfficialBadge size={22} /> : null}
           </View>
           <Text numberOfLines={1} style={styles.handle}>
             @{person.handle}

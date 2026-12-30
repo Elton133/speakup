@@ -36,6 +36,7 @@ import { PressableScale } from "@/components/pressable-scale";
 import { useTabBarScroll } from "@/components/tab-bar-scroll";
 import type { ApiMedia, ApiPost, PostKind } from "@/api/types";
 import { DwellTracker } from "@/api/events";
+import { PollPreview } from "@/components/poll-view";
 import { pin, pinRadius } from "@/theme/pin";
 import { CardBackdrop } from "@/components/card-backdrop";
 import { cardFor } from "@/theme/cards";
@@ -254,17 +255,7 @@ function TextTile({
       >
         {text}
       </Text>
-      {post.poll && first ? (
-        <View style={{ gap: 6 }}>
-          {post.poll.options.map((option) => (
-            <View key={option.id} style={[styles.pollOption, { borderColor: color.fg }]}>
-              <Text numberOfLines={1} style={{ color: color.fg, fontSize: 12, fontWeight: "600" }}>
-                {option.text}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      {post.poll && first ? <PollPreview post={post} color={color.fg} /> : null}
       {post.scripture && first ? (
         <Text style={[styles.tileMeta, styles.serif, { color: color.fg }]}>{post.scripture}</Text>
       ) : null}

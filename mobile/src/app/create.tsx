@@ -68,6 +68,11 @@ const MAX_LENGTH = 1200;
 const CARD_BREAK = "\n---\n";
 
 const formats = ["Thought", "Question", "Poll", "Voice"] as const;
+
+/** When a poll that runs `days` from now closes; null keeps it open. */
+function pollEndsIn(days: number) {
+  return days ? new Date(Date.now() + days * 86_400_000).toISOString() : null;
+}
 type Format = (typeof formats)[number];
 type Audience = "Everyone" | "People you follow" | "People you mention";
 
@@ -177,6 +182,8 @@ export default function CreateScreen() {
   const [scripture, setScripture] = useState<(typeof scriptures)[number] | null>(null);
   const [audience, setAudience] = useState<Audience>("Everyone");
   const [pollOptions, setPollOptions] = useState(["", ""]);
+  // How long the poll runs, in days; 0 keeps it open.
+  const [pollDays, setPollDays] = useState(1);
 
   // The card the post will wear. One is picked at random; the person can
   // choose another below the canvas, and the post keeps whichever it is, so
@@ -346,7 +353,9 @@ export default function CreateScreen() {
         scripture: topic === FAITH_TOPIC ? (scripture?.reference ?? null) : null,
         isAnonymous: anonymous,
         replyAudience: AUDIENCE_VALUE[audience],
-        ...(format === "Poll" ? { pollOptions: options } : {}),
+        ...(format === "Poll"
+          ? { pollOptions: options, pollEndsAt: pollEndsIn(pollDays) }
+          : {}),
         card: tile.id,
       },
       {
@@ -490,6 +499,9 @@ export default function CreateScreen() {
                       if (error) setError(null);
                     }}
                     onPollAdd={() => setPollOptions((items) => [...items, ""])}
+                    onPollRemove={(at) => setPollOptions((items) => items.filter((_, i) => i !== at))}
+                    pollDays={pollDays}
+                    onPollDays={setPollDays}
                     photo={index === 0 ? photo : null}
                     onRemovePhoto={() => setPhoto(null)}
                     scripture={index === cards.length - 1 ? (scripture?.reference ?? null) : null}
@@ -716,6 +728,9 @@ function CanvasCard({
   pollOptions,
   onPollChange,
   onPollAdd,
+  onPollRemove,
+  pollDays,
+  onPollDays,
   photo,
   onRemovePhoto,
   scripture,
@@ -739,6 +754,9 @@ function CanvasCard({
   pollOptions: string[] | null;
   onPollChange: (index: number, value: string) => void;
   onPollAdd: () => void;
+  onPollRemove: (index: number) => void;
+  pollDays: number;
+  onPollDays: (days: number) => void;
   photo: string | null;
   onRemovePhoto: () => void;
   scripture: string | null;
@@ -821,31 +839,72 @@ function CanvasCard({
           style={styles.pollWrap}
         >
           {pollOptions.map((option, at) => (
-            <TextInput
-              key={at}
-              value={option}
-              onChangeText={(next) => onPollChange(at, next)}
-              placeholder={`Option ${at + 1}`}
-              accessibilityLabel={`Poll option ${at + 1}`}
-              autoCapitalize="sentences"
-              returnKeyType="next"
-              placeholderTextColor={`${color.fg}80`}
-              keyboardAppearance="dark"
-              selectionColor={color.fg}
-              style={[styles.pollInput, { color: color.fg, backgroundColor: soft }]}
-            />
+            <Animated.View key={at} entering={reduced ? undefined : FadeInDown.duration(220)} style={styles.pollRow}>
+              <View style={styles.pollLetter}>
+                <Text maxFontSizeMultiplier={1} style={styles.pollLetterText}>
+                  {"ABCD"[at]}
+                </Text>
+              </View>
+              <TextInput
+                value={option}
+                onChangeText={(next) => onPollChange(at, next)}
+                placeholder={`option ${at + 1}`}
+                accessibilityLabel={`Poll option ${at + 1}`}
+                autoCapitalize="sentences"
+                returnKeyType="next"
+                maxLength={80}
+                placeholderTextColor="rgba(255,255,255,0.55)"
+                keyboardAppearance="dark"
+                selectionColor="#FFFFFF"
+                style={styles.pollInput}
+              />
+              {pollOptions.length > 2 ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Remove option ${at + 1}`} hitSlop={8} onPress={() => onPollRemove(at)}>
+                  <Icon icon={Cancel01Icon} size={16} color="#FFFFFF" strokeWidth={2.2} />
+                </Pressable>
+              ) : null}
+            </Animated.View>
           ))}
-          {pollOptions.length < 4 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add option"
-              onPress={onPollAdd}
-              hitSlop={6}
-              style={({ pressed }) => [styles.pollAdd, pressed && { opacity: 0.6 }]}
-            >
-              <Text style={[styles.pollAddLabel, { color: color.fg }]}>+ Add option</Text>
-            </Pressable>
-          ) : null}
+          <View style={styles.pollTools}>
+            {pollOptions.length < 4 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add option"
+                onPress={onPollAdd}
+                hitSlop={6}
+                style={({ pressed }) => [styles.pollAdd, pressed && { opacity: 0.7 }]}
+              >
+                <Text style={styles.pollAddLabel}>+ add option</Text>
+              </Pressable>
+            ) : (
+              <View />
+            )}
+          </View>
+          <Text style={styles.pollRunsLabel}>poll runs for</Text>
+          <View style={styles.pollDays}>
+            {[
+              { days: 1, label: "1 day" },
+              { days: 3, label: "3 days" },
+              { days: 7, label: "1 week" },
+              { days: 0, label: "open" },
+            ].map((d) => {
+              const on = pollDays === d.days;
+              return (
+                <Pressable
+                  key={d.label}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    onPollDays(d.days);
+                  }}
+                  style={[styles.pollDay, on && styles.pollDayOn]}
+                >
+                  <Text style={[styles.pollDayText, on && { color: "#000000" }]}>{d.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </Animated.View>
       ) : null}
 
@@ -1095,16 +1154,18 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
   },
   pollWrap: { gap: 8 },
-  pollInput: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderCurve: "continuous",
-    fontFamily: "GoogleSansFlex",
-    fontSize: 16,
-  },
-  pollAdd: { alignSelf: "flex-start", paddingVertical: 4 },
-  pollAddLabel: { fontSize: 14, fontWeight: "600" },
+  pollRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 50, paddingHorizontal: 10, borderRadius: 16, borderCurve: "continuous", backgroundColor: "rgba(0,0,0,0.32)", borderWidth: 1, borderColor: "rgba(255,255,255,0.2)" },
+  pollLetter: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)" },
+  pollLetterText: { color: "#FFFFFF", fontSize: 13, fontFamily: "TitanOne", lineHeight: 17 },
+  pollInput: { flex: 1, paddingVertical: 10, color: "#FFFFFF", fontFamily: "GoogleSansFlex", fontSize: 16 },
+  pollTools: { flexDirection: "row", justifyContent: "space-between" },
+  pollAdd: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: "rgba(0,0,0,0.32)", borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.45)" },
+  pollAddLabel: { color: "#FFFFFF", fontSize: 14, fontFamily: "TitanOne", lineHeight: 18 },
+  pollRunsLabel: { color: "rgba(255,255,255,0.8)", fontSize: 12, fontWeight: "700", marginTop: 4 },
+  pollDays: { flexDirection: "row", gap: 6 },
+  pollDay: { height: 32, paddingHorizontal: 12, borderRadius: 16, justifyContent: "center", backgroundColor: "rgba(0,0,0,0.32)" },
+  pollDayOn: { backgroundColor: "#FFFFFF" },
+  pollDayText: { color: "#FFFFFF", fontSize: 13, fontFamily: "TitanOne", lineHeight: 17 },
   attachments: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   attachment: {
     height: 32,

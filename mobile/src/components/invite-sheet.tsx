@@ -6,7 +6,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, Share, StyleSheet, View } from "react-native";
-import { useForum } from "@/api/forums";
+import { useForum, useToggleMembership } from "@/api/forums";
 import { useCreateInvite } from "@/api/invites";
 import { AppText as Text } from "@/components/app-text";
 import { BrandMark } from "@/components/brand-mark";
@@ -52,10 +52,13 @@ export function InviteSheet({
   const url = create.data?.url ?? null;
   const color = forum.data?.color ?? ORANGE;
 
+  // Only members can invite: the link is made once we know you're in.
+  const member = Boolean(forum.data?.viewerRole);
+  const join = useToggleMembership();
   const { mutate, isIdle } = create;
   useEffect(() => {
-    if (visible && isIdle) mutate();
-  }, [visible, isIdle, mutate]);
+    if (visible && isIdle && member) mutate();
+  }, [visible, isIdle, member, mutate]);
 
   useEffect(() => {
     if (!copied) return;
@@ -113,19 +116,37 @@ export function InviteSheet({
 
         {/* The link */}
         <View style={styles.field}>
-          {url ? (
+          {forum.data && !member ? (
+            <View style={styles.notMember}>
+              <Text style={styles.notMemberText}>Join {forumName} to invite people. Only members can bring others in.</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Join ${forumName}`}
+                disabled={join.isPending}
+                onPress={() =>
+                  join.mutate(
+                    { forumId, join: true },
+                    { onError: (e) => toast({ title: "Couldn't join", detail: errorText(e), tone: "error" }) },
+                  )
+                }
+                style={({ pressed }) => [styles.joinBtn, pressed && { opacity: 0.85 }]}
+              >
+                <Text style={styles.joinBtnText}>{join.isPending ? "joining…" : "join"}</Text>
+              </Pressable>
+            </View>
+          ) : url ? (
             <Text selectable numberOfLines={1} style={styles.link}>
               {url.replace(/^https?:\/\//, "")}
             </Text>
           ) : create.isError ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Could not make a link. Try again"
+              accessibilityLabel={`${errorText(create.error)} Try again`}
               onPress={() => create.mutate()}
               style={{ flex: 1 }}
             >
               <Text style={[styles.link, { color: pin.muted }]}>
-                Could not make a link. Tap to retry.
+                {errorText(create.error)} Tap to try again.
               </Text>
             </Pressable>
           ) : (
@@ -177,6 +198,10 @@ export function InviteSheet({
 }
 
 const styles = StyleSheet.create({
+  notMember: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+  notMemberText: { flex: 1, color: pin.text, fontSize: 14, lineHeight: 19 },
+  joinBtn: { height: 36, paddingHorizontal: 18, borderRadius: 18, justifyContent: "center", backgroundColor: ORANGE },
+  joinBtnText: { color: "#FFFFFF", fontSize: 15, fontFamily: "TitanOne", lineHeight: 20 },
   body: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 20, gap: 18 },
   card: {
     height: 190,
