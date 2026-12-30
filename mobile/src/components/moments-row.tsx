@@ -7,7 +7,7 @@ import { AppText as Text } from "@/components/app-text";
 import { PinAvatar } from "@/components/pin-ui";
 import { useFollowingRecent, type RecentPerson } from "@/api/users";
 import { useAuth } from "@/auth/auth-context";
-import { cardById, cardFor } from "@/theme/cards";
+import { cardFor, coverOf } from "@/theme/cards";
 import { pin } from "@/theme/pin";
 
 /** Tall rounded ovals, after the third design in new1.png. */
@@ -153,8 +153,8 @@ export function MomentsRow() {
           );
         }
         const { person } = moment;
-        // Their own card as the cover when they've picked one, else one of ours.
-        const cover = cardById(person.profileCard) ?? cardFor({ id: person.id });
+        // Their own cover (photo or card) when they've picked one, else one of ours.
+        const cover = coverOf(person);
         return (
           <Oval
             key={moment.key}
@@ -168,7 +168,7 @@ export function MomentsRow() {
             }}
             face={<PinAvatar name={person.displayName} color={person.avatarColor} url={person.avatarUrl} size={FACE} />}
           >
-            <Image source={cover.image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+            <Image source={cover} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
             {/* A big, soft version of their photo over the card, when they have one. */}
             {person.avatarUrl ? <Image source={{ uri: person.avatarUrl }} alt="" contentFit="cover" style={[StyleSheet.absoluteFill, { opacity: 0.92 }]} /> : null}
           </Oval>

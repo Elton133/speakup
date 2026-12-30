@@ -32,7 +32,7 @@ import { ArtShareSheet, ProfileArtCard, profileLink } from "@/components/art-sha
 import { flattenPages, useAuthorPosts, useSavedPosts } from "@/api/posts";
 import type { PostKind } from "@/api/types";
 import { pin } from "@/theme/pin";
-import { cardById, cardFor } from "@/theme/cards";
+import { coverOf } from "@/theme/cards";
 import { usePullRefresh } from "@/hooks/use-pull-refresh";
 import { SpacesStrip } from "@/components/spaces-strip";
 import { useMyProfile } from "@/api/users";
@@ -76,7 +76,6 @@ export default function SavedScreen() {
     );
   }, [tab, saved.data, mine.data, filter, query]);
 
-  const card = cardById(user?.profileCard) ?? cardFor({ id: user?.id ?? "me" });
   const counts = myProfile.data?.counts;
   // Filter chips only for the kinds of post that are actually here.
   const present = new Set((tab === "Saved" ? (saved.data ?? []) : flattenPages(mine.data)).map((p) => p.kind));
@@ -87,7 +86,7 @@ export default function SavedScreen() {
     <View style={{ paddingTop: insets.top + 8 }}>
       {/* Your card, with activity and settings on it */}
       <View style={styles.banner}>
-        <Image source={card.image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+        <Image source={coverOf({ id: user?.id ?? "me", profileCard: user?.profileCard, coverUrl: user?.coverUrl })} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
         <View style={styles.bannerActions}>
           <GlassIcon icon={Notification01Icon} label="Activity" onPress={() => router.push("/notifications")} />
           <GlassIcon icon={Settings01Icon} label="Settings" onPress={() => router.push("/settings")} />

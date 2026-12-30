@@ -1,4 +1,4 @@
-import { ArrowLeft01Icon, Link01Icon, Location01Icon, PaintBoardIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowLeft01Icon, Image01Icon, Link01Icon, Location01Icon, PaintBoardIcon } from "@hugeicons/core-free-icons";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { useQueryClient } from "@tanstack/react-query";
@@ -50,6 +50,8 @@ export default function EditProfileScreen() {
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const card = cardById(cardId) ?? cardFor({ id: user?.id ?? "me" });
+  // Your own cover photo, if you've uploaded one; it wins over the card.
+  const [cover, setCover] = useState<string | null>(user?.coverUrl ?? null);
 
   const settings = useFeedSettings();
   const toggleTopic = useToggleInterest();
@@ -59,6 +61,15 @@ export default function EditProfileScreen() {
   const photo = usePhotoChange("avatar", Boolean(user?.avatarUrl), async (avatarUrl) => {
     await api("/users/me", { method: "PATCH", data: { avatarUrl } });
     await refreshUser();
+  });
+
+  // A cover photo saves as soon as it's uploaded, like the profile photo.
+  // Removing it (or picking a card, then Save) goes back to the card.
+  const coverPhoto = usePhotoChange("cover", Boolean(cover), async (coverUrl) => {
+    await api("/users/me", { method: "PATCH", data: { coverUrl } });
+    setCover(coverUrl);
+    await refreshUser();
+    void client.invalidateQueries({ queryKey: ["users"] });
   });
 
   async function save() {
@@ -81,6 +92,8 @@ export default function EditProfileScreen() {
           link: link.trim(),
           vibe,
           profileCard: cardId,
+          // Picking a card after uploading a photo swaps back to the card.
+          ...(cover !== (user?.coverUrl ?? null) ? { coverUrl: cover } : {}),
         },
       });
       await refreshUser();
@@ -119,10 +132,15 @@ export default function EditProfileScreen() {
       >
         {/* Your card, with the photo and vibe sitting on its bottom edge. */}
         <View style={styles.banner}>
-          <Image source={card.image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+          <Image source={cover ? { uri: cover } : card.image} alt="" contentFit="cover" transition={150} style={StyleSheet.absoluteFill} />
+          {coverPhoto.busy ? (
+            <View style={styles.coverBusy}>
+              <ActivityIndicator color="#FFFFFF" />
+            </View>
+          ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Change your card"
+            accessibilityLabel="Change your cover"
             onPress={() => {
               Haptics.selectionAsync().catch(() => undefined);
               setPicking((p) => !p);
@@ -130,15 +148,39 @@ export default function EditProfileScreen() {
             style={({ pressed }) => [styles.cardChip, pressed && { opacity: 0.8 }]}
           >
             <Icon icon={PaintBoardIcon} size={15} color="#FFFFFF" strokeWidth={1.9} />
-            <Text style={styles.cardChipText}>{picking ? "done" : "change card"}</Text>
+            <Text style={styles.cardChipText}>{picking ? "done" : "change cover"}</Text>
           </Pressable>
         </View>
 
         {picking ? (
           <Animated.View entering={reduced ? undefined : FadeIn.duration(200)} exiting={reduced ? undefined : FadeOut.duration(150)}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards}>
+              {/* Your own photo first: tap to upload; tap again to change or remove it. */}
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityLabel={cover ? "Your cover photo. Tap to change or remove it" : "Use your own photo"}
+                accessibilityState={{ checked: Boolean(cover), busy: coverPhoto.busy }}
+                disabled={coverPhoto.busy}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => undefined);
+                  if (cover) coverPhoto.open();
+                  else void coverPhoto.pick();
+                }}
+                style={[styles.cardThumb, styles.photoThumb, cover ? styles.cardThumbOn : null]}
+              >
+                {cover ? (
+                  <>
+                    <Image source={{ uri: cover }} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+                    <View style={styles.photoThumbBadge}>
+                      <Icon icon={Image01Icon} size={11} color="#FFFFFF" strokeWidth={2} />
+                    </View>
+                  </>
+                ) : (
+                  <Icon icon={Add01Icon} size={20} color={pin.text} strokeWidth={2} />
+                )}
+              </Pressable>
               {POST_CARDS.map((c) => {
-                const on = c.id === card.id;
+                const on = !cover && c.id === card.id;
                 return (
                   <Pressable
                     key={c.id}
@@ -148,6 +190,7 @@ export default function EditProfileScreen() {
                     onPress={() => {
                       Haptics.selectionAsync().catch(() => undefined);
                       setCardId(c.id);
+                      setCover(null);
                     }}
                     style={[styles.cardThumb, on && styles.cardThumbOn]}
                   >
@@ -383,7 +426,10 @@ const styles = StyleSheet.create({
   cardChipText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
   cards: { gap: 8, paddingHorizontal: 16, paddingTop: 10 },
   cardThumb: { width: 44, height: 64, borderRadius: 12, borderCurve: "continuous", overflow: "hidden", borderWidth: 2, borderColor: "transparent" },
-  cardThumbOn: { borderColor: pin.text },
+  cardThumbOn: { borderColor: pin.text, borderStyle: "solid" },
+  photoThumb: { alignItems: "center", justifyContent: "center", backgroundColor: SURFACE, borderColor: "#262626", borderStyle: "dashed" },
+  photoThumbBadge: { position: "absolute", right: 3, bottom: 3, width: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.6)" },
+  coverBusy: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.35)" },
 
   identity: { alignItems: "center", marginTop: -AVATAR / 2, gap: 4 },
   avatarRing: { padding: 4, borderRadius: AVATAR / 2 + 4, backgroundColor: pin.bg },

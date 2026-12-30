@@ -1,0 +1,115 @@
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import { useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { AppText as Text } from "@/components/app-text";
+import { PinSheet } from "@/components/pin-sheet";
+import { TOPICS } from "@/data/topics";
+import { useLive } from "@/live/session";
+import { field } from "@/theme/field";
+import { pin } from "@/theme/pin";
+
+const ORANGE = "#EC5800";
+
+/**
+ * Go live: a title, an optional topic, and you're on stage. You land in the
+ * room as its host, muted until you tap the mic.
+ */
+export function GoLiveSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const live = useLive();
+  const [title, setTitle] = useState("");
+  const [topic, setTopic] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ready = title.trim().length >= 3 && !busy;
+
+  async function go() {
+    if (!ready) return;
+    setBusy(true);
+    const id = await live.start({ title: title.trim(), topic });
+    setBusy(false);
+    if (!id) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    onClose();
+    setTitle("");
+    setTopic(null);
+    router.push({ pathname: "/live/[id]", params: { id } });
+  }
+
+  return (
+    <PinSheet visible={visible} onClose={onClose} grabber round title="go live">
+      {live.supported ? (
+        <View style={styles.body}>
+          <Text style={styles.lead}>Start a live audio room. People can listen in, and you invite them up to talk.</Text>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="what are we talking about?"
+            placeholderTextColor={pin.muted}
+            maxLength={80}
+            keyboardAppearance="dark"
+            selectionColor={ORANGE}
+            returnKeyType="go"
+            onSubmitEditing={go}
+            accessibilityLabel="Room title"
+            style={styles.input}
+          />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.topics}>
+            {TOPICS.map((t) => {
+              const on = topic === t;
+              return (
+                <Pressable
+                  key={t}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => undefined);
+                    setTopic(on ? null : t);
+                  }}
+                  style={[styles.chip, on && styles.chipOn]}
+                >
+                  <Text style={[styles.chipText, on && { color: "#000000" }]}>{t.toLowerCase()}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !ready, busy }}
+            disabled={!ready}
+            onPress={go}
+            style={({ pressed }) => [styles.go, ready ? styles.goOn : styles.goOff, pressed && { opacity: 0.85 }]}
+          >
+            {busy ? (
+              <ActivityIndicator color="#000000" />
+            ) : (
+              <View style={styles.goRow}>
+                <View style={[styles.dot, !ready && { backgroundColor: pin.muted }]} />
+                <Text style={[styles.goText, !ready && { color: pin.muted }]}>go live</Text>
+              </View>
+            )}
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.body}>
+          <Text style={styles.lead}>Live rooms need the newest version of Forooms. Update the app from the App Store or Play Store to go live.</Text>
+        </View>
+      )}
+    </PinSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { paddingHorizontal: 23, paddingTop: 8, paddingBottom: 24, gap: 14 },
+  lead: { color: pin.muted, fontSize: 15, lineHeight: 21 },
+  input: { ...field },
+  topics: { gap: 8 },
+  chip: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
+  chipOn: { backgroundColor: "#FFFFFF", borderColor: "#FFFFFF" },
+  chipText: { color: pin.text, fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
+  go: { height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", marginTop: 4 },
+  goOn: { backgroundColor: "#FFFFFF" },
+  goOff: { backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
+  goRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: ORANGE },
+  goText: { color: "#000000", fontFamily: "TitanOne", fontSize: 18, lineHeight: 23 },
+});

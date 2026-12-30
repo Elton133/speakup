@@ -9,6 +9,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { queryClient } from "@/lib/query-client";
 import { ToastProvider } from "@/components/toast";
 import { AuthProvider, useAuth } from "@/auth/auth-context";
+import { LiveProvider } from "@/live/session";
+import { LiveMiniBar } from "@/components/live-mini-bar";
 import { ScreenshotShare } from "@/components/screenshot-share";
 import { ThemePreferenceProvider, useTheme } from "@/theme";
 import { NotificationRouting } from "@/services/notification-routing";
@@ -42,7 +44,10 @@ export default function RootLayout() {
               over whatever screen is on top. */}
           <ToastProvider>
             <AuthProvider>
-              <RootNavigator />
+              {/* Above the navigator so a live room keeps playing on every screen. */}
+              <LiveProvider>
+                <RootNavigator />
+              </LiveProvider>
             </AuthProvider>
           </ToastProvider>
         </GestureHandlerRootView>
@@ -193,12 +198,18 @@ function RootNavigator() {
         <Stack.Screen name="outreach/[id]" options={{ presentation: "card" }} />
         <Stack.Screen name="forum/new" options={{ presentation: "card" }} />
         <Stack.Screen name="forum/[id]" options={{ presentation: "card" }} />
-        <Stack.Screen name="forum/[id]/channel/[channelId]" options={{ presentation: "card" }} />
         <Stack.Screen name="channel/new" options={{ presentation: "card" }} />
         <Stack.Screen name="channel/[id]" options={{ presentation: "card" }} />
         <Stack.Screen name="creator/apply" options={{ presentation: "card" }} />
         <Stack.Screen name="question/[id]" options={{ presentation: "card" }} />
         <Stack.Screen name="invite/[code]" options={{ presentation: "modal" }} />
+        {/* Swiping down minimises the room; the mini bar brings it back. */}
+        <Stack.Screen name="live/[id]" options={{ presentation: "modal", gestureEnabled: true }} />
+        {/* The room's chat, over the room. */}
+        <Stack.Screen
+          name="live/chat"
+          options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: [0.7, 1.0], sheetCornerRadius: 28 }}
+        />
         </Stack.Protected>
 
         {/* Invite links work signed in or out. Listed last on purpose: when a
@@ -218,6 +229,7 @@ function RootNavigator() {
             incomplete" instead of the welcome screen or the feed. */}
         <Stack.Screen name="reset-password" />
       </Stack>
+      {user && !isKid && !needsAge && !needsOnboarding ? <LiveMiniBar /> : null}
       {/* Offers to share a screenshot of the app; signed-in only. */}
       {user && !isKid && !needsAge ? <ScreenshotShare /> : null}
     </ThemeProvider>

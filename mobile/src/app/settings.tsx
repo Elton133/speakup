@@ -27,7 +27,7 @@ import { AppText as Text } from "@/components/app-text";
 import { PinAvatar } from "@/components/pin-ui";
 import { Icon } from "@/components/icon";
 import { goBack } from "@/lib/navigation";
-import { cardById, cardFor } from "@/theme/cards";
+import { coverOf } from "@/theme/cards";
 import { useAuth } from "@/auth/auth-context";
 import { ageGroupLabel, ageGroupProtections, ageGroupRange, DEV_AGE_PREVIEW } from "@/api/ages";
 import { DevAgePreview } from "@/components/kids/dev-age-preview";
@@ -74,7 +74,6 @@ export default function SettingsScreen() {
     ]);
   }
 
-  const card = cardById(user?.profileCard) ?? cardFor({ id: user?.id ?? "me" });
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
@@ -93,7 +92,7 @@ export default function SettingsScreen() {
           <View style={styles.card}>
             {/* Your card, your photo on its edge, as on your profile. */}
             <View style={styles.banner}>
-              <Image source={card.image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+              <Image source={coverOf({ id: user?.id ?? "me", profileCard: user?.profileCard, coverUrl: user?.coverUrl })} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
             </View>
             <View style={styles.identity}>
               <View style={styles.avatarRing}>

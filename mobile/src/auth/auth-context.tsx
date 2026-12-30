@@ -54,6 +54,7 @@ export type Me = {
   vibe?: string;
   /** The card behind the profile header (theme/cards.ts id). */
   profileCard?: string | null;
+  coverUrl?: string | null;
 };
 
 type AuthResponse = Tokens & { user: Me };

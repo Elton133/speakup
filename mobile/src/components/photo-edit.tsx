@@ -78,7 +78,7 @@ export function usePhotoChange(kind: Kind, hasPhoto: boolean, save: (url: string
     }
   }
 
-  return { busy, open };
+  return { busy, open, pick };
 }
 
 /** The small round camera button owners see on a cover or profile photo. */

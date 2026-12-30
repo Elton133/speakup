@@ -11,6 +11,8 @@ import * as WebBrowser from "expo-web-browser";
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
+  FadeIn,
+  FadeOut,
   SlideInLeft,
   SlideInRight,
   SlideOutLeft,
@@ -21,6 +23,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { Image } from "expo-image";
 import { AppText as Text } from "@/components/app-text";
 import { AppTextInput } from "@/components/app-text-input";
 import { Icon } from "@/components/icon";
@@ -216,9 +220,10 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg, paddingTop: insets.top }}>
+      {step === "choose" ? <ChooseArt height={insets.top + 300} /> : null}
       <View style={styles.topbar}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={10} style={styles.back}>
-          <Icon icon={ArrowLeft01Icon} size={24} color={pin.text} />
+          <Icon icon={ArrowLeft01Icon} size={22} color={pin.text} strokeWidth={2} />
         </Pressable>
       </View>
 
@@ -232,9 +237,11 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
           >
             {step === "choose" ? (
               <>
+                {/* Room for the photo behind; the title lands where it fades. */}
+                <View style={{ height: 170 }} />
                 <Text maxFontSizeMultiplier={1.3} style={styles.title}>
-                  {mode === "login" ? "Log in to " : "Sign up for "}
-                  <Text style={styles.brand}>forooms</Text>
+                  {mode === "login" ? "log in to " : "sign up for "}
+                  <Text style={[styles.brand, { color: ORANGE }]}>forooms</Text>
                 </Text>
                 <Option icon={UserIcon} label="Use phone or email" onPress={() => go("form")} />
                 <Providers onError={setError} onDone={done} />
@@ -255,7 +262,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
 
             {step === "form" ? (
               <>
-                <Text maxFontSizeMultiplier={1.3} style={styles.title}>{mode === "login" ? "Log in" : "Sign up"}</Text>
+                <Text maxFontSizeMultiplier={1.3} style={styles.title}>{mode === "login" ? "log in" : "sign up"}</Text>
                 {mode === "login" ? (
                   <Tabs value={tab} onChange={(t) => (setTab(t), setError(null))} reduced={reduced} />
                 ) : (
@@ -319,7 +326,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
 
             {step === "code" && sentTo ? (
               <>
-                <Text maxFontSizeMultiplier={1.3} style={styles.title}>Enter 6-digit code</Text>
+                <Text maxFontSizeMultiplier={1.3} style={styles.title}>enter your 6-digit code</Text>
                 <Text style={[styles.hint, { textAlign: "center", marginLeft: 0 }]}>
                   Your code was sent to{" "}
                   <Text style={{ color: pin.text, fontWeight: "600" }}>{sentTo.channel === "sms" ? showPhone(sentTo.to) : sentTo.to}</Text>
@@ -339,7 +346,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
 
             {step === "profile" ? (
               <>
-                <Text maxFontSizeMultiplier={1.3} style={styles.title}>Create your profile</Text>
+                <Text maxFontSizeMultiplier={1.3} style={styles.title}>create your profile</Text>
                 <Text style={styles.label}>What&apos;s your name?</Text>
                 <Field value={displayName} onChangeText={setDisplayName} placeholder="Your name" maxLength={40} textContentType="name" autoComplete="name" />
                 <Text style={styles.label}>Username</Text>
@@ -403,10 +410,14 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
       </View>
 
       <View style={[styles.foot, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <Text style={{ color: "#E6E6E6", fontSize: 15 }}>
+        <Text maxFontSizeMultiplier={1.3} style={{ color: "#A3A3A3", fontSize: 15 }}>
           {mode === "login" ? "Don't have an account? " : "Already have an account? "}
-          <Text style={{ color: ORANGE, fontWeight: "700" }} onPress={() => switchMode(mode === "login" ? "signup" : "login")}>
-            {mode === "login" ? "Sign up" : "Log in"}
+          <Text
+            accessibilityRole="link"
+            style={styles.footLink}
+            onPress={() => switchMode(mode === "login" ? "signup" : "login")}
+          >
+            {mode === "login" ? "sign up" : "log in"}
           </Text>
         </Text>
       </View>
@@ -456,6 +467,36 @@ function HandleStatus({ handle, available, checking }: { handle: string; availab
 
 type IconType = ComponentProps<typeof Icon>["icon"];
 
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro bundles images through static requires. */
+const CHOOSE_PHOTO = require("@/assets/images/welcome-3.jpg"); // laughing on a bench
+
+/** The welcome screen's photo, carried over so the first step feels continuous. */
+function ChooseArt({ height }: { height: number }) {
+  const reduced = useReducedMotion();
+  return (
+    <Animated.View
+      entering={reduced ? undefined : FadeIn.duration(400)}
+      exiting={reduced ? undefined : FadeOut.duration(200)}
+      style={[styles.art, { height }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Image source={CHOOSE_PHOTO} alt="" contentFit="cover" contentPosition="center" style={StyleSheet.absoluteFill} />
+      <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Defs>
+          <LinearGradient id="artFade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#000000" stopOpacity="0.55" />
+            <Stop offset="0.3" stopColor="#000000" stopOpacity="0.1" />
+            <Stop offset="0.6" stopColor="#000000" stopOpacity="0.35" />
+            <Stop offset="1" stopColor="#000000" stopOpacity="1" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#artFade)" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 /** A way in: a dark pill with the icon on the left. */
 function Option({ icon, label, onPress, busy }: { icon: IconType; label: string; onPress?: () => void; busy?: boolean }) {
   return (
@@ -470,7 +511,7 @@ function Option({ icon, label, onPress, busy }: { icon: IconType; label: string;
       <View style={styles.optionIcon}>
         <Icon icon={icon} size={22} color={pin.text} />
       </View>
-      <Text style={styles.optionLabel}>{busy ? "Signing in…" : label}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={styles.optionLabel}>{busy ? "signing in…" : label.toLowerCase()}</Text>
     </Pressable>
   );
 }
@@ -551,7 +592,7 @@ function Tabs({ value, onChange, reduced }: { value: "phone" | "email"; onChange
       {half ? <Animated.View style={[styles.tabPill, { width: half }, pill]} /> : null}
       {(["phone", "email"] as const).map((t) => (
         <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: value === t }} onPress={() => onChange(t)} style={styles.tab}>
-          <Text numberOfLines={1} style={[styles.tabText, value === t && { color: pin.text }]}>{t === "phone" ? "Phone" : "Email or username"}</Text>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.tabText, value === t && { color: "#000000" }]}>{t === "phone" ? "phone" : "email or username"}</Text>
         </Pressable>
       ))}
     </View>
@@ -695,7 +736,7 @@ function Resend({ at, busy, onResend }: { at: number; busy: boolean; onResend: (
 function LinkText({ children, onPress, center }: { children: string; onPress: () => void; center?: boolean }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} hitSlop={6} style={{ alignSelf: center ? "center" : "flex-start", marginLeft: center ? 0 : 10, paddingVertical: 4 }}>
-      <Text style={{ color: "#E6E6E6", fontSize: 15, fontWeight: "600" }}>{children}</Text>
+      <Text maxFontSizeMultiplier={1.3} style={styles.linkText}>{children}</Text>
     </Pressable>
   );
 }
@@ -704,40 +745,60 @@ function LinkText({ children, onPress, center }: { children: string; onPress: ()
 function Submit({ label, enabled, busy, onPress }: { label: string; enabled: boolean; busy: boolean; onPress: () => void }) {
   const on = enabled && !busy;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !on }} disabled={!on} onPress={onPress} style={[styles.submit, { backgroundColor: on ? ORANGE : FIELD }]}>
-      {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: on ? "#FFFFFF" : "#6F6F6F", fontSize: 17, fontWeight: "700" }}>{label}</Text>}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !on, busy }}
+      disabled={!on}
+      onPress={onPress}
+      style={({ pressed }) => [styles.submit, on ? styles.submitOn : styles.submitOff, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
+    >
+      {busy ? (
+        <ActivityIndicator color="#FFFFFF" />
+      ) : (
+        <Text maxFontSizeMultiplier={1.3} style={[styles.submitLabel, { color: on ? "#000000" : "#6F6F6F" }]}>
+          {label.toLowerCase()}
+        </Text>
+      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   topbar: { height: 48, justifyContent: "center", paddingHorizontal: 12 },
-  back: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  title: { color: pin.text, fontSize: 30, lineHeight: 36, fontWeight: "700", textAlign: "center", letterSpacing: -0.6, marginTop: 8, marginBottom: 18 },
+  back: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
+  // Titan One, like the welcome screen. Room above the caps: a tight line box clips it on iOS.
+  title: { color: pin.text, fontFamily: "TitanOne", fontSize: 34, lineHeight: 42, paddingTop: 2, textAlign: "center", marginTop: 8, marginBottom: 14 },
+  art: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
   brand: { fontFamily: "TitanOne", fontWeight: "400", letterSpacing: 0 },
-  option: { height: 50, borderRadius: 999, backgroundColor: FIELD, alignItems: "center", justifyContent: "center", paddingHorizontal: 52 },
-  optionIcon: { position: "absolute", left: 18 },
-  optionLabel: { color: pin.text, fontSize: 16, fontWeight: "600" },
+  option: { height: 56, borderRadius: 999, backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626", alignItems: "center", justifyContent: "center", paddingHorizontal: 52 },
+  optionIcon: { position: "absolute", left: 20 },
+  optionLabel: { color: pin.text, fontFamily: "TitanOne", fontSize: 17, lineHeight: 22 },
   appleButton: { height: 50, width: "100%" },
-  label: { color: pin.text, fontSize: 17, fontWeight: "700", marginTop: 6 },
+  label: { color: pin.text, fontFamily: "TitanOne", fontSize: 17, lineHeight: 22, marginTop: 6 },
   hint: { color: "#A8A8A8", fontSize: 14, lineHeight: 19, marginLeft: 10, marginTop: -4 },
   suggestions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginLeft: 4 },
-  suggestion: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: "#161616", borderWidth: 1, borderColor: "#3A3A3A" },
-  suggestionOn: { backgroundColor: ORANGE, borderColor: ORANGE },
-  suggestionLabel: { color: "#D8D8D8", fontSize: 14, fontWeight: "600" },
+  suggestion: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
+  suggestionOn: { backgroundColor: "#FFFFFF", borderColor: "#FFFFFF" },
+  suggestionLabel: { color: "#D8D8D8", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   error: { color: "#FF8A9A", fontSize: 14, backgroundColor: "rgba(255,64,96,0.12)", borderRadius: 8, overflow: "hidden", paddingHorizontal: 14, paddingVertical: 10 },
   field: { minHeight: 50, borderRadius: 6, backgroundColor: FIELD, paddingHorizontal: 16, justifyContent: "center" },
   input: { flex: 1, color: pin.text, fontSize: 17, paddingVertical: 13 },
   country: { alignSelf: "stretch", justifyContent: "center", paddingHorizontal: 16, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: "#4A4A4A" },
   select: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14 },
-  tabs: { alignSelf: "stretch", flexDirection: "row", padding: 4, borderRadius: 999, backgroundColor: FIELD, marginBottom: 14 },
-  tabPill: { position: "absolute", top: 4, bottom: 4, left: 4, borderRadius: 999, backgroundColor: "#4D4D4D" },
-  tab: { flex: 1, height: 40, paddingHorizontal: 8, alignItems: "center", justifyContent: "center" },
-  tabText: { color: "#A8A8A8", fontSize: 16, fontWeight: "600" },
+  tabs: { alignSelf: "stretch", flexDirection: "row", padding: 4, borderRadius: 999, backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626", marginBottom: 14 },
+  tabPill: { position: "absolute", top: 4, bottom: 4, left: 4, borderRadius: 999, backgroundColor: "#FFFFFF" },
+  tab: { flex: 1, height: 42, paddingHorizontal: 8, alignItems: "center", justifyContent: "center" },
+  tabText: { color: "#A8A8A8", fontFamily: "TitanOne", fontSize: 15, lineHeight: 19 },
   codeBox: { flex: 1, height: 58, borderRadius: 8, backgroundColor: FIELD, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "transparent" },
   codeBoxActive: { borderColor: pin.text },
   codeInput: { position: "absolute", width: 1, height: 1, opacity: 0 },
-  submit: { height: 50, borderRadius: 999, alignItems: "center", justifyContent: "center", marginTop: 16 },
+  submit: { height: 56, borderRadius: 999, alignItems: "center", justifyContent: "center", marginTop: 16 },
+  submitOn: { backgroundColor: "#FFFFFF" },
+  submitOff: { backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
+  submitLabel: { fontFamily: "TitanOne", fontSize: 18, lineHeight: 23 },
+  linkText: { color: "#E6E6E6", fontFamily: "TitanOne", fontSize: 15, lineHeight: 19 },
+  footLink: { color: ORANGE, fontFamily: "TitanOne", fontSize: 16 },
   legal: { color: "#8B8B8B", fontSize: 13, lineHeight: 19, textAlign: "center", marginTop: 22 },
   legalLink: { color: "#E6E6E6" },
   foot: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#262626", alignItems: "center", paddingTop: 18 },

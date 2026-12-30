@@ -38,6 +38,8 @@ const patchSchema = z.object({
     .optional(),
   vibe: z.string().trim().max(16).optional(),
   profileCard: z.enum(POST_CARDS).nullable().optional(),
+  // A photo uploaded through /media/uploads (purpose "cover"), or null to go back to the card.
+  coverUrl: z.url({ protocol: /^https$/ }).max(2048).nullable().optional(),
 });
 
 const pageSchema = z.object({
@@ -73,13 +75,16 @@ usersRouter.patch(
     if (patch.avatarUrl && !isOwnImageUpload(patch.avatarUrl, req.userId!, "avatar")) {
       throw badRequest("Upload the photo through Forooms.");
     }
+    if (patch.coverUrl && !isOwnImageUpload(patch.coverUrl, req.userId!, "cover")) {
+      throw badRequest("Upload the cover through Forooms.");
+    }
     // Names, bios and photos are public: screened like posts. A hold here just refuses.
-    if (patch.displayName !== undefined || patch.bio !== undefined || patch.avatarUrl || patch.pronouns || patch.location || patch.link) {
+    if (patch.displayName !== undefined || patch.bio !== undefined || patch.avatarUrl || patch.coverUrl || patch.pronouns || patch.location || patch.link) {
       const check = await screen([patch.displayName, patch.bio, patch.pronouns, patch.location, patch.link].filter(Boolean).join("\n"), {
         kind: "profile",
         authorId: req.userId!,
         youthAudience: true,
-        imageUrls: patch.avatarUrl ? [patch.avatarUrl] : [],
+        imageUrls: [patch.avatarUrl, patch.coverUrl].filter((u): u is string => Boolean(u)),
       });
       if (check.status === "held") throw badRequest("Please choose a different name, bio or photo.");
     }
@@ -93,6 +98,9 @@ usersRouter.patch(
     // A replaced profile photo is removed from storage.
     if (patch.avatarUrl !== undefined && before.avatarUrl && before.avatarUrl !== patch.avatarUrl) {
       void deleteReplacedImage(before.avatarUrl);
+    }
+    if (patch.coverUrl !== undefined && before.coverUrl && before.coverUrl !== patch.coverUrl) {
+      void deleteReplacedImage(before.coverUrl);
     }
     const user = await UserModel.findById(req.userId);
     if (!user) throw notFound("Account not found.");
@@ -136,7 +144,7 @@ usersRouter.get(
         .map((l) => {
           const u = byId.get(String(l._id));
           // Their profile card shows behind them in the status row on Home.
-          return u ? { ...publicUser(u), profileCard: u.profileCard ?? null, postedAt: l.at.toISOString() } : null;
+          return u ? { ...publicUser(u), profileCard: u.profileCard ?? null, coverUrl: u.coverUrl ?? null, postedAt: l.at.toISOString() } : null;
         })
         .filter(Boolean),
     });

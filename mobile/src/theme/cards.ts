@@ -48,5 +48,14 @@ export function cardFor(post: { id: string; card?: string | null }): PostCard {
   return POST_CARDS[Math.abs(hash) % POST_CARDS.length]!;
 }
 
+/**
+ * What sits behind someone's profile header: their own photo when they've
+ * uploaded one, else their chosen card, else one picked from their id.
+ */
+export function coverOf(person: { id: string; profileCard?: string | null; coverUrl?: string | null }): ImageSourcePropType {
+  if (person.coverUrl) return { uri: person.coverUrl };
+  return (cardById(person.profileCard) ?? cardFor({ id: person.id })).image;
+}
+
 /** Laid over a card so white text reads on its brightest swirls. */
 export const CARD_SCRIM = "rgba(0,0,0,0.22)";

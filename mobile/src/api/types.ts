@@ -117,6 +117,8 @@ export type ApiProfile = ApiAuthor & {
   vibe?: string;
   /** The card behind the profile header (theme/cards.ts id). */
   profileCard?: string | null;
+  /** Their own cover photo; wins over profileCard. */
+  coverUrl?: string | null;
   /** friends: people who follow each other with this person. */
   counts: { followers: number; following: number; posts: number; friends?: number };
   /** Forums they're in. */

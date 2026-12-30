@@ -174,7 +174,7 @@ export function useStanding() {
   return useQuery({ queryKey: ak.standing, queryFn: () => api<Standing>("/users/me/standing") });
 }
 
-export type ReportTarget = "post" | "message" | "comment" | "answer" | "user" | "forum" | "channel" | "update";
+export type ReportTarget = "post" | "message" | "comment" | "answer" | "user" | "forum" | "channel" | "update" | "live_room" | "live_message";
 
 export function report(input: { targetType: ReportTarget; targetId: string; reason: string; note?: string }) {
   return api<{ ok: true }>("/reports", { method: "POST", data: input });

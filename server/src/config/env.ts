@@ -103,6 +103,15 @@ const Env = z.object({
   /** Returned when the webhook is registered (PUT .../stream/webhook). */
   CF_STREAM_WEBHOOK_SECRET: z.string().default(""),
 
+  /* ------------------------------------------------------------- live ---- */
+
+  // LiveKit: live audio rooms. LiveKit Cloud or a self-hosted server (the
+  // same three values either way). Unset, live rooms answer 503.
+  /** wss://<project>.livekit.cloud, or wss://live.example.com when self-hosted. */
+  LIVEKIT_URL: z.string().default(""),
+  LIVEKIT_API_KEY: z.string().default(""),
+  LIVEKIT_API_SECRET: z.string().default(""),
+
   /* ---------------------------------------------------------- consent ---- */
 
   /**

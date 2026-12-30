@@ -26,6 +26,8 @@ const userSchema = new Schema(
     vibe: { type: String, default: "", maxlength: 16 },
     /** The card (theme/cards.ts id) behind the profile header; null picks one from the id. */
     profileCard: { type: String, default: null },
+    /** Your own photo behind the profile header (uploaded, purpose "cover"); wins over profileCard. */
+    coverUrl: { type: String, default: null },
     isDiscoverable: { type: Boolean, default: true },
     // Staff role. "moderator" and "admin" can work the review queue; only
     // "admin" can suspend accounts. Never settable through the API.
@@ -120,6 +122,7 @@ export function profileExtras(u: UserDoc) {
     link: u.link ?? "",
     vibe: u.vibe ?? "",
     profileCard: u.profileCard ?? null,
+    coverUrl: u.coverUrl ?? null,
   };
 }
 
