@@ -1,96 +1,170 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import {
+  CheckmarkBadge01Icon,
+  DashboardSquare01Icon,
+  InformationCircleIcon,
+  LegalDocument01Icon,
+  Megaphone01Icon,
+  Notification01Icon,
+  PencilEdit02Icon,
+  RefreshIcon,
+  SecurityLockIcon,
+  Shield01Icon,
+  UserBlock01Icon,
+  VolumeMute02Icon,
+} from "@hugeicons/core-free-icons";
 import { api, signOut, useSession } from "../../lib/forooms-api";
-import { Brand } from "../../components/brand";
+import { useFeedSettings } from "../../lib/account";
+import { coverOf } from "../../lib/cards";
 import { PushToggle } from "../_ui/push-toggle";
 import { AuthButton } from "../_ui/auth-button";
+import { Avatar } from "../_ui/post-bits";
+import { OfficialBadge } from "../_ui/official-badge";
+import { useToast } from "../_ui/motion";
+import { ButtonRow, Group, LinkRow, SectionTitle, SwitchRow } from "./settings-ui";
 
-/** More: feed controls, account, and the pages about Forooms. */
+const ORANGE = "#EC5800";
+
+/**
+ * "your account", like the app's settings screen: your card, your feed,
+ * then settings, help & legal, log out. Edit profile lives at
+ * /settings/profile.
+ */
 export default function SettingsPage() {
   const session = useSession();
   const client = useQueryClient();
+  const toast = useToast();
   const signedIn = session.status === "signedIn";
-  const settings = useQuery({
-    queryKey: ["feed-settings"],
-    enabled: signedIn,
-    queryFn: () => api<{ personalized: boolean; interests: string[] }>("/feed/settings"),
-  });
-  const [note, setNote] = useState<string | null>(null);
+  const user = session.user;
+  const feed = useFeedSettings(signedIn);
+  const [busy, setBusy] = useState(false);
 
   async function setPersonalized(personalized: boolean) {
-    await api("/feed/settings", { method: "PATCH", json: { personalized } });
-    await settings.refetch();
-    client.removeQueries({ queryKey: ["posts", "feed", "foryou"] });
+    client.setQueryData(["feed-settings"], (d: { personalized: boolean; interests: string[] } | undefined) => (d ? { ...d, personalized } : d));
+    try {
+      await api("/feed/settings", { method: "PATCH", json: { personalized } });
+      client.removeQueries({ queryKey: ["posts", "feed", "foryou"] });
+    } catch {
+      toast("Couldn't change that. Try again.");
+    }
+    await feed.refetch();
   }
 
+  async function resetFeed() {
+    if (!confirm("Reset your recommendations? This can't be undone.")) return;
+    try {
+      await api("/feed/reset", { method: "POST" });
+      client.removeQueries({ queryKey: ["posts", "feed", "foryou"] });
+      toast("Done. Your feed starts fresh.");
+    } catch {
+      toast("Couldn't reset. Try again.");
+    }
+  }
+
+  async function deleteAccount() {
+    if (!confirm("Delete your account? Your profile and posts are removed and you'll be signed out everywhere. This can't be undone.")) return;
+    setBusy(true);
+    try {
+      await api("/users/me", { method: "DELETE" });
+      await signOut();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't delete your account.");
+      setBusy(false);
+    }
+  }
+
+  if (session.status === "loading") return <div className="fx-spinner" />;
+
   return (
-    <div className="fx-page fx-page--narrow">
-      <h1>More</h1>
-      {signedIn ? (
+    <div className="fx-page fx-page--narrow st">
+      <h1 className="st-title">{signedIn ? "your account" : "more"}</h1>
+
+      {signedIn && user ? (
         <>
-          <h2>Your feed</h2>
-          <label className="fx-toggle">
-            <span>
-              <strong>Personalised For You</strong>
-              <br />
-              <span className="fx-muted" style={{ fontSize: 14 }}>Off: your feed uses only the people you follow, topics you chose, and what&apos;s new and well made.</span>
-            </span>
-            <input type="checkbox" checked={settings.data?.personalized ?? true} disabled={!settings.data} onChange={(e) => setPersonalized(e.target.checked)} />
-          </label>
-          <div className="fx-toggle">
-            <span>
-              <strong>Reset recommendations</strong>
-              <br />
-              <span className="fx-muted" style={{ fontSize: 14 }}>Forget what the feed learned about you and start fresh.</span>
-            </span>
-            <button
-              className="fx-btn"
-              onClick={async () => {
-                if (!confirm("Reset your recommendations? This can't be undone.")) return;
-                await api("/feed/reset", { method: "POST" });
-                client.removeQueries({ queryKey: ["posts", "feed", "foryou"] });
-                setNote("Done. Your feed starts fresh.");
-              }}
-            >
-              Reset
-            </button>
+          <div className="st-card">
+            <div className="st-card__banner">
+              {/* eslint-disable-next-line @next/next/no-img-element -- card art and covers on our own CDN */}
+              <img src={coverOf(user)} alt="" />
+            </div>
+            <div className="st-card__body">
+              <span className="st-card__ring">
+                <Avatar author={user} size={72} />
+              </span>
+              <span className="st-card__name">
+                {user.displayName}
+                {user.vibe ? ` ${user.vibe}` : ""}
+                <OfficialBadge size={16} show={user.official} />
+              </span>
+              <span className="st-card__handle">
+                @{user.handle}
+                {user.pronouns ? `  ·  ${user.pronouns}` : ""}
+              </span>
+              <div className="st-card__buttons">
+                <Link className="st-pill" href={`/@${user.handle}`}>view profile</Link>
+                <Link className="st-pill st-pill--dark" href="/settings/profile">edit profile</Link>
+              </div>
+            </div>
           </div>
-          {note ? <p className="fx-notice">{note}</p> : null}
-          <h2>Notifications</h2>
-          <PushToggle />
-          <h2>Account</h2>
-          <div className="fx-row" style={{ justifyContent: "flex-start" }}>
-            <Link className="fx-btn" href="/settings/profile">Edit profile</Link>
-            {session.user?.role === "moderator" || session.user?.role === "admin" ? <Link className="fx-btn" href="/admin">Staff dashboard</Link> : null}
-            <button className="fx-btn" onClick={() => signOut()}>Sign out</button>
-            <button
-              className="fx-btn fx-btn--ghost"
-              onClick={async () => {
-                if (!confirm("Delete your account? Your profile and posts are removed. This can't be undone.")) return;
-                await api("/users/me", { method: "DELETE" });
-                await signOut();
-              }}
-            >
-              Delete account
-            </button>
-          </div>
+
+          <SectionTitle>your feed</SectionTitle>
+          <Group>
+            <SwitchRow
+              icon={InformationCircleIcon}
+              tint="#7A5AF8"
+              label="Personalised For You"
+              detail="Off: your feed uses only the people you follow, topics you chose, and what's new and well made."
+              checked={feed.data?.personalized ?? true}
+              disabled={!feed.data}
+              onChange={setPersonalized}
+            />
+            <ButtonRow icon={RefreshIcon} tint="#2E9E6A" label="Reset recommendations" detail="Forget what the feed learned about you and start fresh." onClick={resetFeed} />
+          </Group>
+
+          <SectionTitle>this browser</SectionTitle>
+          <Group>
+            <PushToggle />
+          </Group>
+
+          <SectionTitle>settings</SectionTitle>
+          <Group>
+            <LinkRow href="/settings/profile" icon={PencilEdit02Icon} tint={ORANGE} label="edit profile" />
+            <LinkRow href="/settings/notifications" icon={Notification01Icon} tint="#E5484D" label="notifications" />
+            <LinkRow href="/settings/safety" icon={Shield01Icon} tint="#2E9E6A" label="privacy and safety" />
+            <LinkRow href="/settings/blocked" icon={UserBlock01Icon} tint="#6E6E6E" label="blocked people" />
+            <LinkRow href="/settings/muted-topics" icon={VolumeMute02Icon} tint="#7A5AF8" label="muted topics" />
+            <LinkRow href="/settings/standing" icon={CheckmarkBadge01Icon} tint="#3B82F6" label="account standing" />
+            {user.role === "moderator" || user.role === "admin" ? <LinkRow href="/admin" icon={DashboardSquare01Icon} tint="#444" label="staff dashboard" /> : null}
+          </Group>
         </>
       ) : (
-        <div className="fx-row" style={{ justifyContent: "flex-start" }}>
-          <AuthButton className="fx-btn fx-btn--primary">Sign in</AuthButton>
-          <AuthButton mode="signup" className="fx-btn">Create an account</AuthButton>
+        <div className="st-card__buttons" style={{ justifyContent: "flex-start", marginTop: 12 }}>
+          <AuthButton className="st-pill">sign in</AuthButton>
+          <AuthButton mode="signup" className="st-pill st-pill--dark">create an account</AuthButton>
         </div>
       )}
-      <h2>About</h2>
-      <div style={{ display: "grid", gap: 4 }}>
-        <Link className="fx-list-row" href="/welcome">What <Brand /> is</Link>
-        <Link className="fx-list-row" href="/community-guidelines">Community guidelines</Link>
-        <Link className="fx-list-row" href="/privacy">Privacy</Link>
-        <Link className="fx-list-row" href="/terms">Terms</Link>
-      </div>
+
+      <SectionTitle>help & legal</SectionTitle>
+      <Group>
+        <LinkRow href="/welcome" icon={InformationCircleIcon} tint={ORANGE} label="what forooms is" />
+        <LinkRow href="/community-guidelines" icon={Megaphone01Icon} tint="#E5484D" label="community guidelines" />
+        <LinkRow href="/terms" icon={LegalDocument01Icon} tint="#3B82F6" label="terms of service" />
+        <LinkRow href="/privacy" icon={SecurityLockIcon} tint="#2E9E6A" label="privacy policy" />
+      </Group>
+
+      {signedIn ? (
+        <div className="st-exit">
+          <button className="st-pill st-pill--dark" onClick={() => confirm("Log out of Forooms?") && void signOut()}>
+            log out
+          </button>
+          <button className="st-delete" onClick={deleteAccount} disabled={busy}>
+            {busy ? "deleting…" : "delete account"}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

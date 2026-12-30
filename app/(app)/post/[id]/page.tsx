@@ -12,6 +12,7 @@ import { CommentsPanel } from "../../_ui/comments";
 import { ReactionBar } from "../../_ui/reactions";
 import { PostGrid } from "../../_ui/grid";
 import "../../_ui/post.css";
+import { OfficialBadge } from "../../_ui/official-badge";
 
 /**
  * One post: the media large on the left (click a photo or video for the
@@ -55,7 +56,7 @@ export default function PostPage() {
             {p.author ? (
               <Link href={`/@${p.author.handle}`} className="fx-list-row" style={{ padding: 0 }}>
                 <Avatar author={p.author} size={44} />
-                <span><strong>{p.author.displayName}</strong><span className="fx-muted">@{p.author.handle} · {ago(p.createdAt)}</span></span>
+                <span><strong>{p.author.displayName}<OfficialBadge size={14} show={p.author.official} /></strong><span className="fx-muted">@{p.author.handle} · {ago(p.createdAt)}</span></span>
               </Link>
             ) : (
               <span className="fx-list-row" style={{ padding: 0 }}>

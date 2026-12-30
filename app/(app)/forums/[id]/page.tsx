@@ -2,7 +2,7 @@
 
 import { RoomLive } from "../../_ui/live/room-live";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api, useSession } from "../../../lib/forooms-api";
@@ -38,7 +38,10 @@ export default function ForumPage() {
   const client = useQueryClient();
   const toast = useToast();
   const forum = useForum(id);
-  const [picked, setPicked] = useState<string | null>(null);
+  // ?room=<channelId> opens that room (busy-room links, notifications).
+  const params = useSearchParams();
+  const wanted = params.get("room") ?? params.get("channel");
+  const [picked, setPicked] = useState<string | null>(wanted);
   const [roomsOpen, setRoomsOpen] = useState(false);
   const channelId = picked ?? forum.data?.liveChannelId ?? forum.data?.channels[0]?.id ?? null;
   const channel = forum.data?.channels.find((c) => c.id === channelId);

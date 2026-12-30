@@ -1,0 +1,74 @@
+/* Search (search/page.tsx), like the app's search screen. Black page, #121212
+   surfaces with #262626 borders, Titan One section titles and pills in
+   lowercase, white pills with black text, orange for focus. Prefixed sr-. */
+
+
+/* ----------------------------------------------------------- the field ---- */
+.sr-box { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px 0 16px; margin: 0 0 6px; border-radius: 999px; background: #121212; border: 1px solid #262626; color: #8b8b8b; }
+.sr-box:focus-within { border-color: #EC5800; }
+.sr-box input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; color: #fff; font: inherit; font-size: 17px; }
+.sr-box input::placeholder { color: #8b8b8b; }
+.sr-box input::-webkit-search-cancel-button { display: none; }
+.sr-box__clear { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 0; background: #8b8b8b; color: #000; display: grid; place-items: center; cursor: pointer; }
+
+/* --------------------------------------------------------------- chips ---- */
+.sr-filters { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 4px; scrollbar-width: none; }
+.sr-filters::-webkit-scrollbar { display: none; }
+.sr-filter { flex: none; height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #262626; background: #121212; color: #fff; font-family: var(--font-wordmark), sans-serif; font-size: 15px; text-transform: lowercase; cursor: pointer; transition: background .15s, color .15s; }
+.sr-filter.is-on { background: #fff; color: #000; border-color: #fff; }
+
+/* ------------------------------------------------------------ sections ---- */
+.sr-title { font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 18px; line-height: 1.3; text-transform: lowercase; margin: 22px 0 10px; }
+.fx-page .sr-title { font-size: 18px; margin: 22px 0 10px; }
+.sr-head { display: flex; align-items: center; justify-content: space-between; }
+.sr-link { border: 0; background: none; color: #8b8b8b; font-weight: 600; font-size: 14px; cursor: pointer; padding: 6px; }
+.sr-link:hover { color: #fff; }
+
+/* ------------------------------------------------------------- recents ---- */
+.sr-recent { list-style: none; margin: 0; padding: 0; }
+.sr-recent li { display: flex; align-items: center; gap: 4px; border-radius: 14px; }
+.sr-recent li:hover { background: #121212; }
+.sr-recent__go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 11px 8px; border: 0; background: none; color: #fff; font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.sr-recent__go svg { color: #8b8b8b; flex: none; }
+.sr-recent__go span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-recent__x { flex: none; width: 36px; height: 36px; border: 0; background: none; color: #8b8b8b; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+.sr-recent__x:hover { color: #fff; background: #1c1c1c; }
+
+/* --------------------------------------------------------------- ideas ---- */
+.sr-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+.sr-idea { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #262626; background: #121212; color: #fff; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; text-decoration: none; }
+.sr-idea:hover { background: #1a1a1a; }
+.sr-idea__count { color: #8b8b8b; font-weight: 500; font-size: 13px; }
+
+/* ---------------------------------------------------------------- rows ---- */
+.sr-row { display: flex; align-items: center; gap: 12px; padding: 9px 10px; margin: 0 -10px; border-radius: 16px; color: inherit; text-decoration: none; transition: background .15s; }
+.sr-row:hover { background: #121212; }
+.sr-row__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.sr-row__text strong { font-size: 16px; font-weight: 700; display: flex; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-row__text > span { color: #8b8b8b; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-mark { flex: none; width: 46px; height: 46px; border-radius: 14px; object-fit: cover; background: #121212; }
+.sr-mark--letter { display: grid; place-items: center; font-family: var(--font-wordmark), sans-serif; font-size: 22px; color: #fff; background: radial-gradient(120% 120% at 20% 15%, #ff7a2e, #a63e00); }
+.sr-mark--circle { border-radius: 50%; display: grid; place-items: center; color: #fff; }
+.sr-chev { color: #8b8b8b; flex: none; }
+.sr-joined { flex: none; color: #8b8b8b; font-size: 13px; font-weight: 700; padding: 0 6px; }
+.sr-more { display: block; margin: 6px 0 0; border: 0; background: none; color: #EC5800; font-weight: 700; font-size: 14px; cursor: pointer; padding: 6px 0; }
+
+/* --------------------------------------------------------------- pills ---- */
+.sr-pill { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 20px; border-radius: 999px; border: 0; background: #fff; color: #000; font-family: var(--font-wordmark), sans-serif; font-size: 15px; text-transform: lowercase; cursor: pointer; white-space: nowrap; }
+.sr-pill:disabled { opacity: .6; cursor: default; }
+.sr-pill--sm { flex: none; height: 34px; min-width: 70px; padding: 0 16px; font-size: 14px; }
+
+/* -------------------------------------------------------- people cards ---- */
+.sr-rail { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; margin: 0 -4px; padding-left: 4px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.sr-card { flex: none; width: 140px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 12px 14px; border-radius: 22px; background: #121212; border: 1px solid #262626; color: inherit; text-decoration: none; text-align: center; }
+.sr-card strong { margin-top: 6px; font-size: 15px; display: flex; align-items: center; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.sr-card > span { color: #8b8b8b; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 8px; }
+
+/* --------------------------------------------------------------- empty ---- */
+.sr-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 48px 16px; }
+.sr-empty strong { font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 20px; text-transform: lowercase; }
+.sr-empty p { margin: 0 0 8px; color: #8b8b8b; }
+
+@media (max-width: 720px) {
+  .sr-card { width: 128px; }
+}

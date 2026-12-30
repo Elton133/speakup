@@ -11,6 +11,10 @@ import { CloseIcon } from "./icons";
 import { ToastProvider, spring } from "./motion";
 import { refreshPushSubscription } from "../../lib/web-push";
 import { LiveProvider } from "../../lib/live";
+import { onboardedHere } from "../../lib/account";
+
+/** Pages a signed-in person who hasn't onboarded yet is never sent away from. */
+const ONBOARDING_EXEMPT = ["/onboarding", "/complete-profile", "/signin", "/signup", "/privacy", "/terms", "/community-guidelines", "/welcome", "/parent-consent"];
 
 /**
  * App-wide state for the web app: the data cache, the restored session, and
@@ -57,6 +61,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (needsAge) router.replace("/complete-profile");
   }, [needsAge, router]);
+
+  // New accounts go through onboarding once (topics, photo, people, alerts),
+  // as in the app. Never away from the pages someone may need first.
+  const userId = session.user?.id;
+  const needsOnboarding = Boolean(session.user?.needsOnboarding) && !needsAge;
+  const onboardingExempt = ONBOARDING_EXEMPT.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  useEffect(() => {
+    if (needsOnboarding && userId && !onboardingExempt && !onboardedHere(userId)) router.replace("/onboarding");
+  }, [needsOnboarding, userId, onboardingExempt, router]);
 
   // Someone arriving from a push notification or a shared link: counted once
   // for the team's growth numbers, then the tag is tidied out of the address.

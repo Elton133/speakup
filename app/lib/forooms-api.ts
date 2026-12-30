@@ -179,6 +179,13 @@ export async function bootstrap() {
   }
 }
 
+/** Re-reads the signed-in account (after editing the profile) so every page shows the change. */
+export async function refreshUser() {
+  const { user } = await api<{ user: Me }>("/users/me");
+  set({ status: "signedIn", user });
+  return user;
+}
+
 function adopt(body: { user: Me; accessToken: string }) {
   accessToken = body.accessToken;
   setHint(true);

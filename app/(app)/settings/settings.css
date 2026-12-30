@@ -1,0 +1,94 @@
+/* Settings (settings/page.tsx and the pages under it), like the app's "your
+   account" screens. Black page, #121212 groups with #262626 borders, Titan
+   One headings and pills in lowercase, white pills with black text, orange
+   for what's on. Prefixed st-. */
+
+
+/* ------------------------------------------------------------ headings ---- */
+.st-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.fx-page .st-title, .st-title { font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 30px; line-height: 1.2; letter-spacing: .01em; text-transform: lowercase; margin: 0; }
+.st-intro { margin: 0 0 8px; color: #8b8b8b; font-size: 15px; line-height: 1.5; }
+.fx-page .st-section, .st-section { font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 18px; text-transform: lowercase; margin: 26px 0 10px; }
+.st-round { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #121212; border: 1px solid #262626; color: #fff; cursor: pointer; }
+.st-round:hover { background: #1a1a1a; }
+
+/* -------------------------------------------------------------- groups ---- */
+.st-group { border-radius: 22px; background: #121212; border: 1px solid #262626; overflow: hidden; }
+.st-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 10px 16px; border: 0; background: none; color: #fff; font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: background .15s; }
+.st-row + .st-row { border-top: 1px solid #1f1f1f; }
+.st-row:hover { background: #171717; }
+.st-row:disabled, .st-row.is-disabled { cursor: default; opacity: .6; }
+.st-row.is-danger .st-row__label { color: #FF5A5A; }
+.st-tile { flex: none; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; }
+.st-row__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.st-row__label { font-size: 16px; font-weight: 600; }
+.st-row__detail { color: #8b8b8b; font-size: 13px; line-height: 1.4; }
+.st-chev { color: #8b8b8b; flex: none; }
+
+/* -------------------------------------------------------------- switch ---- */
+.st-switch { position: relative; flex: none; display: inline-flex; width: 50px; height: 30px; }
+.st-switch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.st-switch input:disabled { cursor: default; }
+.st-switch__track { width: 100%; height: 100%; border-radius: 999px; background: #2a2a2a; transition: background .2s; }
+.st-switch__thumb { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+.st-switch input:checked + .st-switch__track { background: #EC5800; }
+.st-switch input:checked + .st-switch__track .st-switch__thumb { transform: translateX(20px); }
+.st-switch input:focus-visible + .st-switch__track { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* --------------------------------------------------------------- pills ---- */
+.st-pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 20px; border-radius: 999px; border: 0; background: #fff; color: #000 !important; font-family: var(--font-wordmark), sans-serif; font-size: 15px; text-transform: lowercase; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.st-pill:disabled { opacity: .6; cursor: default; }
+.st-pill--dark { background: #121212; color: #fff !important; border: 1px solid #262626; }
+.st-pill--sm { height: 34px; padding: 0 14px; font-size: 14px; }
+
+/* ------------------------------------------------------- identity card ---- */
+.st-card { position: relative; border-radius: 26px; overflow: hidden; background: #121212; border: 1px solid #262626; margin-top: 6px; }
+.st-card__banner { height: 96px; background: radial-gradient(140% 140% at 15% 0%, #ff8a3d 0%, #EC5800 35%, #5a1f00 100%); }
+.st-card__banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-card__body { display: grid; justify-items: center; gap: 2px; padding: 0 16px 18px; margin-top: -40px; text-align: center; }
+.st-card__ring { display: inline-flex; padding: 4px; border-radius: 50%; background: #121212; margin-bottom: 6px; }
+.st-card__name { display: flex; align-items: center; font-size: 20px; font-weight: 800; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.st-card__handle { color: #8b8b8b; font-size: 14px; }
+.st-card__buttons { display: flex; gap: 8px; justify-content: center; margin-top: 14px; flex-wrap: wrap; }
+
+/* -------------------------------------------------------- exit buttons ---- */
+.st-exit { display: grid; justify-items: center; gap: 10px; margin-top: 30px; }
+.st-exit .st-pill { min-width: 200px; }
+.st-delete { border: 0; background: none; color: #FF5A5A; font-weight: 700; font-size: 14px; cursor: pointer; padding: 8px; }
+.st-delete:hover { text-decoration: underline; }
+
+.st-note { margin: 10px 0 0; padding: 10px 14px; border-radius: 14px; background: rgba(236,88,0,.1); border: 1px solid rgba(236,88,0,.3); color: #FFB48A; font-size: 14px; }
+
+/* --------------------------------------------------------------- lists ---- */
+.st-person { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+.st-person + .st-person { border-top: 1px solid #1f1f1f; }
+.st-person__text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.st-person__text strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-person__text span { color: #8b8b8b; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.st-add { display: flex; gap: 8px; margin: 6px 0 14px; }
+.st-add input { flex: 1; min-width: 0; height: 46px; padding: 0 18px; border-radius: 999px; border: 1px solid #262626; background: #121212; color: #fff; font: inherit; font-size: 16px; outline: none; }
+.st-add input:focus { border-color: #EC5800; }
+.st-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-chip { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid #262626; background: #121212; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.st-chip:hover { background: #1a1a1a; }
+.st-chip.is-on { background: #EC5800; border-color: #EC5800; }
+
+/* ------------------------------------------------------------ standing ---- */
+.st-standing { display: grid; gap: 10px; padding: 22px; border-radius: 24px; background: #121212; border: 1px solid #262626; }
+.st-standing__state { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-wordmark), sans-serif; font-size: 24px; text-transform: lowercase; }
+.st-standing__dot { width: 14px; height: 14px; border-radius: 50%; }
+.st-standing p { margin: 0; color: #D8D8D2; line-height: 1.5; }
+.st-standing small { color: #8b8b8b; font-size: 13px; }
+
+/* --------------------------------------------------------------- empty ---- */
+.st-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 40px 16px; color: #8b8b8b; }
+.st-empty strong { color: #fff; font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 20px; text-transform: lowercase; }
+.st-empty p { margin: 0 0 8px; max-width: 380px; }
+
+/* The browser push row (push-toggle.tsx uses .fx-toggle) inside a group. */
+.st-group .fx-toggle { padding: 14px 16px; border-bottom: 0; }
+
+@media (max-width: 720px) {
+  .fx-page .st-title, .st-title { font-size: 26px; }
+}

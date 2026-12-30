@@ -16,6 +16,7 @@ import { CommentsPanel } from "./comments";
 import { PostMenu } from "./post-menu";
 import { ReactionChip, ReactionPicker, useReactionTrigger } from "./reactions";
 import { Sparks, softSpring, spring, useHeartBurst, useToast } from "./motion";
+import { OfficialBadge } from "./official-badge";
 
 /**
  * The full-screen vertical feed: one post per screen, snapping, with the
@@ -27,18 +28,22 @@ export function Feed({
   query,
   empty,
   overlay,
+  lead: Lead,
 }: {
   query: UseInfiniteQueryResult<InfiniteData<PostPage>>;
   empty: React.ReactNode;
   /** Floats over the top of the feed (the topic row). */
   overlay?: React.ReactNode;
+  /** A first screen before the posts (Home's "today"); gets a way to move on to the first post. */
+  lead?: React.ComponentType<{ onNext: () => void }>;
 }) {
   const posts = useMemo(() => {
     const seen = new Set<string>();
     return (query.data?.pages.flatMap((p) => p.posts) ?? []).filter((p) => !seen.has(p.id) && seen.add(p.id));
   }, [query.data]);
   const scroller = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
+  // -1 while the lead screen is showing.
+  const [active, setActive] = useState(Lead ? -1 : 0);
   const [comments, setComments] = useState<Post | null>(null);
   const dwell = useRef(new Dwell());
 
@@ -79,6 +84,8 @@ export function Feed({
     root.scrollBy({ top: delta * root.clientHeight, behavior: "smooth" });
   }, []);
 
+  const next = useCallback(() => go(1), [go]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -111,6 +118,11 @@ export function Feed({
     <div className={`fx-feedwrap ${comments ? "has-panel" : ""}`}>
       {overlay}
       <div className="fx-feed" ref={scroller}>
+        {Lead ? (
+          <section className="fx-slide hm-slide" data-index={-1} aria-label="Today">
+            <Lead onNext={next} />
+          </section>
+        ) : null}
         {posts.map((post, i) => (
           <section className="fx-slide" key={post.id} data-index={i} aria-label={`Post ${i + 1}`}>
             <Slide post={post} active={i === active} onComments={() => setComments(post)} />
@@ -133,7 +145,7 @@ export function Feed({
         </section>
       </div>
       <div className="fx-stepper">
-        <button className="fx-icon-btn fx-icon-btn--round" aria-label="Previous post" disabled={active === 0} onClick={() => go(-1)}>
+        <button className="fx-icon-btn fx-icon-btn--round" aria-label="Previous post" disabled={active <= (Lead ? -1 : 0)} onClick={() => go(-1)}>
           <ChevronUpIcon />
         </button>
         <button className="fx-icon-btn fx-icon-btn--round" aria-label="Next post" disabled={active >= posts.length} onClick={() => go(1)}>
@@ -206,7 +218,8 @@ function Slide({ post, active, onComments }: { post: Post; active: boolean; onCo
         >
           {post.author ? (
             <Link href={`/@${post.author.handle}`} className="fx-caption__who" onClick={() => trackPost("profile_tap", post)}>
-              {post.author.displayName} <span>@{post.author.handle}</span>
+              {post.author.displayName}
+              <OfficialBadge size={14} show={post.author.official} /> <span>@{post.author.handle}</span>
             </Link>
           ) : (
             <span className="fx-caption__who">Anonymous</span>
