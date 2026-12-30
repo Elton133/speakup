@@ -220,7 +220,24 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       setCard(room);
       setEndReason(null);
       setChat([]);
-      await lkRoom.connect(join.url, join.token, { autoSubscribe: true });
+      // Never wait forever: an unreachable live server (a wrong URL, a
+      // blocked network) fails after 20 seconds with a clear message.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        await Promise.race([
+          lkRoom.connect(join.url, join.token, { autoSubscribe: true }),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error("Couldn't reach the live room. Check your connection and try again.")), 20_000);
+          }),
+        ]);
+      } catch (e) {
+        lkRoom.removeAllListeners();
+        await lkRoom.disconnect().catch(() => undefined);
+        roomRef.current = null;
+        throw e;
+      } finally {
+        clearTimeout(timer);
+      }
       setStatus("live");
       refresh();
       // The last few chat lines, for anyone joining partway through.
