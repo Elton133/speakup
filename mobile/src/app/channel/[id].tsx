@@ -789,7 +789,7 @@ const styles = StyleSheet.create({
   updateBody: { color: pin.text, fontSize: 16, lineHeight: 23 },
   updateMedia: {
     marginHorizontal: -14,
-    backgroundColor: "#121211",
+    backgroundColor: "#000000",
   },
   updateActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   reaction: {
@@ -815,7 +815,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 10,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#3A3A36",
+    borderTopColor: "#262626",
   },
   commentInput: {
     flex: 1,

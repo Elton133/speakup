@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
     backgroundColor: pin.bg,
   },
   headerSide: { width: 56, justifyContent: "center" },
-  headerTitle: { flex: 1, textAlign: "center", color: pin.text, fontSize: 17, fontWeight: "500" },
+  headerTitle: { flex: 1, textAlign: "center", color: pin.text, fontSize: 19, fontFamily: "TitanOne", lineHeight: 25 },
   search: {
     height: 44,
     flexDirection: "row",

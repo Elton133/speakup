@@ -85,6 +85,8 @@ export type ApiPost = {
   createdAt: string;
   /** A creative showcase format; absent means an ordinary post. */
   format?: PostFormat | null;
+  /** The background card a text post wears (see theme/cards.ts). */
+  card?: string | null;
   /** Premieres only: when the video goes live (ISO). */
   premiereAt?: string | null;
   /** Ranked feeds only: why this post is here, e.g. "Because you're into Prayer". */
@@ -133,4 +135,6 @@ export type CreatePostInput = {
   pollOptions?: string[];
   pollEndsAt?: string | null;
   parentId?: string | null;
+  /** The background card a text post wears (theme/cards.ts ids). */
+  card?: string | null;
 };

@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
   emptyDetail: { color: pin.muted, fontSize: 15 },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#3A3A36",
+    borderTopColor: "#262626",
     paddingTop: 10,
     gap: 10,
   },

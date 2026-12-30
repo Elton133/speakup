@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
   trackFill: { height: 4, borderRadius: 2 },
   voiceTime: { fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] },
   videoBox: { borderRadius: 16, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#000" },
-  videoPoster: { alignItems: "center", justifyContent: "center", backgroundColor: "#151513" },
+  videoPoster: { alignItems: "center", justifyContent: "center", backgroundColor: "#121212" },
   videoPlay: { width: 54, height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(236,88,0,0.92)" },
   videoTime: { position: "absolute", right: 10, bottom: 8, color: "#FFFFFF", fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] },
 });

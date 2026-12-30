@@ -45,6 +45,9 @@ export async function issueRefreshToken(userId: string, userAgent?: string) {
  * so every session for that user is revoked rather than just this one — the
  * attacker and the victim both get logged out, which is the safe outcome.
  */
+/** How long a just-rotated refresh token may be presented again, as a retry. */
+const REUSE_GRACE_MS = 2 * 60_000;
+
 export async function rotateRefreshToken(token: string, userAgent?: string) {
   const current = await SessionModel.findOne({ tokenHash: sha256(token) });
   if (!current) throw unauthorized("Please sign in again.");
@@ -55,6 +58,17 @@ export async function rotateRefreshToken(token: string, userAgent?: string) {
   //
   // This ordering is the whole feature: when rotation also set `revokedAt`,
   // the revoked guard below returned first and this branch never ran.
+  //
+  // Except just after a rotation: a phone that lost the answer to its refresh
+  // (a timeout, a dropped signal, the app closed mid-request) retries with the
+  // same token moments later. Within the grace window that is a retry, not
+  // theft: it gets a fresh session of its own, and nobody is signed out.
+  if (current.rotatedAt && Date.now() - current.rotatedAt.getTime() < REUSE_GRACE_MS && !current.revokedAt) {
+    if (current.expiresAt.getTime() < Date.now()) throw unauthorized("Please sign in again.");
+    const userId = String(current.userId);
+    const next = await issueRefreshToken(userId, userAgent);
+    return { userId, ...next };
+  }
   if (current.rotatedAt) {
     await SessionModel.updateMany(
       { userId: current.userId, revokedAt: null },

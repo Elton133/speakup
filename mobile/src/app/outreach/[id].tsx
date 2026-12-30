@@ -41,7 +41,7 @@ export default function OutreachDetailScreen() {
   if (!event)
     return (
       <View style={{ flex: 1, backgroundColor: pin.bg }}>
-        <PinHeader title="Outreach" />
+        <PinHeader title="outreach" />
         <View style={styles.missing}>
           <Text selectable style={[styles.body, { textAlign: "center" }]}>
             {events.isLoading ? "Loading outreach…" : "This outreach is not available."}
@@ -54,7 +54,7 @@ export default function OutreachDetailScreen() {
   const sendDisabled = join.isPending || invalid;
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Outreach" />
+      <PinHeader title="outreach" />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"

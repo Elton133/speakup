@@ -9,7 +9,9 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  ApiError,
   api,
   clearTokens,
   readTokens,
@@ -19,6 +21,9 @@ import {
 } from "@/lib/api-client";
 import type { AgeGroup } from "@/api/ages";
 import { reportReferral } from "@/lib/referral";
+
+/** The signed-in account, remembered for a fast next launch. */
+const ME_KEY = "forooms.me";
 
 export type Me = {
   id: string;
@@ -108,21 +113,51 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => setSignedOutHandler(null);
   }, []);
 
-  // Resume a stored session on cold start.
+  // Remember who's signed in, so the next launch can open straight into the
+  // app instead of waiting on the server.
+  useEffect(() => {
+    if (!ready) return;
+    if (user) void AsyncStorage.setItem(ME_KEY, JSON.stringify(user)).catch(() => undefined);
+    else void AsyncStorage.removeItem(ME_KEY).catch(() => undefined);
+  }, [user, ready]);
+
+  // Resume a stored session on cold start. With a remembered account the app
+  // opens at once and checks with the server in the background. Only the
+  // server saying the session is over signs you out; a weak signal, a timeout
+  // or a server waking up keeps you signed in.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      try {
-        if (await readTokens()) {
+      const tokens = await readTokens().catch(() => null);
+      if (!tokens) {
+        if (!cancelled) setReady(true);
+        return;
+      }
+      const cached = await AsyncStorage.getItem(ME_KEY).catch(() => null);
+      if (cached && !cancelled) {
+        try {
+          setUser(JSON.parse(cached) as Me);
+          setReady(true);
+        } catch {
+          // A broken cache: wait for the server below instead.
+        }
+      }
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt++) {
+        try {
           const { user: me } = await api<{ user: Me }>("/users/me");
           if (!cancelled) setUser(me);
+          break;
+        } catch (e) {
+          // The session really ended: the client has already cleared it.
+          if (e instanceof ApiError && e.status === 401) {
+            if (!cancelled) setUser(null);
+            break;
+          }
+          // Couldn't reach the server: try again shortly, staying signed in.
+          await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
         }
-      } catch {
-        // An unusable stored session is the same as no session.
-        await clearTokens();
-      } finally {
-        if (!cancelled) setReady(true);
       }
+      if (!cancelled) setReady(true);
     })();
     return () => {
       cancelled = true;

@@ -3,7 +3,8 @@ import { Platform, View, type ViewProps } from "react-native";
 import type { ApiPost } from "@/api/types";
 import { AppText as Text } from "@/components/app-text";
 import { BrandMark } from "@/components/brand-mark";
-import { tileColorFor } from "@/theme/pin";
+import { CardBackdrop } from "@/components/card-backdrop";
+import { cardFor } from "@/theme/cards";
 
 /**
  * What the share card needs, and nothing else.
@@ -104,7 +105,7 @@ export function ShareablePostCard({
   const size = SHARE_CARD_SIZE[format];
   const text = clip(post.quote || firstCardText(post.body), story ? 300 : 240);
   const fontSize = quoteSize(text.length, story);
-  const color = tileColorFor(post.id);
+  const color = cardFor(post);
   const photo = post.photoUrl ?? null;
   const shortLink = link.replace(/^https?:\/\//, "");
   const pad = story ? 28 : 24;
@@ -212,7 +213,7 @@ export function ShareablePostCard({
             borderRadius: 24,
             borderCurve: "continuous",
             overflow: "hidden",
-            backgroundColor: photo ? "#1A1A18" : color.bg,
+            backgroundColor: photo ? "#121212" : color.bg,
             justifyContent: photo ? "flex-end" : "center",
             padding: story ? 26 : 22,
           }}
@@ -234,8 +235,10 @@ export function ShareablePostCard({
                 }}
               />
             </>
-          ) : null}
-          {quote(photo ? "#FFFFFF" : color.fg, Boolean(photo))}
+          ) : (
+            <CardBackdrop card={color} />
+          )}
+          {quote(photo ? "#FFFFFF" : color.fg, true)}
         </View>
 
         {/* Author */}

@@ -25,13 +25,15 @@ const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
  * who follows you makes you friends, and we suggest saying hi.
  */
 export default function PersonSheet() {
-  // `layers`: how many sheets sit between this one and a normal page (a
-  // circle or room is one, its settings another). Opening a chat or a profile
-  // closes them first, or it would land behind them.
+  // `layers`: how many sheets are stacked over the circle or room this was
+  // opened from (this one, plus circle settings if it's open). A page opened
+  // from here goes on top of the circle or room itself, so those sheets are
+  // put away first, or it would sit underneath them. Back then returns to the
+  // circle or room.
   const { id, layers } = useLocalSearchParams<{ id: string; layers?: string }>();
   const go = (href: Href) => {
     const n = Number(layers) || 0;
-    if (n > 0) router.dismiss(n + 1);
+    if (n > 0) router.dismiss(n);
     router.push(href);
   };
   const insets = useSafeAreaInsets();
@@ -165,7 +167,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", gap: 10 },
   action: { flex: 1, flexDirection: "row", gap: 8, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
   actionMain: { backgroundColor: ORANGE },
-  actionQuiet: { backgroundColor: "#2E2E2B" },
+  actionQuiet: { backgroundColor: "#1C1C1C" },
   actionText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700", lineHeight: 20 },
   section: { color: pin.muted, fontSize: 14, fontWeight: "700", marginTop: 4 },
   forumName: { color: pin.text, fontSize: 13, fontWeight: "700" },

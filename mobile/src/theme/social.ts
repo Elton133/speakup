@@ -115,14 +115,14 @@ export const socialDark: SocialColors = {
   // palette sit in the same system: true black page, warm greys, one orange.
   surface: "#000000",
   canvas: "#000000",
-  soft: "#191917",
-  raised: "#222220",
-  line: "#2A2A27",
+  soft: "#121212",
+  raised: "#161616",
+  line: "#1A1A1A",
   ink: "#FFFFFF",
   muted: "#A5A5A0",
   // Filled surfaces: hero cards, dark panels. Buttons use PillButton, which
   // now fills with the brand orange instead.
-  black: "#191917",
+  black: "#121212",
   white: "#FFFFFF",
   whiteMuted: "rgba(255,255,255,.62)",
   mint: "#BCE7E1",

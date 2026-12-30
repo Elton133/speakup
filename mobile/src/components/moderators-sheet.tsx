@@ -73,12 +73,12 @@ export function ModeratorsSheet({ forumId, visible, onClose }: { forumId: string
 
 const styles = StyleSheet.create({
   lede: { color: pin.muted, fontSize: 14, paddingHorizontal: 16, paddingBottom: 10 },
-  search: { marginHorizontal: 16, marginBottom: 8, height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: "#262624", color: pin.text, fontSize: 15, fontFamily: "GoogleSansFlex" },
+  search: { marginHorizontal: 16, marginBottom: 8, height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: "#141414", color: pin.text, fontSize: 15, fontFamily: "GoogleSansFlex" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 9 },
   name: { color: pin.text, fontSize: 16, fontWeight: "700" },
   role: { color: pin.muted, fontSize: 13 },
   button: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
-  buttonQuiet: { backgroundColor: "#2A2A28" },
+  buttonQuiet: { backgroundColor: "#1A1A1A" },
   buttonText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
   empty: { color: pin.muted, textAlign: "center", paddingTop: 24 },
 });

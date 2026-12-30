@@ -120,7 +120,7 @@ export function StartForoomSheet({ visible, onClose }: { visible: boolean; onClo
               accessibilityState={{ disabled: !ready, busy: create.isPending }}
               disabled={!ready}
               onPress={start}
-              style={({ pressed }) => [styles.go, !ready && { backgroundColor: "#2A2A28" }, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.go, !ready && { backgroundColor: "#1A1A1A" }, pressed && { opacity: 0.85 }]}
             >
               {create.isPending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={[styles.goText, !ready && { color: pin.muted }]}>start a foroom</Text>}
             </Pressable>
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 14,
     borderRadius: 18,
-    backgroundColor: "#262624",
+    backgroundColor: "#141414",
     color: pin.text,
     fontSize: 17,
     fontFamily: "GoogleSansFlex",
@@ -166,9 +166,9 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     justifyContent: "center",
-    backgroundColor: "#262624",
+    backgroundColor: "#141414",
     borderWidth: 1,
-    borderColor: "#34342F",
+    borderColor: "#262626",
   },
   chipOn: { backgroundColor: ORANGE, borderColor: ORANGE },
   chipText: { color: "#D8D8D2", fontSize: 14, fontWeight: "600" },

@@ -54,7 +54,7 @@ export default function ScriptureChapterScreen() {
   if (!ready)
     return (
       <View style={{ flex: 1, backgroundColor: pin.bg }}>
-        <PinHeader title="Scripture" />
+        <PinHeader title="scripture" />
         <View style={styles.loading}>
           <ActivityIndicator color={pin.muted} />
           <Text style={styles.caption}>
@@ -69,7 +69,7 @@ export default function ScriptureChapterScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Scripture" />
+      <PinHeader title="scripture" />
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{

@@ -237,7 +237,7 @@ export function PillButton({
   compact?: boolean;
 }) {
   const s = useSocial();
-  const backgroundColor = tone === "dark" ? "#EC5800" : tone === "mint" ? "#2E2E2B" : "transparent";
+  const backgroundColor = tone === "dark" ? "#EC5800" : tone === "mint" ? "#1C1C1C" : "transparent";
   const color = tone === "light" ? s.ink : "#FFFFFF";
   return (
     <PressableScale accessibilityLabel={label} onPress={onPress} accessibilityRole="button">
@@ -251,7 +251,7 @@ export function PillButton({
           justifyContent: "center",
           backgroundColor,
           borderWidth: tone === "light" ? 1.5 : 0,
-          borderColor: "#5C5C58",
+          borderColor: "#3A3A3A",
         }}
       >
         <Text style={{ color, fontSize: compact ? 14 : 16, fontWeight: "600" }}>{label}</Text>

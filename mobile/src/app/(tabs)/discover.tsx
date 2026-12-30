@@ -156,14 +156,14 @@ function ForumRow({ forum, category }: { forum: Forum; category?: string }) {
 
 const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 14 },
-  title: { color: pin.text, fontSize: 30, fontWeight: "800", letterSpacing: -0.5 },
+  title: { color: pin.text, fontSize: 30, fontFamily: "TitanOne", lineHeight: 38 },
   topIcons: { flexDirection: "row", alignItems: "center", gap: 18 },
   search: {
     marginHorizontal: 16,
     height: 50,
     borderRadius: 18,
     borderCurve: "continuous",
-    backgroundColor: "#1C1C1A",
+    backgroundColor: "#121212",
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
@@ -174,13 +174,13 @@ const styles = StyleSheet.create({
   section: { color: pin.text, fontSize: 19, fontWeight: "700" },
   showAll: { flexDirection: "row", alignItems: "center", gap: 4 },
   showAllText: { color: pin.text, fontSize: 15, fontWeight: "600", textDecorationLine: "underline" },
-  card: { marginHorizontal: 16, padding: 14, gap: 14, borderRadius: 24, borderCurve: "continuous", backgroundColor: "#1C1C1A" },
+  card: { marginHorizontal: 16, padding: 14, gap: 14, borderRadius: 24, borderCurve: "continuous", backgroundColor: "#121212" },
   cardTop: { flexDirection: "row", gap: 14 },
   name: { color: pin.text, fontSize: 18, fontWeight: "700", lineHeight: 22 },
   meta: { color: pin.muted, fontSize: 13 },
   strong: { color: pin.text, fontWeight: "700" },
   description: { color: "#C8C8C2", fontSize: 14, lineHeight: 19 },
   join: { height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
-  joined: { backgroundColor: "#2A2A28" },
+  joined: { backgroundColor: "#1A1A1A" },
   joinLabel: { color: "#FFFFFF", fontSize: 16, fontWeight: "700", lineHeight: 20 },
 });

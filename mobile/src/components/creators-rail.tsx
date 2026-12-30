@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   burstDot: { position: "absolute", width: 6, height: 6, borderRadius: 3 },
-  thumb: { overflow: "hidden", backgroundColor: "#121211", borderCurve: "continuous" },
+  thumb: { overflow: "hidden", backgroundColor: "#000000", borderCurve: "continuous" },
   thumbBadge: {
     position: "absolute",
     right: 8,

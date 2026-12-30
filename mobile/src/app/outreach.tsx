@@ -18,7 +18,7 @@ export default function OutreachScreen() {
   const pull = usePullRefresh(events.refetch);
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Outreach" />
+      <PinHeader title="outreach" />
       <FlatList<OutreachEvent>
         data={events.data || []}
         keyExtractor={(item) => item.id}
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   status: { fontSize: 13, fontWeight: "600" },
   title: { color: pin.text, fontSize: 20, lineHeight: 26, fontWeight: "600" },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: "#2A2A27", marginVertical: 2 },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: "#1A1A1A", marginVertical: 2 },
   meta: { color: pin.text, fontSize: 13, fontWeight: "500" },
   caption: { color: pin.muted, fontSize: 13 },
 });

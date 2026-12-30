@@ -4,7 +4,7 @@ import {
   GoogleIcon,
   UserIcon,
   ViewIcon,
-  ViewOffSlashIcon,
+  EyeClosedIcon,
 } from "@hugeicons/core-free-icons";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -45,7 +45,7 @@ type Step = "choose" | "form" | "code" | "profile";
 const ORDER: Record<Step, number> = { choose: 0, form: 1, code: 2, profile: 3 };
 
 const ORANGE = "#EC5800";
-const FIELD = "#2C2C2C";
+const FIELD = "#161616";
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const THIS_YEAR = new Date().getFullYear();
@@ -612,7 +612,7 @@ function PasswordField({ value, onChange, onSubmit, newPassword }: { value: stri
         style={styles.input}
       />
       <Pressable accessibilityRole="button" accessibilityLabel={shown ? "Hide password" : "Show password"} onPress={() => setShown((s) => !s)} hitSlop={8} style={{ padding: 10 }}>
-        <Icon icon={shown ? ViewIcon : ViewOffSlashIcon} size={20} color="#A8A8A8" />
+        <Icon icon={shown ? ViewIcon : EyeClosedIcon} size={20} color="#A8A8A8" />
       </Pressable>
     </View>
   );
@@ -722,7 +722,7 @@ const styles = StyleSheet.create({
   label: { color: pin.text, fontSize: 17, fontWeight: "700", marginTop: 6 },
   hint: { color: "#A8A8A8", fontSize: 14, lineHeight: 19, marginLeft: 10, marginTop: -4 },
   suggestions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginLeft: 4 },
-  suggestion: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: "#242424", borderWidth: 1, borderColor: "#3A3A3A" },
+  suggestion: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: "#161616", borderWidth: 1, borderColor: "#3A3A3A" },
   suggestionOn: { backgroundColor: ORANGE, borderColor: ORANGE },
   suggestionLabel: { color: "#D8D8D8", fontSize: 14, fontWeight: "600" },
   error: { color: "#FF8A9A", fontSize: 14, backgroundColor: "rgba(255,64,96,0.12)", borderRadius: 8, overflow: "hidden", paddingHorizontal: 14, paddingVertical: 10 },
@@ -740,5 +740,5 @@ const styles = StyleSheet.create({
   submit: { height: 50, borderRadius: 999, alignItems: "center", justifyContent: "center", marginTop: 16 },
   legal: { color: "#8B8B8B", fontSize: 13, lineHeight: 19, textAlign: "center", marginTop: 22 },
   legalLink: { color: "#E6E6E6" },
-  foot: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#383838", alignItems: "center", paddingTop: 18 },
+  foot: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#262626", alignItems: "center", paddingTop: 18 },
 });

@@ -20,7 +20,7 @@ const ORANGE = "#EC5800";
 const BUBBLE = 64;
 const RING = 2.5;
 const INNER = BUBBLE - 10;
-const SEEN_RING = "#4A4A47";
+const SEEN_RING = "#333333";
 
 /* ------------------------------------------------------------- seen ---- */
 

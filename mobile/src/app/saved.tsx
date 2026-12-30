@@ -56,7 +56,7 @@ export default function SavedScreen() {
         onRefresh={pull.onRefresh}
         header={
           <View>
-            <PinHeader title="Saved" />
+            <PinHeader title="saved" />
             <Text style={styles.lede}>Save posts and return when you have more time.</Text>
             <ScrollView
               horizontal

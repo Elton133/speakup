@@ -4,7 +4,7 @@ import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { pin } from "@/theme/pin";
 
-const FILL = "#2C2C2A";
+const FILL = "#141414";
 
 /**
  * One option in a "select type" step, as in a Clubhouse sheet: the icon sits
@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "transparent",
   },
-  rowOn: { backgroundColor: FILL, borderColor: "#4A4A46" },
+  rowOn: { backgroundColor: FILL, borderColor: "#333333" },
   tile: { width: 34, height: 34, borderRadius: 9, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: FILL },
   title: { color: pin.text, fontSize: 20, fontWeight: "500" },
   detail: { color: pin.muted, fontSize: 17, marginTop: 1 },

@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     gap: 8,
     height: 48,
   },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: "#3A3A36" },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: "#262626" },
   title: {
     color: pin.text,
     fontSize: 17,

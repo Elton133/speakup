@@ -166,8 +166,8 @@ function CircleTop({
 const styles = StyleSheet.create({
   top: { backgroundColor: pin.sheet, paddingTop: 8, paddingBottom: 6 },
   bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, marginTop: 4 },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#262624", borderWidth: 1, borderColor: "#3A3A37" },
-  leave: { height: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#262624", borderWidth: 1, borderColor: "#3A3A37" },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
+  leave: { height: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
   leaveText: { color: "#FF5A2E", fontSize: 18, fontWeight: "700" },
   kindRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 26, marginTop: 20 },
   kindText: { color: pin.text, fontSize: 18 },

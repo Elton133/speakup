@@ -44,9 +44,9 @@ export function ProviderButtons() {
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View style={{ flex: 1, height: 1, backgroundColor: "#2A2A27" }} />
+        <View style={{ flex: 1, height: 1, backgroundColor: "#1A1A1A" }} />
         <Text style={{ color: pin.muted, fontSize: 13 }}>or</Text>
-        <View style={{ flex: 1, height: 1, backgroundColor: "#2A2A27" }} />
+        <View style={{ flex: 1, height: 1, backgroundColor: "#1A1A1A" }} />
       </View>
 
       {google ? (

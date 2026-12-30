@@ -19,7 +19,7 @@ export default function BeyondWallsScreen() {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Beyond the walls" />
+      <PinHeader title="beyond the walls" />
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 16,
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   section: { color: pin.text, fontSize: 18, fontWeight: "600", paddingBottom: 12 },
   group: { borderRadius: 24, borderCurve: "continuous", backgroundColor: pin.card },
   principle: { flexDirection: "row", gap: 14, padding: 18 },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#2A2A27" },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#1A1A1A" },
   rank: {
     width: 18,
     color: pin.muted,

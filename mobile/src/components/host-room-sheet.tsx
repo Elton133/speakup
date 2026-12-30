@@ -98,7 +98,7 @@ export function HostRoomSheet({ forumId, visible, onClose }: { forumId: string; 
             accessibilityState={{ disabled: !ready, busy: create.isPending }}
             disabled={!ready}
             onPress={open}
-            style={({ pressed }) => [styles.go, !ready && { backgroundColor: "#2A2A28" }, pressed && { opacity: 0.85 }]}
+            style={({ pressed }) => [styles.go, !ready && { backgroundColor: "#1A1A1A" }, pressed && { opacity: 0.85 }]}
           >
             {create.isPending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={[styles.goText, !ready && { color: pin.muted }]}>open room</Text>}
           </Pressable>
@@ -190,15 +190,15 @@ function Row({ icon, title, detail, onPress }: { icon: typeof GlobeIcon; title: 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 22, paddingTop: 6, gap: 14 },
   choices: { paddingHorizontal: 22, paddingTop: 14, gap: 5 },
-  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: "#262624", borderWidth: 1, borderColor: "#34342F" },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
   rowOn: { borderColor: ORANGE },
   rowTitle: { color: pin.text, fontSize: 16, fontWeight: "700" },
   rowDetail: { color: pin.muted, fontSize: 13, marginTop: 2 },
-  input: { minHeight: 56, paddingHorizontal: 18, paddingVertical: 14, borderRadius: 18, backgroundColor: "#262624", color: pin.text, fontSize: 17, fontFamily: "GoogleSansFlex" },
-  banner: { minHeight: 170, borderRadius: 20, padding: 22, paddingTop: 22, backgroundColor: "#2C2C2A", textAlignVertical: "top", fontSize: 19, lineHeight: 26 },
+  input: { minHeight: 56, paddingHorizontal: 18, paddingVertical: 14, borderRadius: 18, backgroundColor: "#141414", color: pin.text, fontSize: 17, fontFamily: "GoogleSansFlex" },
+  banner: { minHeight: 170, borderRadius: 20, padding: 22, paddingTop: 22, backgroundColor: "#141414", textAlignVertical: "top", fontSize: 19, lineHeight: 26 },
   tabs: { flexDirection: "row", gap: 8 },
-  tab: { paddingHorizontal: 15, height: 39, borderRadius: 20, justifyContent: "center", borderWidth: 1.5, borderColor: "#3A3A37" },
-  tabOn: { backgroundColor: "#3A3A37", borderColor: "#E6E6E0" },
+  tab: { paddingHorizontal: 15, height: 39, borderRadius: 20, justifyContent: "center", borderWidth: 1.5, borderColor: "#262626" },
+  tabOn: { backgroundColor: "#262626", borderColor: "#E6E6E0" },
   tabText: { color: pin.text, fontSize: 18, fontWeight: "800" },
   hint: { color: pin.muted, fontSize: 13, lineHeight: 18 },
   go: { height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE, marginTop: 4 },

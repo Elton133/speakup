@@ -26,6 +26,6 @@ export default function MakeFriendsScreen() {
 
 const styles = StyleSheet.create({
   body: { flex: 1, paddingHorizontal: 20 },
-  title: { color: pin.text, fontSize: 30, fontWeight: "800", letterSpacing: -0.5 },
+  title: { color: pin.text, fontSize: 30, fontFamily: "TitanOne", lineHeight: 38 },
   sub: { color: pin.text, fontSize: 17, lineHeight: 24, marginTop: 6 },
 });

@@ -71,7 +71,7 @@ export default function TodayScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Today on forooms" />
+      <PinHeader title="today on forooms" />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"

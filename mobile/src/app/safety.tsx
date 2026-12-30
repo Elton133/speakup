@@ -20,7 +20,7 @@ export default function SafetyScreen() {
   const [quietHours, setQuietHours] = useState(false);
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Privacy and safety" />
+      <PinHeader title="privacy and safety" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         <Text style={styles.intro}>
           Control privacy, safety and how forooms gets your attention.
