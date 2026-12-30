@@ -25,7 +25,7 @@ export default function CirclesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Circles" right={<HeaderIcon icon={Add01Icon} label="New circle" onPress={() => setCreating(true)} />} />
+      <PinHeader title="circles" right={<HeaderIcon icon={Add01Icon} label="New circle" onPress={() => setCreating(true)} />} />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         <Text style={styles.intro}>Small groups of your people, up to 25. Start one, then invite friends with a link.</Text>
 

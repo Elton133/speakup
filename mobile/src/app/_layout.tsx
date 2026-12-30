@@ -31,9 +31,8 @@ export default function RootLayout() {
     TitanOne: TitanOne_400Regular,
   });
   /* eslint-enable @typescript-eslint/no-require-imports */
-  useEffect(() => {
-    if (loaded) SplashScreen.hideAsync();
-  }, [loaded]);
+  // The splash stays up until the stored session is known (RootNavigator
+  // hides it), so launch never shows a blank screen in between.
   if (!loaded) return null;
   return (
     <ThemePreferenceProvider>
@@ -66,6 +65,9 @@ function RootNavigator() {
   // Hold the splash until the stored session has been checked: showing the
   // feed and then bouncing to the welcome screen is worse than waiting a
   // moment. Signed-out people start on the welcome screen (auth group).
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
   if (!ready) return null;
 
   return (

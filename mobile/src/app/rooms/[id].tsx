@@ -157,7 +157,7 @@ export default function RoomScreen() {
 }
 
 const styles = StyleSheet.create({
-  request: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 20, backgroundColor: "#1F1F1D" },
+  request: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 20, backgroundColor: "#121212" },
   requestText: { flex: 1, color: pin.muted, fontSize: 14, lineHeight: 19 },
   followBack: { flexDirection: "row", alignItems: "center", gap: 6, height: 38, paddingHorizontal: 14, borderRadius: 19, backgroundColor: ORANGE },
   followBackText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700", lineHeight: 18 },

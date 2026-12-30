@@ -70,7 +70,10 @@ import {
 import type { ApiPost } from "@/api/types";
 import { useHiddenPosts } from "@/api/feedback";
 import { formatCount, relativeTime } from "@/lib/format";
-import { pin, tileColorFor } from "@/theme/pin";
+import { pin } from "@/theme/pin";
+import { CardBackdrop } from "@/components/card-backdrop";
+import { cardFor } from "@/theme/cards";
+
 import { goBack } from "@/lib/navigation";
 
 const ORANGE = "#EC5800";
@@ -116,7 +119,7 @@ function SaveButton({ saved, reduced, onPress }: { saved: boolean; reduced: bool
       }}
     >
       <Animated.View
-        style={[styles.pill, saved && styles.savedPill, { backgroundColor: saved ? "#191917" : ORANGE }, pop]}
+        style={[styles.pill, saved && styles.savedPill, { backgroundColor: saved ? "#121212" : ORANGE }, pop]}
       >
         {saved ? (
           <Animated.View key="saved" entering={reduced ? undefined : ZoomIn.springify().damping(26)}>
@@ -144,15 +147,16 @@ function HeroSlide({
   height?: number;
   first: boolean;
 }) {
-  const color = tileColorFor(post.id);
+  const color = cardFor(post);
   return (
     <View
       style={[
         styles.tile,
-        { width, backgroundColor: color.bg },
+        { width, backgroundColor: color.bg, overflow: "hidden" },
         height ? { height, borderRadius: 0 } : null,
       ]}
     >
+      <CardBackdrop card={color} />
       <Text style={[styles.tileKind, { color: color.fg }]}>
         {first ? KIND_LABEL[post.kind] : " "}
       </Text>
@@ -943,7 +947,7 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     borderCurve: "continuous",
     overflow: "hidden",
-    backgroundColor: "#121211",
+    backgroundColor: "#000000",
   },
   premiereShade: {
     position: "absolute",

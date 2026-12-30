@@ -111,7 +111,17 @@ export default function CircleSettingsScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: pin.sheet }}>
+    // The scroll view is the sheet's root, with the header pinned inside it:
+    // iOS then knows a drag in here scrolls the list rather than the sheet.
+    <ScrollView
+      style={{ flex: 1, backgroundColor: pin.sheet }}
+      stickyHeaderIndices={[0]}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
+      contentInsetAdjustmentBehavior="never"
+      contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+    >
       {/* A sheet over the circle: a bold title and a round close, as in the other sheets. */}
       <View style={styles.sheetHead}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} onPress={() => router.back()} style={styles.sheetClose}>
@@ -121,7 +131,7 @@ export default function CircleSettingsScreen() {
           circle settings
         </Text>
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 40 }]}>
+      <View style={styles.body}>
         <Text style={styles.section}>about</Text>
         <View style={styles.card}>
           <TextInput
@@ -275,38 +285,38 @@ export default function CircleSettingsScreen() {
         >
           <Text style={styles.dangerText}>{owner ? "delete circle" : "leave circle"}</Text>
         </Pressable>
-      </ScrollView>
-    </View>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  sheetHead: { height: 76, justifyContent: "center", paddingTop: 14 },
-  sheetClose: { position: "absolute", left: 20, top: 24, width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#3A3A37", zIndex: 2 },
-  sheetTitle: { color: pin.text, fontSize: 21, fontWeight: "800", textAlign: "center" },
+  sheetHead: { height: 76, justifyContent: "center", paddingTop: 14, backgroundColor: pin.sheet },
+  sheetClose: { position: "absolute", left: 20, top: 24, width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#262626", zIndex: 2 },
+  sheetTitle: { color: pin.text, fontSize: 21, lineHeight: 27, fontFamily: "TitanOne", textAlign: "center" },
   body: { paddingHorizontal: 16, gap: 10 },
   section: { color: pin.muted, fontSize: 13, fontWeight: "700", marginTop: 14, marginLeft: 4, textTransform: "uppercase", letterSpacing: 0.6 },
-  card: { borderRadius: 20, backgroundColor: "#1C1C1A", overflow: "hidden" },
+  card: { borderRadius: 20, backgroundColor: "#121212", overflow: "hidden" },
   nameInput: { color: pin.text, fontSize: 18, fontWeight: "700", paddingHorizontal: 16, paddingVertical: 14, fontFamily: "GoogleSansFlex" },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: "#34342F", marginLeft: 16 },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: "#262626", marginLeft: 16 },
   aboutInput: { color: pin.text, fontSize: 15, lineHeight: 21, minHeight: 70, paddingHorizontal: 16, paddingVertical: 12, textAlignVertical: "top", fontFamily: "GoogleSansFlex" },
   save: { height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   saveText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700", lineHeight: 20 },
   segment: { flexDirection: "row", gap: 10 },
-  segmentItem: { flex: 1, padding: 14, borderRadius: 18, backgroundColor: "#1C1C1A", borderWidth: 1.5, borderColor: "transparent", gap: 2 },
+  segmentItem: { flex: 1, padding: 14, borderRadius: 18, backgroundColor: "#121212", borderWidth: 1.5, borderColor: "transparent", gap: 2 },
   segmentOn: { borderColor: ORANGE },
   segmentTitle: { color: pin.text, fontSize: 16, fontWeight: "800" },
   segmentDetail: { color: pin.muted, fontSize: 12 },
-  linkRow: { flexDirection: "row", alignItems: "center", gap: 8, padding: 10, paddingLeft: 16, borderRadius: 18, backgroundColor: "#1C1C1A" },
+  linkRow: { flexDirection: "row", alignItems: "center", gap: 8, padding: 10, paddingLeft: 16, borderRadius: 18, backgroundColor: "#121212" },
   linkText: { flex: 1, color: pin.text, fontSize: 15 },
-  iconButton: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "#2A2A28" },
+  iconButton: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "#1A1A1A" },
   resetRow: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginLeft: 6 },
   resetText: { color: pin.muted, fontSize: 14, fontWeight: "600" },
   memberRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
-  memberRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#34342F" },
+  memberRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#262626" },
   memberName: { color: pin.text, fontSize: 16, fontWeight: "700" },
   memberHandle: { color: pin.muted, fontSize: 13 },
-  rolePill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: "#3A3A36" },
+  rolePill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: "#262626" },
   roleText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
   hint: { color: pin.muted, fontSize: 13, marginLeft: 6 },
   danger: { marginTop: 30, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "#5A2A22" },

@@ -68,10 +68,10 @@ export function SayHiSheet({ person, onClose }: { person: ApiAuthor | null; onCl
 const styles = StyleSheet.create({
   body: { alignItems: "center", gap: 18, paddingHorizontal: 20, paddingTop: 4 },
   pair: { flexDirection: "row", alignItems: "center", marginVertical: 6 },
-  face: { padding: 4, borderRadius: 30, backgroundColor: "#2A2A28", borderCurve: "continuous" },
+  face: { padding: 4, borderRadius: 30, backgroundColor: "#1A1A1A", borderCurve: "continuous" },
   line: { color: pin.text, fontSize: 17, lineHeight: 24, textAlign: "center", fontWeight: "600" },
   primary: { alignSelf: "stretch", flexDirection: "row", gap: 8, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   primaryText: { color: "#FFFFFF", fontSize: 17, fontWeight: "700", lineHeight: 21 },
-  secondary: { alignSelf: "stretch", height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: "#2A2A28" },
+  secondary: { alignSelf: "stretch", height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: "#1A1A1A" },
   secondaryText: { color: pin.text, fontSize: 16, fontWeight: "700", lineHeight: 20 },
 });

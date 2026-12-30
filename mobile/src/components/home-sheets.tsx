@@ -17,7 +17,7 @@ import {
   TelegramIcon,
   UserAdd01Icon,
   UserCheck01Icon,
-  ViewOffSlashIcon,
+  EyeClosedIcon,
   WhatsappIcon,
   InstagramIcon,
 } from "@hugeicons/core-free-icons";
@@ -38,7 +38,10 @@ import { useProfile, useToggleFollow } from "@/api/users";
 import { sendFeedback } from "@/api/feedback";
 import type { ApiAuthor, ApiPost } from "@/api/types";
 import { Clipboard } from "@/lib/optional-native";
-import { pin, tileColorFor } from "@/theme/pin";
+import { pin } from "@/theme/pin";
+import { CardBackdrop } from "@/components/card-backdrop";
+import { cardFor } from "@/theme/cards";
+
 
 type IconType = ComponentProps<typeof Icon>["icon"];
 
@@ -88,7 +91,7 @@ function Row({ icon, label, onPress }: { icon: IconType; label: string; onPress:
 /** The small card that floats over the sheet's top edge. */
 function Preview({ post }: { post: ApiPost }) {
   const photo = post.media.find((m) => m.kind === "photo" || m.posterUrl);
-  const color = tileColorFor(post.id);
+  const color = cardFor(post);
   if (photo) {
     return (
       <Image
@@ -100,7 +103,8 @@ function Preview({ post }: { post: ApiPost }) {
     );
   }
   return (
-    <View style={[styles.preview, { backgroundColor: color.bg, padding: 12 }]}>
+    <View style={[styles.preview, { backgroundColor: color.bg, padding: 12, overflow: "hidden" }]}>
+      <CardBackdrop card={color} />
       <Text
         numberOfLines={7}
         style={{ color: color.fg, fontSize: 11, lineHeight: 15, fontWeight: "700" }}
@@ -214,7 +218,7 @@ export function PostActionsSheet({
                     }}
                   />
                   <Row
-                    icon={ViewOffSlashIcon}
+                    icon={EyeClosedIcon}
                     label="See less like this"
                     onPress={() => {
                       sendFeedback(post.id, "less");
@@ -294,7 +298,7 @@ const SHARE_TARGETS = [
 /** The large card at the top of the share sheet. */
 function ShareCardPreview({ post }: { post: ApiPost }) {
   const photo = post.media.find((m) => m.kind === "photo" || m.posterUrl);
-  const color = tileColorFor(post.id);
+  const color = cardFor(post);
   return (
     <View style={styles.sharePreview}>
       {photo ? (
@@ -308,9 +312,10 @@ function ShareCardPreview({ post }: { post: ApiPost }) {
         <View
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: color.bg, padding: 20, justifyContent: "center" },
+            { backgroundColor: color.bg, padding: 20, justifyContent: "center", overflow: "hidden" },
           ]}
         >
+          <CardBackdrop card={color} />
           <Text
             style={{ color: color.fg, fontSize: 20, lineHeight: 25, fontWeight: "700" }}
             numberOfLines={9}
@@ -528,7 +533,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: pin.text,
   },
-  shareDivider: { height: StyleSheet.hairlineWidth, backgroundColor: "#3A3A36" },
+  shareDivider: { height: StyleSheet.hairlineWidth, backgroundColor: "#262626" },
   shareTitle: {
     color: pin.text,
     fontSize: 17,

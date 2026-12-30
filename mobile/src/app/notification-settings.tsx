@@ -62,7 +62,7 @@ export default function NotificationSettingsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Notifications" />
+      <PinHeader title="notifications" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         <Text style={styles.intro}>Choose which moments can reach you.</Text>
 

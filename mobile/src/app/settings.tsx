@@ -52,7 +52,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Your account" />
+      <PinHeader title="your account" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         {user ? (
           <View style={styles.card}>

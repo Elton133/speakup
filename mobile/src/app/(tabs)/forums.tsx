@@ -250,7 +250,7 @@ function ForumsView() {
   const top = (
     <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
       <Text accessibilityRole="header" style={styles.title}>
-        Forooms
+        forooms
       </Text>
       <HeaderIcon icon={Add01Icon} label="Start a foroom" onPress={() => setStarting(true)} />
     </View>
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 12,
   },
-  title: { color: pin.text, fontSize: 28, fontWeight: "600" },
+  title: { color: pin.text, fontSize: 30, fontFamily: "TitanOne", lineHeight: 38 },
   chips: { gap: 8, paddingHorizontal: 16, paddingBottom: 4 },
   section: {
     color: pin.text,
@@ -457,12 +457,12 @@ const styles = StyleSheet.create({
   mineBody: { padding: 12, gap: 6, minHeight: 112 },
   mineHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 },
   sortText: { color: pin.muted, fontSize: 14, fontWeight: "600" },
-  mineSearch: { marginHorizontal: 16, marginBottom: 10, height: 42, paddingHorizontal: 16, borderRadius: 21, backgroundColor: "#1C1C1A", color: pin.text, fontSize: 15, fontFamily: "GoogleSansFlex" },
+  mineSearch: { marginHorizontal: 16, marginBottom: 10, height: 42, paddingHorizontal: 16, borderRadius: 21, backgroundColor: "#121212", color: pin.text, fontSize: 15, fontFamily: "GoogleSansFlex" },
   pin: { fontSize: 14 },
   pinHint: { color: pin.muted, fontSize: 12, paddingHorizontal: 16, paddingTop: 8 },
   fabWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  fab: { height: 54, paddingHorizontal: 28, borderRadius: 27, alignItems: "center", justifyContent: "center", backgroundColor: "#EC5800" },
-  fabText: { color: "#FFFFFF", fontSize: 20, fontFamily: "TitanOne", lineHeight: 26 },
+  fab: { height: 44, paddingHorizontal: 20, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#EC5800" },
+  fabText: { color: "#FFFFFF", fontSize: 16, fontFamily: "TitanOne", lineHeight: 21 },
   mineName: { color: pin.text, fontSize: 15, fontWeight: "600", lineHeight: 20 },
   meta: { color: pin.muted, fontSize: 13 },
   glow: {

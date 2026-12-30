@@ -12,7 +12,7 @@ export default function BlockedMembersScreen() {
   const blocked = members.data ?? [];
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Blocked people" />
+      <PinHeader title="blocked people" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32, flexGrow: 1 }}>
         <Text style={styles.intro}>
           Blocked people cannot see your posts, reply to you, or find you in forums.

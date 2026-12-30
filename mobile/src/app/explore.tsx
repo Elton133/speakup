@@ -46,7 +46,7 @@ export default function ExploreScreen() {
 
   const header = (
     <View>
-      <PinHeader title="Explore" />
+      <PinHeader title="explore" />
 
       <View style={{ paddingHorizontal: 16 }}>
         <Pressable

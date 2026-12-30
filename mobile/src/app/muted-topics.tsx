@@ -18,7 +18,7 @@ export default function MutedTopicsScreen() {
   };
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Muted topics" />
+      <PinHeader title="muted topics" />
       <FlatList
         data={topics.data || []}
         keyExtractor={(item) => item}

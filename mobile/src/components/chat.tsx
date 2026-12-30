@@ -20,7 +20,7 @@ import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
 
 const ORANGE = "#EC5800";
-const BUBBLE_THEIRS = "#1F1F1D";
+const BUBBLE_THEIRS = "#1C1C1C";
 /** Messages from one person closer together than this read as one burst. */
 const GROUP_GAP_MS = 4 * 60_000;
 
@@ -654,7 +654,7 @@ export function Chat({
           {voice.recording ? (
             <RecordingBar durationMs={voice.durationMs} onCancel={() => void voice.cancel()} />
           ) : (
-            <View style={[styles.inputWrap, onSendMedia && styles.inputUnderMic, stage && { backgroundColor: "#3A3A37" }]}>
+            <View style={[styles.inputWrap, onSendMedia && styles.inputUnderMic]}>
               <TextInput
                 value={draft}
                 onChangeText={(t) => {
@@ -782,10 +782,10 @@ const styles = StyleSheet.create({
   replyBody: { color: pin.muted, fontSize: 13 },
   panelHintEmoji: { fontSize: 22 },
   panelHintText: { color: pin.muted, fontSize: 17, flexShrink: 1 },
-  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: "#4A4A46", marginBottom: 8 },
-  sheetTop: { backgroundColor: pin.bg, paddingTop: 8, paddingHorizontal: 14, paddingBottom: 12, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#2A2A27" },
+  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: "#333333", marginBottom: 8 },
+  sheetTop: { backgroundColor: pin.bg, paddingTop: 8, paddingHorizontal: 14, paddingBottom: 12, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#1A1A1A" },
   sheetBar: { flexDirection: "row", alignItems: "center", gap: 10 },
-  round: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#1F1F1D", borderWidth: StyleSheet.hairlineWidth, borderColor: "#3A3A36" },
+  round: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#121212", borderWidth: StyleSheet.hairlineWidth, borderColor: "#262626" },
   sheetWho: { gap: 4, paddingHorizontal: 4 },
   sheetWhere: { flexDirection: "row", alignItems: "center", gap: 7 },
   sheetWhereText: { color: pin.text, fontSize: 15, fontWeight: "600", flexShrink: 1 },
@@ -797,9 +797,9 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
     paddingRight: 8,
     paddingBottom: 8,
-    backgroundColor: "#121211",
+    backgroundColor: "#000000",
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#2A2A27",
+    borderBottomColor: "#1A1A1A",
   },
   chatBack: { width: 38, height: 44, alignItems: "center", justifyContent: "center" },
   chatWho: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 2 },
@@ -821,7 +821,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingBottom: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#2A2A27",
+    borderBottomColor: "#1A1A1A",
     backgroundColor: pin.bg,
   },
   headerBack: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
@@ -831,7 +831,7 @@ const styles = StyleSheet.create({
   headerRight: { minWidth: 40, alignItems: "flex-end", paddingRight: 8 },
   center: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   day: { alignItems: "center", marginTop: 18, marginBottom: 6 },
-  dayLabel: { color: pin.muted, fontSize: 12, fontWeight: "600", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 10, backgroundColor: "#1A1A18", overflow: "hidden" },
+  dayLabel: { color: pin.muted, fontSize: 12, fontWeight: "600", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 10, backgroundColor: "#121212", overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   avatarSlot: { width: 28 },
   bubble: { maxWidth: "78%", paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderCurve: "continuous", gap: 2 },
@@ -844,17 +844,17 @@ const styles = StyleSheet.create({
   seen: { color: pin.muted, fontSize: 11, fontWeight: "600" },
   stickerWrap: { paddingVertical: 8, paddingHorizontal: 6 },
   pills: { position: "absolute", top: -16, flexDirection: "row", gap: 3 },
-  pill: { flexDirection: "row", alignItems: "center", gap: 2, height: 26, minWidth: 26, paddingHorizontal: 6, borderRadius: 13, backgroundColor: "#2A2A27", borderWidth: 2, borderColor: pin.bg, justifyContent: "center" },
+  pill: { flexDirection: "row", alignItems: "center", gap: 2, height: 26, minWidth: 26, paddingHorizontal: 6, borderRadius: 13, backgroundColor: "#1A1A1A", borderWidth: 2, borderColor: pin.bg, justifyContent: "center" },
   pillMine: { backgroundColor: "#3A2414" },
   pillEmoji: { fontSize: 13, lineHeight: 16 },
   pillCount: { color: pin.text, fontSize: 11, fontWeight: "700" },
   menuBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)" },
   menu: { position: "absolute", gap: 8 },
-  tapbacks: { flexDirection: "row", gap: 4, padding: 6, borderRadius: 28, backgroundColor: "#262624", borderWidth: StyleSheet.hairlineWidth, borderColor: "#3A3A36" },
+  tapbacks: { flexDirection: "row", gap: 4, padding: 6, borderRadius: 28, backgroundColor: "#141414", borderWidth: StyleSheet.hairlineWidth, borderColor: "#262626" },
   tapback: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
   tapbackOn: { backgroundColor: ORANGE },
   tapbackEmoji: { fontSize: 24, lineHeight: 30 },
-  menuAction: { flexDirection: "row", alignItems: "center", gap: 8, height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: "#262624" },
+  menuAction: { flexDirection: "row", alignItems: "center", gap: 8, height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: "#141414" },
   menuActionText: { color: pin.text, fontSize: 15, fontWeight: "600" },
   note: { color: pin.muted, fontSize: 13, textAlign: "center", paddingHorizontal: 16, paddingBottom: 6 },
   starters: { gap: 8, paddingHorizontal: 12, paddingBottom: 8 },
@@ -873,7 +873,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 27,
     borderCurve: "continuous",
-    backgroundColor: "#2B2B29",
+    backgroundColor: "#161616",
   },
   input: { flex: 1, maxHeight: 120, paddingTop: 6, paddingBottom: 6, color: pin.text, fontSize: 19, fontFamily: "GoogleSansFlex" },
   send: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },

@@ -134,7 +134,7 @@ function EditPinSheet({ forumId, room, visible, onClose }: { forumId: string; ro
           accessibilityRole="button"
           disabled={!text.trim() || update.isPending}
           onPress={() => save({ kind: "banner", text: text.trim(), url: null })}
-          style={({ pressed }) => [styles.publish, !text.trim() && { backgroundColor: "#2A2A28" }, pressed && { opacity: 0.85 }]}
+          style={({ pressed }) => [styles.publish, !text.trim() && { backgroundColor: "#1A1A1A" }, pressed && { opacity: 0.85 }]}
         >
           <Text style={styles.publishText}>publish</Text>
         </Pressable>
@@ -149,20 +149,20 @@ function EditPinSheet({ forumId, room, visible, onClose }: { forumId: string; ro
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: pin.bg, paddingHorizontal: 14, paddingBottom: 10, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#2A2A27" },
+  wrap: { backgroundColor: pin.bg, paddingHorizontal: 14, paddingBottom: 10, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#1A1A1A" },
   bar: { flexDirection: "row", alignItems: "center", gap: 10 },
-  round: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#1F1F1D", borderWidth: StyleSheet.hairlineWidth, borderColor: "#3A3A36" },
-  leave: { height: 42, paddingHorizontal: 16, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#1F1F1D", borderWidth: StyleSheet.hairlineWidth, borderColor: "#3A3A36" },
+  round: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#121212", borderWidth: StyleSheet.hairlineWidth, borderColor: "#262626" },
+  leave: { height: 42, paddingHorizontal: 16, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#121212", borderWidth: StyleSheet.hairlineWidth, borderColor: "#262626" },
   leaveText: { color: "#FF7A5C", fontSize: 15, fontWeight: "800" },
   where: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   whereText: { flexShrink: 1, color: pin.text, fontSize: 14, fontWeight: "700" },
   title: { color: pin.text, fontSize: 22, fontWeight: "800", lineHeight: 28 },
-  pinCard: { flexDirection: "row", gap: 10, padding: 14, borderRadius: 18, backgroundColor: "#1F1F1D", borderWidth: 1, borderColor: "#3A2A1E" },
+  pinCard: { flexDirection: "row", gap: 10, padding: 14, borderRadius: 18, backgroundColor: "#121212", borderWidth: 1, borderColor: "#3A2A1E" },
   pinText: { flex: 1, color: pin.text, fontSize: 15, lineHeight: 21 },
-  pinPrompt: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 18, backgroundColor: "#1F1F1D" },
+  pinPrompt: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 18, backgroundColor: "#121212" },
   promptTitle: { color: pin.text, fontSize: 15, fontWeight: "800" },
   promptText: { color: pin.muted, fontSize: 13 },
-  pinInput: { minHeight: 140, padding: 16, borderRadius: 18, backgroundColor: "#262624", color: pin.text, fontSize: 16, lineHeight: 22, textAlignVertical: "top", fontFamily: "GoogleSansFlex" },
+  pinInput: { minHeight: 140, padding: 16, borderRadius: 18, backgroundColor: "#141414", color: pin.text, fontSize: 16, lineHeight: 22, textAlignVertical: "top", fontFamily: "GoogleSansFlex" },
   publish: { height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   publishText: { color: "#FFFFFF", fontSize: 17, fontWeight: "800", lineHeight: 21 },
 });

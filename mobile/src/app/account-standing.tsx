@@ -17,7 +17,7 @@ export default function AccountStandingScreen() {
   const state = standing.data?.state ?? "good";
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Account standing" />
+      <PinHeader title="account standing" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         <View style={styles.card}>
           <View style={styles.badge}>

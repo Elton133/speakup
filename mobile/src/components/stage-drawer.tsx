@@ -7,7 +7,7 @@ import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 
 /** Space left above an open drawer, so the room's top bar stays in reach. */
 const TOP_GAP = 96;
-export const DRAWER_FILL = "#2C2C2A";
+export const DRAWER_FILL = "#000000";
 
 /**
  * The chat drawer at the bottom of a circle or room, as in a Clubhouse room:
@@ -98,6 +98,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 30,
     borderCurve: "continuous",
     overflow: "hidden",
+    // Black like the room behind it; a thin edge marks where it starts.
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: "#262626",
   },
-  grabber: { alignSelf: "center", width: 36, height: 5, borderRadius: 3, backgroundColor: "#55554F", marginTop: 8, marginBottom: 10 },
+  grabber: { alignSelf: "center", width: 36, height: 5, borderRadius: 3, backgroundColor: "#3A3A3A", marginTop: 8, marginBottom: 10 },
 });

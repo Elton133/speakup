@@ -7,17 +7,19 @@
  */
 export const pin = {
   bg: "#000000",
-  /** Bottom sheets. */
-  sheet: "#222220",
+  /** Bottom sheets: black like the pages; a thin edge sets them apart. */
+  sheet: "#000000",
+  /** The thin edge around sheets and drawers, and hairline borders. */
+  edge: "#262626",
   /** Buttons and chips sitting on the page or a sheet: Follow, Edit profile. */
-  fill: "#2E2E2B",
+  fill: "#1C1C1C",
   /** Grouped cards on the page: the account card, the Memories row. */
-  card: "#191917",
+  card: "#121212",
   /** The fallback tab pill, where there is no glass. */
-  tab: "#2A2A27",
+  tab: "#1A1A1A",
   text: "#FFFFFF",
   muted: "#A5A5A0",
-  hairline: "#5C5C58",
+  hairline: "#3A3A3A",
   backdrop: "rgba(0,0,0,0.55)",
 } as const;
 

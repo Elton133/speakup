@@ -146,7 +146,7 @@ function FriendsInviteSheet({
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: "row", alignItems: "center", gap: 10, height: 46, marginHorizontal: 20, marginBottom: 10, paddingHorizontal: 14, borderRadius: 23, backgroundColor: "#2C2C2A" },
+  search: { flexDirection: "row", alignItems: "center", gap: 10, height: 46, marginHorizontal: 20, marginBottom: 10, paddingHorizontal: 14, borderRadius: 23, backgroundColor: "#141414" },
   searchInput: { flex: 1, color: pin.text, fontSize: 16, fontFamily: "GoogleSansFlex" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
   name: { color: pin.text, fontSize: 16, fontWeight: "700" },

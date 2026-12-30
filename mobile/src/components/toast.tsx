@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   },
   errorDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#FF3040" },
   title: { color: "#111111", fontSize: 15, fontWeight: "500" },
-  detail: { color: "#55554F", fontSize: 13, lineHeight: 18 },
+  detail: { color: "#3A3A3A", fontSize: 13, lineHeight: 18 },
   action: {
     height: 44,
     paddingHorizontal: 18,

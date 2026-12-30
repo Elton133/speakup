@@ -183,7 +183,7 @@ export default function QuestionScreen() {
   if (today.isError) {
     return (
       <View style={{ flex: 1, backgroundColor: pin.bg }}>
-        <PinHeader title="Today’s question" />
+        <PinHeader title="today’s question" />
         <ErrorState error={today.error} onRetry={() => today.refetch()} />
       </View>
     );
@@ -192,7 +192,7 @@ export default function QuestionScreen() {
   if (!question) {
     return (
       <View style={{ flex: 1, backgroundColor: pin.bg }}>
-        <PinHeader title="Today’s question" />
+        <PinHeader title="today’s question" />
         <ActivityIndicator color={pin.muted} style={{ marginTop: 48 }} />
       </View>
     );
@@ -281,7 +281,7 @@ export default function QuestionScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Today’s question" />
+      <PinHeader title="today’s question" />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}

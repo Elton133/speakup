@@ -36,7 +36,10 @@ import { PressableScale } from "@/components/pressable-scale";
 import { useTabBarScroll } from "@/components/tab-bar-scroll";
 import type { ApiMedia, ApiPost, PostKind } from "@/api/types";
 import { DwellTracker } from "@/api/events";
-import { pin, pinRadius, tileColorFor } from "@/theme/pin";
+import { pin, pinRadius } from "@/theme/pin";
+import { CardBackdrop } from "@/components/card-backdrop";
+import { cardFor } from "@/theme/cards";
+
 
 /* ------------------------------------------------------------- layout ---- */
 
@@ -217,7 +220,7 @@ function TextTile({
   /** Only the first card of a series carries the label, poll and meta. */
   first?: boolean;
 }) {
-  const color = tileColorFor(post.id);
+  const color = cardFor(post);
   // Three-column grids are narrow; the type steps down with them.
   const small = width < 150;
   return (
@@ -229,6 +232,7 @@ function TextTile({
         small && { padding: 11, gap: 6 },
       ]}
     >
+      <CardBackdrop card={color} />
       {/* Questions carry a large, quiet speech bubble behind the text. */}
       {post.kind === "question" && first ? (
         <View
@@ -683,7 +687,7 @@ function PremiereCard({ post, width }: { post: ApiPost; width: number }) {
           style={{ width, height }}
         />
       ) : (
-        <View style={{ width, height, backgroundColor: "#121211" }} />
+        <View style={{ width, height, backgroundColor: "#000000" }} />
       )}
       <View style={styles.trackShade} pointerEvents="none" />
       <View style={[styles.formatChip, countdown ? styles.premiereChip : null]}>
@@ -964,7 +968,7 @@ const styles = StyleSheet.create({
     borderRadius: pinRadius.card,
     borderCurve: "continuous",
     overflow: "hidden",
-    backgroundColor: "#121211",
+    backgroundColor: "#000000",
   },
   dots: {
     flexDirection: "row",

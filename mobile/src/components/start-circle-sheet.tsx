@@ -100,7 +100,7 @@ export function StartCircleSheet({ visible, onClose }: { visible: boolean; onClo
             accessibilityState={{ disabled: !ready, busy: create.isPending }}
             disabled={!ready}
             onPress={start}
-            style={({ pressed }) => [styles.go, { backgroundColor: ready ? ORANGE : "#2A2A28" }, pressed && { opacity: 0.85 }]}
+            style={({ pressed }) => [styles.go, { backgroundColor: ready ? ORANGE : "#1A1A1A" }, pressed && { opacity: 0.85 }]}
           >
             {create.isPending ? (
               <ActivityIndicator color="#FFFFFF" />
@@ -134,11 +134,11 @@ export function StartCircleSheet({ visible, onClose }: { visible: boolean; onClo
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 22, paddingTop: 6, gap: 14 },
   choices: { paddingHorizontal: 22, paddingTop: 14, gap: 5 },
-  typeRow: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: "#262624", borderWidth: 1, borderColor: "#34342F" },
+  typeRow: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
   typeOn: { borderColor: ORANGE },
   typeTitle: { color: pin.text, fontSize: 16, fontWeight: "700" },
   typeDetail: { color: pin.muted, fontSize: 13, marginTop: 2 },
-  input: { height: 56, paddingHorizontal: 18, borderRadius: 18, backgroundColor: "#262624", color: pin.text, fontSize: 17, fontFamily: "GoogleSansFlex" },
+  input: { height: 56, paddingHorizontal: 18, borderRadius: 18, backgroundColor: "#141414", color: pin.text, fontSize: 17, fontFamily: "GoogleSansFlex" },
   go: { height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", marginTop: 4 },
   goText: { color: "#FFFFFF", fontSize: 17, fontWeight: "800", lineHeight: 21 },
 });

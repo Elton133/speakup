@@ -19,7 +19,7 @@ export const STICKERS: { id: string; text: string; bg: string; fg: string; tilt:
   { id: "we-move", text: "we move", bg: "#111111", fg: "#EC5800", tilt: -4, meaning: "keep going" },
   { id: "sharp-sharp", text: "sharp sharp", bg: "#00A6A6", fg: "#FFFFFF", tilt: 3, meaning: "right away" },
   { id: "small-small", text: "small small", bg: "#F4E3C1", fg: "#5A3A12", tilt: -6, meaning: "slowly" },
-  { id: "eish", text: "eish", bg: "#5A5A55", fg: "#FFFFFF", tilt: 5, meaning: "oh no" },
+  { id: "eish", text: "eish", bg: "#3A3A3A", fg: "#FFFFFF", tilt: 5, meaning: "oh no" },
   { id: "oh-boy", text: "oh boy", bg: "#FF8A3D", fg: "#2A1100", tilt: -3, meaning: "wow" },
   { id: "hwe", text: "hwɛ!", bg: "#C1E84B", fg: "#1D2A00", tilt: 4, meaning: "look" },
 ];

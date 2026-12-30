@@ -40,7 +40,7 @@ export default function ConnectionsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="Connections" />
+      <PinHeader title="connections" />
       <FlatList
         data={people}
         keyExtractor={(person) => person.id}

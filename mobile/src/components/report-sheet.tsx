@@ -9,7 +9,7 @@ import {
   SquareLock02Icon,
   Tick02Icon,
   UserBlock01Icon,
-  ViewOffSlashIcon,
+  EyeClosedIcon,
 } from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
@@ -46,7 +46,7 @@ const REASONS: SheetOption[] = [
     key: "Sexual content",
     label: "Sexual content",
     description: "Nudity or sexualised content, anything involving minors",
-    icon: ViewOffSlashIcon,
+    icon: EyeClosedIcon,
   },
   {
     key: "Self-harm",

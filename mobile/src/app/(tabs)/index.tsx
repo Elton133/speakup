@@ -1,4 +1,4 @@
-import { Add01Icon, BubbleChatIcon, Refresh01Icon, Search01Icon, UserGroup03Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, BubbleChatIcon, Refresh01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { BrandMark } from "@/components/brand-mark";
 import { Icon } from "@/components/icon";
+import { UnionCircleIcon } from "@/components/custom-icons";
 import { GRID_EDGE, GRID_GAP, PinGrid } from "@/components/pin-grid";
 import { TodayLightCard } from "@/components/today-light-card";
 import { TodayQuestionCard } from "@/components/today-question-card";
@@ -106,7 +107,7 @@ export default function TopicsScreen() {
                 <Icon icon={BubbleChatIcon} size={26} color={pin.text} strokeWidth={1.5} />
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="Circles" hitSlop={10} onPress={() => router.push("/circles")}>
-                <Icon icon={UserGroup03Icon} size={26} color={pin.text} strokeWidth={1.5} />
+                <Icon icon={UnionCircleIcon} size={26} color={pin.text} strokeWidth={1.5} />
               </Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="Post" hitSlop={10} onPress={() => setCreating(true)}>
                 <Icon icon={Add01Icon} size={28} color={pin.text} strokeWidth={1.5} />

@@ -56,7 +56,9 @@ import { uploadFile } from "@/api/media";
 import type { PostKind, ReplyAudience } from "@/api/types";
 import { TOPICS, type Topic } from "@/data/topics";
 import { CSS_EASE_OUT, EASE_OUT } from "@/theme/motion";
-import { pin, tileColorFor, tileColors } from "@/theme/pin";
+import { pin } from "@/theme/pin";
+import { POST_CARDS, randomCard, type PostCard } from "@/theme/cards";
+import { CardBackdrop } from "@/components/card-backdrop";
 import { goBack } from "@/lib/navigation";
 
 const ORANGE = "#EC5800";
@@ -176,11 +178,10 @@ export default function CreateScreen() {
   const [audience, setAudience] = useState<Audience>("Everyone");
   const [pollOptions, setPollOptions] = useState(["", ""]);
 
-  // Presentational only: the feed colours a post by its id. Follows the
-  // format until the person picks a colour themselves.
-  const [pickedColor, setPickedColor] = useState<number | null>(null);
-  const colorIndex = pickedColor ?? tileColors.indexOf(tileColorFor(format));
-  const tile = tileColors[colorIndex];
+  // The card the post will wear. One is picked at random; the person can
+  // choose another below the canvas, and the post keeps whichever it is, so
+  // what they see here is what the feed shows.
+  const [tile, setTile] = useState<PostCard>(() => randomCard());
 
   const [page, setPage] = useState(0);
   const [canvasHeight, setCanvasHeight] = useState(0);
@@ -346,6 +347,7 @@ export default function CreateScreen() {
         isAnonymous: anonymous,
         replyAudience: AUDIENCE_VALUE[audience],
         ...(format === "Poll" ? { pollOptions: options } : {}),
+        card: tile.id,
       },
       {
         onSuccess: () => {
@@ -518,22 +520,29 @@ export default function CreateScreen() {
           </Animated.View>
         </View>
 
-        {/* Colour swatches · card dots · counter */}
+        {/* Card backgrounds · card dots · counter */}
         <View style={styles.underCanvas}>
-          <View style={styles.swatches} accessibilityRole="radiogroup">
-            {tileColors.map((color, index) => (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="always"
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.swatches}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Card background"
+          >
+            {POST_CARDS.map((card) => (
               <Swatch
-                key={color.bg}
-                color={color.bg}
-                index={index}
-                selected={index === colorIndex}
+                key={card.id}
+                card={card}
+                selected={card.id === tile.id}
                 onPress={() => {
                   Haptics.selectionAsync();
-                  setPickedColor(index);
+                  setTile(card);
                 }}
               />
             ))}
-          </View>
+          </ScrollView>
           {cards.length > 1 ? (
             <View style={styles.pageDots}>
               {cards.map((card, index) => (
@@ -721,7 +730,7 @@ function CanvasCard({
   index: number;
   count: number;
   format: Format;
-  color: (typeof tileColors)[number];
+  color: PostCard;
   value: string;
   autoFocus: boolean;
   maxLength: number;
@@ -754,12 +763,10 @@ function CanvasCard({
           width,
           height,
           backgroundColor: color.bg,
-          transitionProperty: "backgroundColor",
-          transitionDuration: "280ms",
-          transitionTimingFunction: CSS_EASE_OUT,
         },
       ]}
     >
+      <CardBackdrop card={color} />
       {watermark ? (
         <Animated.View
           key={format}
@@ -935,21 +942,12 @@ function FormatPill({
   );
 }
 
-function Swatch({
-  color,
-  index,
-  selected,
-  onPress,
-}: {
-  color: string;
-  index: number;
-  selected: boolean;
-  onPress: () => void;
-}) {
+/** A card background to pick: a small rounded thumbnail of the card itself. */
+function Swatch({ card, selected, onPress }: { card: PostCard; selected: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityLabel={`Card colour ${index + 1}`}
+      accessibilityLabel={`${card.name} card`}
       accessibilityState={{ selected, checked: selected }}
       hitSlop={4}
       onPress={onPress}
@@ -959,15 +957,16 @@ function Swatch({
         style={[
           styles.swatch,
           {
-            backgroundColor: color,
             borderColor: selected ? pin.text : "transparent",
-            transform: [{ scale: selected ? 1.15 : 1 }],
+            transform: [{ scale: selected ? 1.12 : 1 }],
             transitionProperty: ["transform", "borderColor"],
             transitionDuration: "200ms",
             transitionTimingFunction: CSS_EASE_OUT,
           },
         ]}
-      />
+      >
+        <Image source={card.image} alt="" contentFit="cover" style={styles.swatchImage} />
+      </Animated.View>
     </Pressable>
   );
 }
@@ -1163,9 +1162,10 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     minHeight: 40,
   },
-  swatches: { flexDirection: "row", alignItems: "center", gap: 2 },
-  swatchHit: { width: 26, height: 30, alignItems: "center", justifyContent: "center" },
-  swatch: { width: 18, height: 18, borderRadius: 9, borderWidth: 2 },
+  swatches: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 4, paddingRight: 8 },
+  swatchHit: { width: 30, height: 42, alignItems: "center", justifyContent: "center" },
+  swatch: { width: 24, height: 36, borderRadius: 7, borderWidth: 2, overflow: "hidden", borderCurve: "continuous" },
+  swatchImage: { flex: 1 },
   pageDots: {
     flex: 1,
     flexDirection: "row",

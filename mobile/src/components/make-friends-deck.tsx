@@ -1,4 +1,4 @@
-import { UserAdd01Icon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
+import { UserAdd01Icon, EyeClosedIcon } from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useState } from "react";
@@ -127,8 +127,8 @@ function SwipeCard({
           </Animated.View>
           <View style={styles.actions}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Not now, ${person.displayName}`} onPress={() => fling(false)} style={styles.action}>
-              <View style={[styles.circle, { backgroundColor: "#141413" }]}>
-                <Icon icon={ViewOffSlashIcon} size={26} color="#FFFFFF" strokeWidth={1.7} />
+              <View style={[styles.circle, { backgroundColor: "#121212" }]}>
+                <Icon icon={EyeClosedIcon} size={26} color="#FFFFFF" strokeWidth={1.7} />
               </View>
               <Text style={styles.actionLabel}>not now</Text>
             </Pressable>
@@ -187,10 +187,10 @@ const styles = StyleSheet.create({
     padding: 22,
     borderRadius: 34,
     borderCurve: "continuous",
-    backgroundColor: "#2C2C2A",
+    backgroundColor: "#141414",
     justifyContent: "space-between",
   },
-  cardBehind: { backgroundColor: "#232321" },
+  cardBehind: { backgroundColor: "#161616" },
   face: { flexDirection: "row", gap: 16, alignItems: "flex-start" },
   photo: { width: 112, height: 112, borderRadius: 34, borderCurve: "continuous", overflow: "hidden", alignItems: "center", justifyContent: "center" },
   initial: { color: "#FFFFFF", fontSize: 44, fontWeight: "800" },

@@ -103,6 +103,12 @@ http.interceptors.request.use(async (config) => {
   return config;
 });
 
+/**
+ * New tokens; null when the server says the session is over (so sign out);
+ * throws a network error when the server couldn't be reached or answered
+ * with a server error. That last case must NOT sign anyone out: a weak signal
+ * or a server waking up is not the end of a session.
+ */
 let refreshing: Promise<Tokens | null> | null = null;
 
 async function refreshTokens(): Promise<Tokens | null> {
@@ -116,8 +122,10 @@ async function refreshTokens(): Promise<Tokens | null> {
       });
       await writeTokens(data);
       return data;
-    } catch {
-      return null;
+    } catch (e) {
+      const status = (e as AxiosError).response?.status;
+      if (status === 400 || status === 401 || status === 403) return null;
+      throw new ApiError(0, "network", "Could not reach forooms. Check your connection and try again.");
     } finally {
       // Cleared on the next tick so callers awaiting this promise all see it.
       setTimeout(() => (refreshing = null), 0);
