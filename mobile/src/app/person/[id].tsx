@@ -12,7 +12,7 @@ import { Icon } from "@/components/icon";
 import { PinAvatar } from "@/components/pin-ui";
 import { OfficialBadge } from "@/components/official-badge";
 import { ArtShareSheet, ProfileArtCard, profileLink } from "@/components/art-share";
-import { cardById, cardFor } from "@/theme/cards";
+import { coverOf } from "@/theme/cards";
 import { SayHiSheet } from "@/components/say-hi-sheet";
 import { errorText, useToast } from "@/components/toast";
 import { useOpenRoom } from "@/api/social";
@@ -86,14 +86,13 @@ export default function PersonSheet() {
     });
   }
 
-  const card = cardById(p.profileCard) ?? cardFor({ id: p.id });
   const friendsNow = following && followsYou;
 
   return (
     <ScrollView style={{ backgroundColor: pin.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
       {/* Their card, their photo on its edge, like their profile. */}
       <View style={styles.banner}>
-        <Image source={card.image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+        <Image source={coverOf(p)} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, styles.bannerShade]} />
       </View>
       <View style={styles.body}>

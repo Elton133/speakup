@@ -27,7 +27,7 @@ import { useProfileById, useToggleFollow } from "@/api/users";
 import { useCreatorByHandle, type CreatorProfile } from "@/api/creators";
 import { ArtShareSheet, ProfileArtCard, profileLink } from "@/components/art-share";
 import { pin } from "@/theme/pin";
-import { cardById, cardFor } from "@/theme/cards";
+import { coverOf } from "@/theme/cards";
 
 type Tab = "Created" | "Saved";
 
@@ -151,7 +151,7 @@ export default function ProfileScreen() {
       />
       {/* Their card, set in Edit profile (or one picked from their id). */}
       <View style={styles.banner}>
-        <Image source={(cardById(person.profileCard) ?? cardFor({ id: person.id })).image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+        <Image source={coverOf(person)} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
       </View>
       {/* The photo sits on the card's bottom edge, as on Edit profile. */}
       <View style={styles.identity}>

@@ -14,7 +14,7 @@ import { PinSheet } from "@/components/pin-sheet";
 import { errorText, useToast } from "@/components/toast";
 import type { ApiAuthor } from "@/api/types";
 import { Clipboard } from "@/lib/optional-native";
-import { cardById, cardFor } from "@/theme/cards";
+import { cardFor, coverOf } from "@/theme/cards";
 import { pin } from "@/theme/pin";
 
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
@@ -46,14 +46,13 @@ function Footer({ line, link }: { line: string; link: string }) {
   );
 }
 
-export type SharePerson = ApiAuthor & { vibe?: string; pronouns?: string; profileCard?: string | null };
+export type SharePerson = ApiAuthor & { vibe?: string; pronouns?: string; profileCard?: string | null; coverUrl?: string | null };
 
 /** Someone's profile as a card: their art, their photo, their name. */
 export function ProfileArtCard({ person }: { person: SharePerson }) {
-  const card = cardById(person.profileCard) ?? cardFor({ id: person.id });
   return (
     <View style={styles.card}>
-      <Image source={card.image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+      <Image source={coverOf(person)} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: shade }]} />
       <View style={styles.center}>
         <View>
