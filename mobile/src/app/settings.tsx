@@ -1,11 +1,33 @@
+import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  ArrowUpRight01Icon,
+  BookOpen01Icon,
+  CheckmarkBadge01Icon,
+  Globe02Icon,
+  LegalDocument01Icon,
+  Logout01Icon,
+  Megaphone01Icon,
+  Notification01Icon,
+  PencilEdit02Icon,
+  SecurityLockIcon,
+  Shield01Icon,
+  UserBlock01Icon,
+  VolumeMute02Icon,
+} from "@hugeicons/core-free-icons";
+import { Image } from "expo-image";
 import { router } from "expo-router";
+import type { ReactNode } from "react";
 import * as WebBrowser from "expo-web-browser";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { deleteAccount } from "@/api/account";
 import { errorText } from "@/components/toast";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
-import { FillButton, ListRow, PinAvatar, PinHeader, SectionTitle } from "@/components/pin-ui";
+import { PinAvatar } from "@/components/pin-ui";
+import { Icon } from "@/components/icon";
+import { goBack } from "@/lib/navigation";
+import { cardById, cardFor } from "@/theme/cards";
 import { useAuth } from "@/auth/auth-context";
 import { ageGroupLabel, ageGroupProtections, ageGroupRange, DEV_AGE_PREVIEW } from "@/api/ages";
 import { DevAgePreview } from "@/components/kids/dev-age-preview";
@@ -50,57 +72,69 @@ export default function SettingsScreen() {
     ]);
   }
 
+  const card = cardById(user?.profileCard) ?? cardFor({ id: user?.id ?? "me" });
+
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="your account" />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
+      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 40 }}>
+        <View style={styles.bar}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => goBack()} style={styles.round}>
+            <Icon icon={ArrowLeft01Icon} size={22} color={pin.text} strokeWidth={2} />
+          </Pressable>
+        </View>
+        <Text accessibilityRole="header" style={styles.title}>
+          your account
+        </Text>
+
         {user ? (
           <View style={styles.card}>
-            <View style={styles.cardIdentity}>
-              <PinAvatar name={user.displayName} color={user.avatarColor} url={user.avatarUrl} size={64} />
-              <View style={{ flex: 1 }}>
-                <Text numberOfLines={1} style={styles.name}>
-                  {user.displayName}
-                </Text>
-                <Text numberOfLines={1} style={styles.handle}>
-                  @{user.handle}
-                </Text>
+            {/* Your card, your photo on its edge, as on your profile. */}
+            <View style={styles.banner}>
+              <Image source={card.image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+            </View>
+            <View style={styles.identity}>
+              <View style={styles.avatarRing}>
+                <PinAvatar name={user.displayName} color={user.avatarColor} url={user.avatarUrl} size={68} />
               </View>
+              <Text numberOfLines={1} style={styles.name}>
+                {user.displayName}
+                {user.vibe ? ` ${user.vibe}` : ""}
+              </Text>
+              <Text numberOfLines={1} style={styles.handle}>
+                @{user.handle}
+                {user.pronouns ? `  ·  ${user.pronouns}` : ""}
+              </Text>
             </View>
             <View style={styles.cardButtons}>
-              <FillButton
-                dark
-                label="View profile"
-                style={styles.cardButton}
+              <Pressable
+                accessibilityRole="button"
                 onPress={() => router.push({ pathname: "/member/[id]", params: { id: user.id } })}
-              />
-              <FillButton
-                dark
-                label="Share profile"
-                style={styles.cardButton}
+                style={({ pressed }) => [styles.white, pressed && { opacity: 0.85 }]}
+              >
+                <Text style={styles.whiteText}>view profile</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
                 onPress={() => shareProfile(user.handle)}
-              />
+                style={({ pressed }) => [styles.dark, pressed && { opacity: 0.8 }]}
+              >
+                <Text style={styles.darkText}>share</Text>
+              </Pressable>
             </View>
           </View>
         ) : null}
 
         {user?.ageGroup ? (
           <>
-            <SectionTitle>Your space</SectionTitle>
+            <Text style={styles.section}>your space</Text>
             <View style={styles.space}>
               <View style={styles.spaceTop}>
                 <View style={[styles.badge, user.ageGroup === "teens" && styles.badgeTeen]}>
-                  <Text style={[styles.badgeLabel, user.ageGroup === "teens" && { color: "#FFFFFF" }]}>
-                    {ageGroupLabel[user.ageGroup]}
-                  </Text>
+                  <Text style={[styles.badgeLabel, user.ageGroup === "teens" && { color: "#FFFFFF" }]}>{ageGroupLabel[user.ageGroup]}</Text>
                 </View>
                 <Text style={styles.spaceRange}>{ageGroupRange[user.ageGroup]}</Text>
               </View>
-              {user.ageGroup === "teens" ? (
-                <Text style={styles.spaceNote}>
-                  These are on by default to keep your space safe while you are under 18.
-                </Text>
-              ) : null}
+              {user.ageGroup === "teens" ? <Text style={styles.spaceNote}>These are on by default to keep your space safe while you are under 18.</Text> : null}
               <View style={{ gap: 10 }}>
                 {ageGroupProtections[user.ageGroup].map((line) => (
                   <View key={line} style={styles.spaceRow}>
@@ -114,66 +148,120 @@ export default function SettingsScreen() {
         ) : null}
         {DEV_AGE_PREVIEW ? (
           <>
-            <SectionTitle>Preview as</SectionTitle>
+            <Text style={styles.section}>preview as</Text>
             <DevAgePreview />
           </>
         ) : null}
 
-        <SectionTitle>Settings</SectionTitle>
-        <ListRow label="Edit profile" onPress={() => router.push("/edit-profile")} />
-        <ListRow label="Notifications" onPress={() => router.push("/notification-settings")} />
-        <ListRow label="Privacy and safety" onPress={() => router.push("/safety")} />
-        <ListRow label="Blocked members" onPress={() => router.push("/blocked-members")} />
-        <ListRow label="Muted topics" onPress={() => router.push("/muted-topics")} />
-        <ListRow label="Account standing" onPress={() => router.push("/account-standing")} />
+        <Text style={styles.section}>settings</Text>
+        <Group>
+          <Row icon={PencilEdit02Icon} tint="#EC5800" label="edit profile" onPress={() => router.push("/edit-profile")} />
+          <Row icon={Notification01Icon} tint="#4DA3FF" label="notifications" onPress={() => router.push("/notification-settings")} />
+          <Row icon={Shield01Icon} tint="#3DDC84" label="privacy and safety" onPress={() => router.push("/safety")} />
+          <Row icon={UserBlock01Icon} tint="#FF4D6D" label="blocked people" onPress={() => router.push("/blocked-members")} />
+          <Row icon={VolumeMute02Icon} tint="#B36BFF" label="muted topics" onPress={() => router.push("/muted-topics")} />
+          <Row icon={CheckmarkBadge01Icon} tint="#F6C84C" label="account standing" onPress={() => router.push("/account-standing")} last />
+        </Group>
 
-        <SectionTitle>Login</SectionTitle>
-        <ListRow label="Log out" plain onPress={confirmLogOut} />
-        <ListRow label="Delete account" plain onPress={confirmDelete} />
-
-        <SectionTitle>Support</SectionTitle>
-        <ListRow label="Community guidelines" external onPress={() => open("/community-guidelines")} />
-        <ListRow label="Terms of Service" external onPress={() => open("/terms")} />
-        <ListRow label="Privacy Policy" external onPress={() => open("/privacy")} />
+        <Text style={styles.section}>help & legal</Text>
+        <Group>
+          <Row icon={Megaphone01Icon} tint="#EC5800" label="community guidelines" external onPress={() => open("/community-guidelines")} />
+          <Row icon={LegalDocument01Icon} tint="#8A8A85" label="terms of service" external onPress={() => open("/terms")} />
+          <Row icon={SecurityLockIcon} tint="#8A8A85" label="privacy policy" external onPress={() => open("/privacy")} last />
+        </Group>
 
         {/* Features from the SpeakUp days, kept for the people who still use them. */}
-        <SectionTitle>Extras</SectionTitle>
-        <ListRow
-          label="Bible reader"
-          onPress={() =>
-            router.push({ pathname: "/scripture/[book]/[chapter]", params: { book: "John", chapter: "1" } })
-          }
-        />
-        <ListRow label="Beyond the walls" onPress={() => router.push("/beyond-walls")} />
-        <ListRow label="Outreach" onPress={() => router.push("/outreach")} />
+        <Text style={styles.section}>extras</Text>
+        <Group>
+          <Row
+            icon={BookOpen01Icon}
+            tint="#C2690A"
+            label="bible reader"
+            onPress={() => router.push({ pathname: "/scripture/[book]/[chapter]", params: { book: "John", chapter: "1" } })}
+          />
+          <Row icon={Globe02Icon} tint="#5BC2B5" label="beyond the walls" onPress={() => router.push("/beyond-walls")} />
+          <Row icon={Megaphone01Icon} tint="#7C8CF8" label="outreach" onPress={() => router.push("/outreach")} last />
+        </Group>
+
+        <View style={styles.exit}>
+          <Pressable accessibilityRole="button" onPress={confirmLogOut} style={({ pressed }) => [styles.logout, pressed && { opacity: 0.8 }]}>
+            <Icon icon={Logout01Icon} size={19} color={pin.text} strokeWidth={1.9} />
+            <Text style={styles.logoutText}>log out</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" hitSlop={8} onPress={confirmDelete} style={styles.delete}>
+            <Text style={styles.deleteText}>delete account</Text>
+          </Pressable>
+        </View>
       </ScrollView>
     </View>
   );
 }
 
+/** A rounded group of rows. */
+function Group({ children }: { children: ReactNode }) {
+  return <View style={styles.group}>{children}</View>;
+}
+
+/** One setting: a coloured icon tile, the label, and a chevron (or an outward arrow for the website). */
+function Row({
+  icon,
+  tint,
+  label,
+  onPress,
+  external,
+  last,
+}: {
+  icon: typeof PencilEdit02Icon;
+  tint: string;
+  label: string;
+  onPress: () => void;
+  external?: boolean;
+  last?: boolean;
+}) {
+  return (
+    <Pressable accessibilityRole={external ? "link" : "button"} accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.row, !last && styles.rowRule, pressed && { backgroundColor: "#181818" }]}>
+      <View style={[styles.rowIcon, { backgroundColor: `${tint}26` }]}>
+        <Icon icon={icon} size={18} color={tint} strokeWidth={1.9} />
+      </View>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Icon icon={external ? ArrowUpRight01Icon : ArrowRight01Icon} size={18} color={pin.muted} strokeWidth={1.9} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: {
-    marginHorizontal: 16,
-    marginTop: 24,
-    padding: 12,
-    paddingTop: 12,
-    gap: 12,
-    borderRadius: 28,
-    borderCurve: "continuous",
-    backgroundColor: pin.card,
-  },
-  cardIdentity: { flexDirection: "row", alignItems: "center", gap: 14 },
-  name: { color: pin.text, fontSize: 22, fontWeight: "500", letterSpacing: -0.4 },
-  handle: { color: pin.muted, fontSize: 15, marginTop: 2 },
-  cardButtons: { flexDirection: "row", gap: 6 },
-  cardButton: { flex: 1, height: 48 },
+  bar: { flexDirection: "row", paddingHorizontal: 16 },
+  round: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
+  title: { color: pin.text, fontSize: 34, fontFamily: "TitanOne", lineHeight: 42, paddingHorizontal: 16, paddingTop: 14 },
+  card: { marginHorizontal: 16, marginTop: 16, paddingBottom: 14, borderRadius: 28, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#121212" },
+  banner: { height: 96 },
+  identity: { alignItems: "center", marginTop: -38, gap: 2 },
+  avatarRing: { padding: 4, borderRadius: 40, backgroundColor: "#121212" },
+  name: { color: pin.text, fontSize: 22, fontFamily: "TitanOne", lineHeight: 28, marginTop: 4, paddingHorizontal: 16 },
+  handle: { color: pin.muted, fontSize: 14 },
+  cardButtons: { flexDirection: "row", gap: 8, paddingHorizontal: 14, marginTop: 14 },
+  white: { flex: 1, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
+  whiteText: { color: "#000000", fontSize: 16, fontFamily: "TitanOne", lineHeight: 21 },
+  dark: { flex: 1, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#1C1C1C", borderWidth: 1, borderColor: "#262626" },
+  darkText: { color: pin.text, fontSize: 16, fontFamily: "TitanOne", lineHeight: 21 },
+  section: { color: pin.text, fontSize: 18, fontFamily: "TitanOne", lineHeight: 23, paddingHorizontal: 18, paddingTop: 26, paddingBottom: 10 },
+  group: { marginHorizontal: 16, borderRadius: 22, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#121212" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 14 },
+  rowRule: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#262626" },
+  rowIcon: { width: 34, height: 34, borderRadius: 11, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
+  rowLabel: { flex: 1, color: pin.text, fontSize: 16, fontWeight: "600" },
+  exit: { alignItems: "center", gap: 16, marginTop: 30, paddingHorizontal: 16 },
+  logout: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, borderRadius: 25, backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
+  logoutText: { color: pin.text, fontSize: 16, fontFamily: "TitanOne", lineHeight: 21 },
+  delete: { paddingVertical: 4 },
+  deleteText: { color: "#FF5A4E", fontSize: 14, fontWeight: "700" },
   space: {
     marginHorizontal: 16,
     padding: 16,
     gap: 14,
-    borderRadius: 24,
+    borderRadius: 22,
     borderCurve: "continuous",
-    backgroundColor: pin.card,
+    backgroundColor: "#121212",
   },
   spaceTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   badge: {

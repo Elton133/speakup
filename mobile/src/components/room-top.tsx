@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   leaveText: { color: "#FF7A5C", fontSize: 15, fontWeight: "800" },
   where: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
   whereText: { flexShrink: 1, color: pin.text, fontSize: 14, fontWeight: "700" },
-  title: { color: pin.text, fontSize: 22, fontWeight: "800", lineHeight: 28 },
+  title: { color: pin.text, fontSize: 26, fontFamily: "TitanOne", lineHeight: 32 },
   pinCard: { flexDirection: "row", gap: 10, padding: 14, borderRadius: 18, backgroundColor: "#121212", borderWidth: 1, borderColor: "#3A2A1E" },
   pinText: { flex: 1, color: pin.text, fontSize: 15, lineHeight: 21 },
   pinPrompt: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 18, backgroundColor: "#121212" },

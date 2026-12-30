@@ -3,7 +3,6 @@ import { Platform, View, type ViewProps } from "react-native";
 import type { ApiPost } from "@/api/types";
 import { AppText as Text } from "@/components/app-text";
 import { BrandMark } from "@/components/brand-mark";
-import { CardBackdrop } from "@/components/card-backdrop";
 import { cardFor } from "@/theme/cards";
 
 /**
@@ -80,7 +79,6 @@ function quoteSize(length: number, story: boolean) {
 }
 
 const SERIF = Platform.select({ ios: "Georgia", android: "serif", default: "serif" });
-const ORANGE = "#EC5800";
 
 type ShareablePostCardProps = ViewProps & {
   post: ShareablePost;
@@ -152,27 +150,21 @@ export function ShareablePostCard({
         {
           width: size.width,
           height: size.height,
-          backgroundColor: "#0B0A09",
+          backgroundColor: color.bg,
           overflow: "hidden",
         },
         style,
       ]}
     >
-      {/* Soft orange glow from the top corner, fading into the dark. */}
+      {/* The post's card, edge to edge: the whole image wears the art. */}
+      <Image alt="" source={color.image} contentFit="cover" style={{ position: "absolute", inset: 0 }} />
+      {/* A light wash, a touch deeper at the top and bottom, so the words read on any swirl. */}
       <View
         style={{
           position: "absolute",
           inset: 0,
           experimental_backgroundImage:
-            "radial-gradient(circle at 85% 0%, rgba(236,88,0,.55) 0%, rgba(236,88,0,.16) 38%, rgba(11,10,9,0) 70%)",
-        }}
-      />
-      <View
-        style={{
-          position: "absolute",
-          inset: 0,
-          experimental_backgroundImage:
-            "radial-gradient(circle at 0% 100%, rgba(236,88,0,.22) 0%, rgba(11,10,9,0) 55%)",
+            "linear-gradient(to bottom, rgba(0,0,0,.42) 0%, rgba(0,0,0,.12) 30%, rgba(0,0,0,.12) 65%, rgba(0,0,0,.6) 100%)",
         }}
       />
 
@@ -194,9 +186,9 @@ export function ShareablePostCard({
               height: 28,
               borderRadius: 14,
               justifyContent: "center",
-              backgroundColor: "rgba(255,255,255,.1)",
+              backgroundColor: "rgba(0,0,0,.3)",
               borderWidth: 1,
-              borderColor: "rgba(255,255,255,.18)",
+              borderColor: "rgba(255,255,255,.22)",
             }}
           >
             <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "600", letterSpacing: 0.2 }}>
@@ -213,9 +205,9 @@ export function ShareablePostCard({
             borderRadius: 24,
             borderCurve: "continuous",
             overflow: "hidden",
-            backgroundColor: photo ? "#121212" : color.bg,
+            backgroundColor: photo ? "#121212" : "transparent",
             justifyContent: photo ? "flex-end" : "center",
-            padding: story ? 26 : 22,
+            padding: photo ? (story ? 26 : 22) : 4,
           }}
         >
           {photo ? (
@@ -235,15 +227,13 @@ export function ShareablePostCard({
                 }}
               />
             </>
-          ) : (
-            <CardBackdrop card={color} />
-          )}
-          {quote(photo ? "#FFFFFF" : color.fg, true)}
+          ) : null}
+          {quote("#FFFFFF", true)}
         </View>
 
         {/* Author */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <View style={{ width: 18, height: 2, borderRadius: 1, backgroundColor: ORANGE }} />
+          <View style={{ width: 18, height: 2, borderRadius: 1, backgroundColor: "#FFFFFF" }} />
           <Text numberOfLines={1} style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "600" }}>
             {post.authorName ?? "Shared anonymously"}
           </Text>
@@ -257,7 +247,7 @@ export function ShareablePostCard({
             gap: 12,
             paddingTop: 14,
             borderTopWidth: 1,
-            borderTopColor: "rgba(255,255,255,.14)",
+            borderTopColor: "rgba(255,255,255,.25)",
           }}
         >
           {story ? null : <BrandMark size={24} />}
@@ -265,7 +255,7 @@ export function ShareablePostCard({
             <Text numberOfLines={1} style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "600" }}>
               Join the conversation on forooms
             </Text>
-            <Text numberOfLines={1} style={{ color: ORANGE, fontSize: 12, fontWeight: "500" }}>
+            <Text numberOfLines={1} style={{ color: "#FFD3B0", fontSize: 12, fontWeight: "600" }}>
               {shortLink}
             </Text>
           </View>

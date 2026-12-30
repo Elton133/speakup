@@ -113,17 +113,17 @@ export function Chip({
   active?: boolean;
   onPress: () => void;
 }) {
-  const fg = active ? "#111" : pin.text;
+  const fg = active ? "#000000" : pin.text;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label ?? "All"}
       accessibilityState={{ selected: Boolean(active) }}
       onPress={onPress}
-      style={[styles.chip, active && { backgroundColor: pin.text }, !label && { paddingHorizontal: 12 }]}
+      style={[styles.chip, active && styles.chipOn, !label && { paddingHorizontal: 11 }]}
     >
-      {icon ? <Icon icon={icon} size={20} color={fg} strokeWidth={2} filled={Boolean(label)} /> : null}
-      {label ? <Text style={[styles.chipLabel, { color: fg }]}>{label}</Text> : null}
+      {icon ? <Icon icon={icon} size={18} color={fg} strokeWidth={2} filled={Boolean(label)} /> : null}
+      {label ? <Text style={[styles.chipLabel, { color: fg }]}>{label.toLowerCase()}</Text> : null}
     </Pressable>
   );
 }
@@ -238,17 +238,20 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1, textAlign: "center", color: pin.text, fontSize: 19, fontFamily: "TitanOne", lineHeight: 25 },
   search: { ...fieldBox },
   searchInput: { ...fieldInput },
+  // The app's one filter pill (same as PillTab): dark, thin edge, Titan One, white when chosen.
   chip: {
     height: 36,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderCurve: "continuous",
-    backgroundColor: pin.fill,
+    gap: 6,
+    paddingHorizontal: 15,
+    borderRadius: 18,
+    backgroundColor: "#121212",
+    borderWidth: 1,
+    borderColor: "#262626",
   },
-  chipLabel: { fontSize: 15, fontWeight: "500" },
+  chipOn: { backgroundColor: "#FFFFFF", borderColor: "#FFFFFF" },
+  chipLabel: { fontSize: 14, fontFamily: "TitanOne", lineHeight: 19 },
   section: {
     flexDirection: "row",
     alignItems: "center",

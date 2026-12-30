@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
   kindRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 26, marginTop: 20 },
   kindText: { color: pin.text, fontSize: 18 },
   nameRow: { paddingHorizontal: 26, marginTop: 8, gap: 2 },
-  name: { color: pin.text, fontSize: 22, fontWeight: "800" },
+  name: { color: pin.text, fontSize: 26, fontFamily: "TitanOne", lineHeight: 32 },
   count: { color: "#4DA3FF", fontSize: 16 },
   joinBar: { gap: 10, paddingHorizontal: 16, paddingTop: 4 },
   joinText: { color: pin.muted, fontSize: 14, textAlign: "center" },

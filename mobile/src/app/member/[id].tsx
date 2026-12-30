@@ -16,6 +16,7 @@ import { AppText as Text } from "@/components/app-text";
 import { CreatorBadge } from "@/components/creator-badge";
 import { CraftChip, FeaturedThumb } from "@/components/creators-rail";
 import { Icon } from "@/components/icon";
+import { OrangeGradient } from "@/components/orange-gradient";
 import { PinGrid } from "@/components/pin-grid";
 import { FillButton, HeaderIcon, PinAvatar, PinHeader } from "@/components/pin-ui";
 import { EmptyState, ErrorState, ListState, SkeletonList } from "@/components/screen-state";
@@ -257,9 +258,10 @@ export default function ProfileScreen() {
 
         {isMe && !creator ? (
           <View style={styles.cta}>
+            <OrangeGradient />
             <View style={styles.ctaTop}>
               <Text style={styles.ctaEyebrow}>FOR CREATORS</Text>
-              <Icon icon={SparklesIcon} size={20} color="#EC5800" strokeWidth={1.8} />
+              <Icon icon={SparklesIcon} size={20} color="#FFFFFF" strokeWidth={1.8} />
             </View>
             <Text style={styles.ctaTitle}>become a creator</Text>
             <Text style={styles.ctaDetail}>Make music, art, film or words? Share it with people who&apos;ll actually listen.</Text>
@@ -267,7 +269,7 @@ export default function ProfileScreen() {
               {CREATOR_PERKS.map((perk) => (
                 <View key={perk.title} style={styles.perk}>
                   <View style={styles.perkIcon}>
-                    <Icon icon={perk.icon} size={17} color="#EC5800" strokeWidth={1.9} />
+                    <Icon icon={perk.icon} size={17} color="#FFFFFF" strokeWidth={1.9} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.perkTitle}>{perk.title}</Text>
@@ -283,7 +285,7 @@ export default function ProfileScreen() {
               style={({ pressed }) => [styles.ctaButton, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]}
             >
               <Text style={styles.ctaButtonText}>apply now</Text>
-              <Icon icon={ArrowUpRight01Icon} size={18} color="#000000" strokeWidth={2} />
+              <Icon icon={ArrowUpRight01Icon} size={18} color="#EC5800" strokeWidth={2.2} />
             </Pressable>
           </View>
         ) : null}
@@ -364,18 +366,18 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   tagline: { color: pin.text, fontSize: 16, lineHeight: 22, fontWeight: "500" },
   actionRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
-  cta: { marginTop: 8, padding: 18, gap: 10, borderRadius: 24, borderCurve: "continuous", backgroundColor: "#0E0E0E", borderWidth: 1, borderColor: "#262626" },
+  cta: { marginTop: 8, padding: 18, gap: 10, borderRadius: 24, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#EC5800" },
   ctaTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  ctaEyebrow: { color: "#EC5800", fontSize: 11, fontWeight: "800", letterSpacing: 1.4 },
-  ctaTitle: { color: pin.text, fontSize: 24, fontFamily: "TitanOne", lineHeight: 30 },
-  ctaDetail: { color: pin.muted, fontSize: 14, lineHeight: 20 },
+  ctaEyebrow: { color: "rgba(255,255,255,0.8)", fontSize: 11, fontWeight: "800", letterSpacing: 1.4 },
+  ctaTitle: { color: "#FFFFFF", fontSize: 26, fontFamily: "TitanOne", lineHeight: 32 },
+  ctaDetail: { color: "rgba(255,255,255,0.88)", fontSize: 14, lineHeight: 20 },
   perks: { gap: 12, marginTop: 6, marginBottom: 6 },
   perk: { flexDirection: "row", alignItems: "center", gap: 12 },
-  perkIcon: { width: 34, height: 34, borderRadius: 11, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(236,88,0,0.12)" },
-  perkTitle: { color: pin.text, fontSize: 15, fontWeight: "700" },
-  perkDetail: { color: pin.muted, fontSize: 13, marginTop: 1 },
+  perkIcon: { width: 34, height: 34, borderRadius: 11, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.2)" },
+  perkTitle: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+  perkDetail: { color: "rgba(255,255,255,0.8)", fontSize: 13, marginTop: 1 },
   ctaButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 48, borderRadius: 24, backgroundColor: "#FFFFFF" },
-  ctaButtonText: { color: "#000000", fontSize: 17, fontFamily: "TitanOne", lineHeight: 22 },
+  ctaButtonText: { color: "#EC5800", fontSize: 17, fontFamily: "TitanOne", lineHeight: 22 },
   portfolio: { paddingTop: 28, gap: 12 },
   portfolioTitle: { color: pin.text, fontSize: 17, fontWeight: "500", paddingHorizontal: 16 },
   workTitle: { color: pin.text, fontSize: 13 },
