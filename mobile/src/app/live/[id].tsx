@@ -48,15 +48,30 @@ export default function LiveRoomScreen() {
   const [reporting, setReporting] = useState(false);
   const [picking, setPicking] = useState(false);
 
-  // Join on arrival, unless this is already the room you're in.
+  // Set when joining fails (the room ended, or you can't be in it), so the
+  // screen says so instead of spinning forever.
+  const [failed, setFailed] = useState(false);
+
+  // Join once, on arrival, unless this is already the room you're in (live,
+  // or just ended). Never again by itself: when the room ends while this
+  // screen is open, it shows the summary rather than trying to rejoin.
   const here = live.room?.id === id;
-  const { join, supported, status } = live;
+  const { join, supported } = live;
   useEffect(() => {
     if (!id || asked.current || !supported) return;
-    if (here && status !== "ended") return;
     asked.current = true;
-    void join(id);
-  }, [id, here, join, status, supported]);
+    if (here) return;
+    void join(id).then((ok) => {
+      if (!ok) setFailed(true);
+    });
+  }, [id, here, join, supported]);
+
+  function retry() {
+    setFailed(false);
+    void join(id).then((ok) => {
+      if (!ok) setFailed(true);
+    });
+  }
 
   if (!supported) {
     return (
@@ -76,12 +91,20 @@ export default function LiveRoomScreen() {
         <Message
           title={reason === "removed" ? "the host removed you" : reason === "left" ? "you left the room" : reason === "error" ? "the connection dropped" : "this room has ended"}
           detail={reason === "error" ? "Check your connection and try joining again." : "Thanks for pulling up a seat."}
-          action={reason === "error" ? { label: "try again", onPress: () => void join(id) } : undefined}
+          action={reason === "error" ? { label: "try again", onPress: retry } : undefined}
           onDone={() => {
             live.reset();
             goBack();
           }}
         />
+      </Shell>
+    );
+  }
+
+  if (failed && live.status !== "connecting") {
+    return (
+      <Shell insets={insets}>
+        <Message title="couldn't join this room" detail="It may have ended, or you can't be in it. Check your connection and try again." action={{ label: "try again", onPress: retry }} />
       </Shell>
     );
   }

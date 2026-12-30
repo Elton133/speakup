@@ -50,9 +50,20 @@ export default function PersonSheet() {
   const p = profile.data;
 
   if (!p) {
+    // Never a spinner forever: a deleted account, or one that blocked you,
+    // says so and offers a way out.
     return (
       <View style={styles.loading}>
-        <ActivityIndicator color={pin.muted} />
+        {profile.isError ? (
+          <>
+            <Text style={styles.gone}>this profile isn&apos;t available</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.goneBack, pressed && { opacity: 0.8 }]}>
+              <Text style={styles.goneBackText}>close</Text>
+            </Pressable>
+          </>
+        ) : (
+          <ActivityIndicator color={pin.muted} />
+        )}
       </View>
     );
   }
@@ -214,7 +225,10 @@ function Stat({ value, label }: { value: number; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  loading: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: pin.bg, minHeight: 280 },
+  loading: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, backgroundColor: pin.bg, minHeight: 280 },
+  gone: { color: pin.text, fontFamily: "TitanOne", fontSize: 18, lineHeight: 23 },
+  goneBack: { height: 44, paddingHorizontal: 22, borderRadius: 22, justifyContent: "center", backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
+  goneBackText: { color: pin.text, fontFamily: "TitanOne", fontSize: 15, lineHeight: 19 },
   banner: { height: 110, overflow: "hidden", backgroundColor: "#121212" },
   bannerShade: { experimental_backgroundImage: "linear-gradient(to bottom, rgba(0,0,0,0) 40%, rgba(0,0,0,0.6) 100%)" },
   body: { paddingHorizontal: 20, gap: 14 },

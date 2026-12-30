@@ -52,7 +52,10 @@ export default function LiveChatScreen() {
   const open = live.status === "live" && Boolean(live.room);
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.screen}>
+    // One wrapping view: a native sheet with a scroll view expects at most two
+    // children, and with more it lays the list out wrong (an empty sheet).
+    <View collapsable={false} style={styles.screen}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
       <ScrollView
         ref={scroll}
         // A sheet: iOS would otherwise inset the list as if it ran under a bar.
@@ -114,13 +117,14 @@ export default function LiveChatScreen() {
           <Icon icon={SentIcon} size={20} color={draft.trim() ? "#000000" : pin.muted} strokeWidth={1.9} />
         </Pressable>
       </View>
+    </KeyboardAvoidingView>
       <ReportSheet post={null} target={reportId ? { type: "live_message", id: reportId, noun: "message" } : null} visible={Boolean(reportId)} onClose={() => setReportId(null)} />
       {!open ? (
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.closed}>
           <Text style={styles.closedText}>close</Text>
         </Pressable>
       ) : null}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

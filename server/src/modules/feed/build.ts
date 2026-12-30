@@ -430,8 +430,7 @@ export async function buildFeed(subject: string | null, opts: { relaxed?: boolea
     });
   }
 
-  return rerank(ranked, { mix: coldStart ? COLD_START_MIX : DEFAULT_MIX })
-    .slice(0, SESSION_SIZE)
+  return rerank(ranked, { mix: coldStart ? COLD_START_MIX : DEFAULT_MIX, limit: SESSION_SIZE })
     .map((r) => ({ postId: r.id, source: r.primary, score: Number(r.score.toFixed(5)), reason: r.reason }));
 }
 
@@ -479,11 +478,18 @@ export async function createSession(subject: string | null) {
   // Still thin (a young community, or someone who's seen it all): top up
   // with older posts, newest first, after the ranked ones.
   if (items.length < BACKFILL_BELOW) items = [...items, ...(await backfill(subject, items))].slice(0, SESSION_SIZE);
-  const session = await FeedSessionModel.create({
+  // Written straight to the collection: the session is never edited, and
+  // building and change-tracking 300 Mongoose sub-documents for it was a large
+  // share of the cost of opening the feed under load. Same fields as the schema.
+  const _id = new Types.ObjectId();
+  await FeedSessionModel.collection.insertOne({
+    _id,
     subject: subject ?? "anon",
-    items: items.map((i) => ({ ...i, postId: new Types.ObjectId(i.postId) })),
+    items: items.map((i) => ({ postId: new Types.ObjectId(i.postId), source: i.source, score: i.score, reason: i.reason ?? null })),
+    servedUpTo: 0,
+    createdAt: new Date(),
   });
-  return { id: String(session._id), items };
+  return { id: String(_id), items };
 }
 
 /** Records that a session has been served up to `upTo` items. Only ever moves forward. */
