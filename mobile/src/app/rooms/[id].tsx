@@ -10,7 +10,9 @@ import { Icon } from "@/components/icon";
 import { PinAvatar } from "@/components/pin-ui";
 import { errorText, useToast } from "@/components/toast";
 import { useSetBlocked } from "@/api/account";
-import { useReactRoomMessage, useRoomMessages, useSendRoomMessage } from "@/api/social";
+import { sk, useReactRoomMessage, useRoomMessages, useSendRoomMessage, useUnsendRoomMessage } from "@/api/social";
+import { useAuth } from "@/auth/auth-context";
+import { useLiveChat } from "@/lib/realtime";
 import { useToggleFollow } from "@/api/users";
 import { api } from "@/lib/api-client";
 import { pin } from "@/theme/pin";
@@ -25,6 +27,9 @@ export default function RoomScreen() {
   const messages = useRoomMessages(id);
   const send = useSendRoomMessage(id);
   const react = useReactRoomMessage(id);
+  const unsend = useUnsendRoomMessage(id);
+  const { user } = useAuth();
+  const live = useLiveChat("dm", id, sk.room(id), user?.displayName);
   const follow = useToggleFollow();
   const block = useSetBlocked();
   const [note, setNote] = useState<string | null>(null);
@@ -41,6 +46,7 @@ export default function RoomScreen() {
         createdAt: m.createdAt,
         mine: m.fromMe,
         held: m.held,
+        canDelete: m.fromMe ? ("unsend" as const) : (false as const),
       })),
     [messages.data],
   );
@@ -136,7 +142,7 @@ export default function RoomScreen() {
         loading={messages.isPending}
         sending={send.isPending}
         placeholder={`Message ${first}`}
-        note={room?.pending ? `${first} doesn't follow you yet, so your messages wait in their requests.` : note}
+        note={live.typing.length ? `${first} is typing…` : room?.pending ? `${first} doesn't follow you yet, so your messages wait in their requests.` : note}
         footer={requestBar}
         empty={
           <ChatIntro
@@ -150,6 +156,8 @@ export default function RoomScreen() {
         onSend={(body) => send.mutate(body, handlers)}
         onSendMedia={(media) => send.mutate({ media }, handlers)}
         onReact={(line, emoji) => react.mutate({ messageId: line.id, emoji })}
+        onTyping={live.notifyTyping}
+        onDelete={(line) => unsend.mutate(line.id, { onError: (err) => toast({ title: "Couldn't unsend that", detail: errorText(err), tone: "error" }) })}
         seenAt={messages.data?.pages[0]?.seenAt ?? null}
         backgroundSeed={id}
       />

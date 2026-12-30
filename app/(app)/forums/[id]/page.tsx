@@ -8,13 +8,17 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { ApiError, api, useSession } from "../../../lib/forooms-api";
 import { keys, useForum } from "../../../lib/queries";
 import { useLiveChannel } from "../../../lib/realtime";
-import type { Author, ChannelMessage } from "../../../lib/types";
+import type { Author, ChannelMessage, ForumChannel } from "../../../lib/types";
 import { Avatar } from "../../_ui/post-bits";
 import { useToast } from "../../_ui/motion";
 import { useAuthPrompt } from "../../_ui/providers";
-import { CloseIcon, ForumIcon, LockGlyph } from "../../_ui/icons";
+import { CloseIcon, ForumIcon, InfoIcon, LockGlyph, PlusIcon, UserAddIcon } from "../../_ui/icons";
 import { Chat, ChatHead, type ChatLine, type ChatSend } from "../../_ui/chat/chat";
 import { dropMessage, prependMessage, sendReaction } from "../../_ui/chat/cache";
+import { useMyForums, type ForumFull } from "../../../lib/forums";
+import { AboutPanel } from "../_parts/about";
+import { ForumMark, PinGlyph, RoomSettingsIcon } from "../_parts/bits";
+import { EditRoomSheet, HostRoomSheet, InviteFriendsSheet, ModeratorsSheet, PinBannerSheet, RoomPinned } from "../_parts/sheets";
 
 type Page = { messages: ChannelMessage[]; nextCursor: string | null };
 type Person = Author & { host: boolean; role: "owner" | "moderator" | null; here: boolean };
@@ -43,6 +47,10 @@ export default function ForumPage() {
   const wanted = params.get("room") ?? params.get("channel");
   const [picked, setPicked] = useState<string | null>(wanted);
   const [roomsOpen, setRoomsOpen] = useState(false);
+  // The about panel (a drawer below 1400px), and the sheets for running the foroom.
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [sheet, setSheet] = useState<"host" | "edit" | "pin" | "mods" | "invite" | null>(null);
+  const [pinDismissed, setPinDismissed] = useState<Set<string>>(() => new Set());
   const channelId = picked ?? forum.data?.liveChannelId ?? forum.data?.channels[0]?.id ?? null;
   const channel = forum.data?.channels.find((c) => c.id === channelId);
   const key = useMemo(() => ["forum-messages", id, channelId] as const, [id, channelId]);
@@ -68,9 +76,14 @@ export default function ForumPage() {
     refetchInterval: 30_000,
   });
 
-  const f = forum.data;
+  const f = forum.data as ForumFull | undefined;
+  // A new foroom waits for the team; only its creator sees it, in /forums/mine.
+  const mine = useMyForums(Boolean(forum.error));
+  const waiting = forum.error ? mine.data?.find((x) => x.id === id && x.status !== "live") : undefined;
   const member = Boolean(f?.viewerRole);
   const staff = f?.viewerRole === "owner" || f?.viewerRole === "moderator";
+  // The room's host and the foroom's moderators run the room.
+  const canManage = staff || Boolean(channel?.hostId && me?.id && channel.hostId === me.id);
   const lines = useMemo<ChatLine[]>(
     () =>
       (messages.data?.pages.flatMap((p) => p.messages) ?? []).map((m) => ({
@@ -122,7 +135,7 @@ export default function ForumPage() {
         throw e;
       }
     },
-    [send, replyTo],
+    [send, replyTo, setReplyTo],
   );
   const remove = useMutation({
     mutationFn: (messageId: string) => api(`/forums/${id}/channels/${channelId}/messages/${messageId}`, { method: "DELETE" }).then(() => messageId),
@@ -130,7 +143,8 @@ export default function ForumPage() {
     onError: (e) => toast(e instanceof Error ? e.message : "Couldn't delete it."),
   });
 
-  if (forum.isPending) return <div className="fx-spinner" />;
+  if (forum.isPending || (forum.error && mine.isLoading)) return <div className="fx-spinner" />;
+  if (!f && waiting) return <WaitingForum forum={waiting} />;
   if (!f) {
     return (
       <div className="ck-page">
@@ -168,7 +182,10 @@ export default function ForumPage() {
         <button type="button" className="ck-iconbtn ck-side__close" aria-label="Close" onClick={() => setRoomsOpen(false)}>
           <CloseIcon size={20} />
         </button>
-        <h2>{f.name}</h2>
+        <button type="button" className="fr-sidehead" onClick={() => { setRoomsOpen(false); setAboutOpen(true); }} title={`About ${f.name}`}>
+          <ForumMark forum={f} size={36} />
+          <h2>{f.name}</h2>
+        </button>
         <p className="ck-side__label">rooms</p>
         {f.channels.map((c) => (
           <button
@@ -184,9 +201,15 @@ export default function ForumPage() {
           >
             <span># {c.name}</span>
             {c.access === "members" ? <LockGlyph size={13} /> : null}
+            {c.pinned ? <PinGlyph size={13} /> : null}
             {c.activeNow ? <small>{c.activeNow} here</small> : null}
           </button>
         ))}
+        {staff ? (
+          <button type="button" className="ck-pillbtn ck-pillbtn--orange ck-pillbtn--sm fr-sidehost" onClick={() => { setRoomsOpen(false); setSheet("host"); }}>
+            <PlusIcon size={15} /> host a room
+          </button>
+        ) : null}
         <p className="fx-muted" style={{ fontSize: 13, margin: "16px 10px 0", lineHeight: 1.45 }}>
           {f.memberCount} members · led by {f.moderators.map((m) => m.displayName).join(", ")}
         </p>
@@ -206,6 +229,19 @@ export default function ForumPage() {
               <button type="button" className="ck-iconbtn ck-side-toggle" aria-label="Rooms" onClick={() => setRoomsOpen(true)}>
                 <ForumIcon size={22} />
               </button>
+              {member && channel ? (
+                <button type="button" className="ck-iconbtn" aria-label="Invite friends to this room" title="Invite friends to this room" onClick={() => setSheet("invite")}>
+                  <UserAddIcon size={21} />
+                </button>
+              ) : null}
+              {canManage && channel ? (
+                <button type="button" className="ck-iconbtn" aria-label="Edit this room" title="Edit this room" onClick={() => setSheet("edit")}>
+                  <RoomSettingsIcon size={21} />
+                </button>
+              ) : null}
+              <button type="button" className="ck-iconbtn fr-about-toggle" aria-label={`About ${f.name}`} title={`About ${f.name}`} onClick={() => setAboutOpen(true)}>
+                <InfoIcon size={22} />
+              </button>
               {!member ? (
                 <button type="button" className="ck-pillbtn ck-pillbtn--sm" onClick={() => (signedIn ? join.mutate(true) : prompt("Sign in to join this foroom."))}>
                   join
@@ -216,6 +252,16 @@ export default function ForumPage() {
         />
         {/* The live that's on in this room, or "go live in this room" for adult members. */}
         {f && channel ? <RoomLive forumId={f.id} forumName={f.name} channelId={channel.id} roomName={channel.name} member={member} /> : null}
+        {/* What the host pinned: a banner or a link. */}
+        {channel ? (
+          <RoomPinned
+            room={channel}
+            canManage={canManage}
+            onEdit={() => setSheet(channel.pinned?.kind === "link" ? "edit" : "pin")}
+            dismissed={pinDismissed.has(channel.id)}
+            onDismiss={() => setPinDismissed((s) => new Set(s).add(channel.id))}
+          />
+        ) : null}
         {here.length ? (
           <div className="ck-people" aria-label="People here">
             <span className="ck-people__label">here</span>
@@ -277,6 +323,84 @@ export default function ForumPage() {
           />
         )}
       </section>
+      <AboutPanel
+        forum={f}
+        open={aboutOpen}
+        onClose={() => setAboutOpen(false)}
+        signedIn={signedIn}
+        joining={join.isPending}
+        onJoin={() => (signedIn ? join.mutate(true) : prompt("Sign in to join this foroom."))}
+        onLeave={() => confirm(`Leave ${f.name}?`) && join.mutate(false)}
+        onManage={() => {
+          setAboutOpen(false);
+          setSheet("mods");
+        }}
+      />
+      {staff ? (
+        <HostRoomSheet
+          forumId={f.id}
+          open={sheet === "host"}
+          onClose={() => setSheet(null)}
+          onCreated={(roomId) => {
+            setPicked(roomId);
+            setReplyTo(null);
+            setNote(null);
+            toast("Your room is open");
+          }}
+        />
+      ) : null}
+      {f.viewerRole === "owner" ? <ModeratorsSheet forumId={f.id} open={sheet === "mods"} onClose={() => setSheet(null)} /> : null}
+      {canManage && channel ? (
+        <>
+          <EditRoomSheet key={roomKey(channel)} forumId={f.id} room={channel} open={sheet === "edit"} onClose={() => setSheet(null)} />
+          <PinBannerSheet key={`pin:${roomKey(channel)}`} forumId={f.id} room={channel} open={sheet === "pin"} onClose={() => setSheet(null)} />
+        </>
+      ) : null}
+      {member && channel ? (
+        <InviteFriendsSheet
+          key={channel.id}
+          forumId={f.id}
+          room={channel}
+          open={sheet === "invite"}
+          onClose={() => setSheet(null)}
+          onCopyLink={() => {
+            setSheet(null);
+            setAboutOpen(true);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Remounts a room's edit sheets when the room changes, so they open with what's saved. */
+function roomKey(c: ForumChannel) {
+  return `${c.id}:${c.name}:${c.topic}:${c.access ?? ""}:${c.pinned?.kind ?? ""}:${c.pinned?.text ?? ""}:${c.pinned?.url ?? ""}`;
+}
+
+/** A foroom its creator started that the team hasn't approved (or turned down). */
+function WaitingForum({ forum }: { forum: ForumFull }) {
+  const declined = forum.status === "declined";
+  return (
+    <div className="fr-waiting">
+      <ForumMark forum={forum} size={72} />
+      <h1>{forum.name}</h1>
+      <div className="fr-review">
+        <strong>{declined ? "not approved" : "waiting for approval"}</strong>
+        {declined
+          ? forum.reviewNote || `“${forum.name}” wasn't approved. You're welcome to try again with changes.`
+          : `The Forooms team is taking a quick look at “${forum.name}”. We'll let you know as soon as it's live, usually within a day.`}
+      </div>
+      <div className="fr-actions" style={{ justifyContent: "center" }}>
+        <Link className="ck-pillbtn" href="/forums">
+          all forooms
+        </Link>
+        {declined ? (
+          <Link className="ck-pillbtn ck-pillbtn--dark" href="/forums/new">
+            start another
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }

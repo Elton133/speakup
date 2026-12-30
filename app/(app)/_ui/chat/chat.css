@@ -67,7 +67,7 @@
 .ck-row { display: flex; align-items: flex-end; gap: 6px; }
 .ck-row.is-mine { flex-direction: row-reverse; }
 .ck-avatar { width: 28px; flex: none; align-self: flex-end; margin-right: 2px; }
-.ck-avatar .fx-avatar { display: block; }
+.ck-avatar img.fx-avatar { display: block; }
 .ck-stack { display: flex; flex-direction: column; max-width: min(78%, 520px); min-width: 0; }
 .ck-row.is-mine .ck-stack { align-items: flex-end; }
 

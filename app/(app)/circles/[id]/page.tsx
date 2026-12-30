@@ -1,31 +1,31 @@
 "use client";
 
+import "../circles.css";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, useSession } from "../../../lib/forooms-api";
 import { useLiveCircle, type CircleMessage } from "../../../lib/realtime";
-import type { Author } from "../../../lib/types";
+import { cardFor } from "../../../lib/cards";
+import { circleLink, shareLink, useCircle, useCircleLink, useLeaveCircle, useRespondToCircle } from "../../../lib/circles";
 import { Avatar } from "../../_ui/post-bits";
+import { OfficialBadge } from "../../_ui/official-badge";
 import { useToast } from "../../_ui/motion";
 import { AuthButton } from "../../_ui/auth-button";
-import { CloseIcon, GlobeGlyph, LockGlyph, UsersIcon } from "../../_ui/icons";
+import { CloseIcon, GlobeGlyph, LockGlyph, SettingsIcon, UserAddIcon, UsersIcon } from "../../_ui/icons";
 import { Chat, ChatHead, MoreMenu, type ChatLine, type ChatSend } from "../../_ui/chat/chat";
-import { prependMessage, sendReaction } from "../../_ui/chat/cache";
+import { dropMessage, prependMessage, sendReaction } from "../../_ui/chat/cache";
+import { InviteModal } from "../circle-bits";
 
-type Member = Author & { role: "owner" | "admin" | "member"; status: "invited" | "active" };
-type Circle = {
-  id: string;
-  name: string;
-  description: string;
-  color: string;
-  visibility?: "private" | "public";
-  memberCount: number;
-  viewerRole: "owner" | "admin" | "member" | null;
-  members: Member[];
-};
 type Page = { messages: CircleMessage[]; nextCursor: string | null };
+
+/** "Ama is typing…", "Ama and Kofi are typing…", "Ama, Kofi and Esi are typing…" */
+function typingLabel(names: string[]) {
+  if (!names.length) return null;
+  if (names.length === 1) return `${names[0]} is typing…`;
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are typing…`;
+}
 
 /** One circle: its people at the side, the group chat in the middle (mobile/src/app/circles/[id].tsx). */
 export default function CirclePage() {
@@ -34,8 +34,9 @@ export default function CirclePage() {
   const session = useSession();
   const client = useQueryClient();
   const toast = useToast();
-  const circle = useQuery({ queryKey: ["circle", id], enabled: session.status === "signedIn", queryFn: () => api<{ circle: Circle }>(`/circles/${id}`), select: (d) => d.circle });
+  const circle = useCircle(id, session.status === "signedIn");
   const member = Boolean(circle.data?.viewerRole);
+  const link = useCircleLink(id, member);
   const key = useMemo(() => ["circle-messages", id] as const, [id]);
   const messages = useInfiniteQuery({
     queryKey: key,
@@ -45,8 +46,10 @@ export default function CirclePage() {
     getNextPageParam: (l: Page) => l.nextCursor ?? undefined,
     refetchInterval: 30_000,
   });
-  useLiveCircle(key, id, member);
-  const me = session.user?.id;
+  const me = session.user;
+  const live = useLiveCircle(key, id, member, me?.displayName);
+  const role = circle.data?.viewerRole ?? null;
+  const staff = role === "owner" || role === "admin";
   const lines = useMemo<ChatLine[]>(
     () =>
       (messages.data?.pages.flatMap((p) => p.messages) ?? []).map((m) => ({
@@ -55,14 +58,18 @@ export default function CirclePage() {
         media: m.media,
         reactions: m.reactions,
         createdAt: m.createdAt,
-        mine: m.author.id === me,
+        mine: m.author.id === me?.id,
         author: m.author,
         held: m.held,
+        // Your own messages; any message for the owner and admins.
+        canDelete: m.author.id === me?.id || staff,
       })),
-    [messages.data, me],
+    [messages.data, me?.id, staff],
   );
   const [note, setNote] = useState<string | null>(null);
   const [peopleOpen, setPeopleOpen] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
 
   const send = useMutation({
     mutationFn: (input: ChatSend) => api<{ message: CircleMessage; moderation: { status: string } }>(`/circles/${id}/messages`, { method: "POST", json: input }),
@@ -73,39 +80,20 @@ export default function CirclePage() {
     onError: (err) => setNote(err instanceof Error ? err.message : "Couldn't send."),
   });
   const onSend = useCallback((input: ChatSend) => send.mutateAsync(input), [send]);
+  const remove = useMutation({
+    mutationFn: (messageId: string) => api(`/circles/${id}/messages/${messageId}`, { method: "DELETE" }).then(() => messageId),
+    onSuccess: (messageId) => dropMessage(client, key, messageId),
+    onError: (e) => toast(e instanceof Error ? e.message : "Couldn't delete it."),
+  });
 
-  const refresh = () => {
-    void client.invalidateQueries({ queryKey: ["circle", id] });
-    void client.invalidateQueries({ queryKey: ["circles"] });
-  };
-  const respond = useMutation({
-    mutationFn: (action: "accept" | "decline" | "join") => api(`/circles/${id}/${action}`, { method: "POST" }).then(() => action),
-    onSuccess: (action) => {
-      if (action === "decline") {
-        toast("Invitation declined");
-        void client.invalidateQueries({ queryKey: ["circles"] });
-        router.push("/circles");
-      } else {
-        toast("You're in");
-        refresh();
-      }
-    },
-    onError: (e) => toast(e instanceof Error ? e.message : "That didn't work."),
-  });
-  const leave = useMutation({
-    mutationFn: () => (circle.data?.viewerRole === "owner" ? api(`/circles/${id}`, { method: "DELETE" }) : api(`/circles/${id}/membership`, { method: "DELETE" })),
-    onSuccess: () => {
-      toast(circle.data?.viewerRole === "owner" ? "Circle deleted" : "You left the circle");
-      void client.invalidateQueries({ queryKey: ["circles"] });
-      router.push("/circles");
-    },
-    onError: (e) => toast(e instanceof Error ? e.message : "That didn't work."),
-  });
+  const respond = useRespondToCircle();
+  const leave = useLeaveCircle(id, role === "owner");
 
   if (session.status === "signedOut") {
     return (
       <div className="ck-page">
         <div className="ck-page__head"><h1>circles</h1></div>
+        <p className="fx-muted">Sign in to see this circle.</p>
         <AuthButton className="ck-pillbtn">sign in</AuthButton>
       </div>
     );
@@ -121,13 +109,55 @@ export default function CirclePage() {
     );
   }
   const c = circle.data;
-  const active = c.members.filter((m) => m.status === "active");
-  const invited = c.members.filter((m) => m.status === "invited");
-  const iAmInvited = invited.some((m) => m.id === me);
+  const active = (c.members ?? []).filter((m) => m.status === "active");
+  const invited = (c.members ?? []).filter((m) => m.status === "invited");
+  const iAmInvited = invited.some((m) => m.id === me?.id);
   const isPublic = c.visibility === "public";
-  const owner = c.viewerRole === "owner";
+  const owner = role === "owner";
+  // Anyone in a public circle can bring friends in; a private one is up to its owner and admins.
+  const canInvite = staff || (member && isPublic);
+  const settingsHref = `/circles/${id}/settings`;
 
-  const confirmLeave = () => confirm(owner ? "Delete this circle for everyone?" : "Leave this circle?") && leave.mutate();
+  const act = (action: "accept" | "decline" | "join") =>
+    respond.mutate(
+      { id, action },
+      {
+        onSuccess: () => {
+          if (action === "decline") {
+            toast("Invitation declined");
+            router.push("/circles");
+          } else toast("You're in 🎉");
+        },
+        onError: (e) => toast(e instanceof Error ? e.message : "That didn't work."),
+      },
+    );
+  const confirmLeave = () => {
+    if (!confirm(owner ? `Delete “${c.name}” for everyone? The chat and everything in it goes. This can't be undone.` : `Leave “${c.name}”?`)) return;
+    leave.mutate(undefined, {
+      onSuccess: () => {
+        toast(owner ? "Circle deleted" : "You left the circle");
+        router.push("/circles");
+      },
+      onError: (e) => toast(e instanceof Error ? e.message : "That didn't work."),
+    });
+  };
+  const share = () => {
+    if (!link.data) return;
+    const url = circleLink(link.data);
+    void shareLink(url, `Join my circle “${c.name}” on forooms`).then((r) => {
+      if (r === "copied") toast("Invite link copied");
+      else if (r === "failed") toast(url);
+    });
+  };
+
+  const menu = member
+    ? [
+        { label: "Circle settings", href: settingsHref, onClick: () => undefined },
+        { label: canInvite ? "Invite people" : "Invite link", onClick: () => setInviting(true) },
+        ...(link.data ? [{ label: "Share invite link", onClick: share }] : []),
+        { label: owner ? "Delete circle" : "Leave circle", danger: true, onClick: confirmLeave },
+      ]
+    : [];
 
   return (
     <div className="ck-shell">
@@ -136,14 +166,33 @@ export default function CirclePage() {
         <button type="button" className="ck-iconbtn ck-side__close" aria-label="Close" onClick={() => setPeopleOpen(false)}>
           <CloseIcon size={20} />
         </button>
-        <h2>{c.name}</h2>
-        {c.description ? <p className="fx-muted" style={{ fontSize: 13, margin: "0 10px 8px" }}>{c.description}</p> : null}
+        <div className="cr-sidecard" style={{ backgroundImage: `url(${cardFor({ id: c.id }).image})` }}>
+          <span className="cr-chip has-label">
+            {isPublic ? <GlobeGlyph size={13} strokeWidth={2} /> : <LockGlyph size={13} strokeWidth={2} />}
+            <span>{isPublic ? "public" : "private"}</span>
+          </span>
+          <strong>{c.name}</strong>
+        </div>
+        {c.description ? <p className="cr-about">{c.description}</p> : null}
+        {member ? (
+          <div className="cr-sideactions">
+            {canInvite ? (
+              <button type="button" className="ck-pillbtn ck-pillbtn--sm" onClick={() => setInviting(true)}>
+                <UserAddIcon size={16} /> invite
+              </button>
+            ) : null}
+            <button type="button" className="ck-pillbtn ck-pillbtn--dark ck-pillbtn--sm" disabled={!link.data} onClick={share}>share link</button>
+          </div>
+        ) : null}
         <p className="ck-side__label">{active.length} member{active.length === 1 ? "" : "s"}</p>
         {active.map((m) => (
           <Link key={m.id} href={`/@${m.handle}`} className="ck-side__item">
             <Avatar author={m} size={28} />
-            <span>{m.displayName}</span>
-            {m.role !== "member" ? <small>{m.role === "owner" ? "started it" : "admin"}</small> : null}
+            <span>
+              {m.displayName}
+              <OfficialBadge size={13} show={m.official} />
+            </span>
+            {m.role !== "member" ? <small>{m.role === "owner" ? "host" : "admin"}</small> : null}
           </Link>
         ))}
         {invited.length ? <p className="ck-side__label">invited</p> : null}
@@ -154,9 +203,12 @@ export default function CirclePage() {
           </span>
         ))}
         {member ? (
-          <button type="button" className="ck-pillbtn ck-pillbtn--dark ck-pillbtn--sm" style={{ margin: "18px 10px 0", alignSelf: "flex-start" }} onClick={confirmLeave}>
-            {owner ? "delete circle" : "leave circle"}
-          </button>
+          <div className="cr-sidefoot">
+            <Link href={settingsHref} className="ck-side__item">
+              <SettingsIcon size={20} />
+              <span>circle settings</span>
+            </Link>
+          </div>
         ) : null}
       </nav>
       <section className="ck-main">
@@ -164,6 +216,7 @@ export default function CirclePage() {
           back="/circles"
           avatar={<Avatar author={{ displayName: c.name, avatarUrl: null, avatarColor: c.color }} size={38} />}
           title={c.name}
+          href={member ? settingsHref : undefined}
           subtitle={
             <>
               {isPublic ? <GlobeGlyph size={11} strokeWidth={2} /> : <LockGlyph size={11} strokeWidth={2} />}
@@ -172,25 +225,42 @@ export default function CirclePage() {
           }
           right={
             <>
+              {canInvite ? (
+                <button type="button" className="ck-iconbtn" aria-label="Invite people" onClick={() => setInviting(true)}>
+                  <UserAddIcon size={22} />
+                </button>
+              ) : null}
               <button type="button" className="ck-iconbtn ck-side-toggle" aria-label="People" onClick={() => setPeopleOpen(true)}>
                 <UsersIcon size={22} />
               </button>
-              {member ? <MoreMenu items={[{ label: owner ? "Delete circle" : "Leave circle", danger: true, onClick: confirmLeave }]} /> : null}
+              {member ? <MoreMenu items={menu} /> : null}
             </>
           }
         />
+        {staff && !c.description && !welcomeDismissed ? (
+          <div className="cr-nudge">
+            <Avatar author={me ?? null} size={36} />
+            <Link href={settingsHref} className="cr-nudge__text">
+              <strong>add a welcome note?</strong>
+              <small>tell people what this circle is for</small>
+            </Link>
+            <button type="button" className="ck-iconbtn" aria-label="Not now" onClick={() => setWelcomeDismissed(true)}>
+              <CloseIcon size={18} />
+            </button>
+          </div>
+        ) : null}
         {!member ? (
           <div className="ck-center">
             <div className="ck-intro">
               <h3>{iAmInvited ? "you're invited" : isPublic ? "join this circle" : "this circle is private"}</h3>
               <p>{iAmInvited ? `Join ${c.name} to read and send messages.` : isPublic ? "It's public: join to read and take part." : "You need an invitation to see its chat."}</p>
               {iAmInvited ? (
-                <div className="ck-request__actions" style={{ justifyContent: "center" }}>
-                  <button type="button" className="ck-pillbtn" disabled={respond.isPending} onClick={() => respond.mutate("accept")}>join</button>
-                  <button type="button" className="ck-pillbtn ck-pillbtn--dark" disabled={respond.isPending} onClick={() => respond.mutate("decline")}>decline</button>
+                <div className="cr-actions">
+                  <button type="button" className="ck-pillbtn" disabled={respond.isPending} onClick={() => act("accept")}>join</button>
+                  <button type="button" className="ck-pillbtn ck-pillbtn--dark" disabled={respond.isPending} onClick={() => act("decline")}>decline</button>
                 </div>
               ) : isPublic ? (
-                <button type="button" className="ck-pillbtn" disabled={respond.isPending} onClick={() => respond.mutate("join")}>join</button>
+                <button type="button" className="ck-pillbtn" disabled={respond.isPending} onClick={() => act("join")}>{respond.isPending ? "joining…" : "join circle"}</button>
               ) : (
                 <Link className="ck-pillbtn" href="/circles">your circles</Link>
               )}
@@ -207,19 +277,28 @@ export default function CirclePage() {
             sending={send.isPending}
             placeholder={`Message ${c.name}`}
             note={note}
+            typing={typingLabel(live.typing)}
+            onTyping={live.notifyTyping}
             empty={
               <div className="ck-intro">
                 <h3>be the first to post</h3>
-                <p>Only people in {c.name} can see this chat.</p>
+                <p>{isPublic ? `Everyone in ${c.name} can see this chat.` : `Only people in ${c.name} can see this chat.`}</p>
+                {canInvite && active.length < 3 ? (
+                  <button type="button" className="ck-pillbtn ck-pillbtn--sm" onClick={() => setInviting(true)}>
+                    <UserAddIcon size={16} /> invite people
+                  </button>
+                ) : null}
               </div>
             }
             onSend={onSend}
+            onDelete={(line) => remove.mutate(line.id)}
             onReact={(line, emoji) =>
               void sendReaction(client, key, `/circles/${id}/messages/${line.id}/reaction`, line.id, emoji).catch((e) => toast(e instanceof Error ? e.message : "Couldn't react."))
             }
           />
         )}
       </section>
+      {member ? <InviteModal circle={c} open={inviting} onClose={() => setInviting(false)} canInvite={canInvite} /> : null}
     </div>
   );
 }

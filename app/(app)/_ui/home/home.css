@@ -37,7 +37,7 @@
 .hm-oval__wash { position: absolute; inset: 0; background: rgba(0, 0, 0, .28); }
 .hm-oval.is-seen .hm-oval__fill { opacity: .55; }
 .hm-oval__face { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); padding: 2px; border-radius: 50%; background: #fff; display: grid; }
-.hm-oval__face .fx-avatar { display: block; }
+.hm-oval__face img.fx-avatar { display: block; }
 .hm-oval__q { position: relative; display: grid; justify-items: center; gap: 2px; text-align: center; font-family: var(--font-wordmark), sans-serif; line-height: 1.1; }
 .hm-oval__q b { font-weight: 400; font-size: 30px; }
 .hm-oval__q span { font-size: 12px; }

@@ -577,6 +577,28 @@ circlesRouter.post(
 );
 
 /** A tapback on a circle message. One per person; null removes yours. */
+/**
+ * DELETE /circles/:id/messages/:messageId → 204: your own message, or any
+ * message if you run the circle. Everyone in it sees it go.
+ */
+circlesRouter.delete(
+  "/:id/messages/:messageId",
+  requireAuth,
+  handler(async (req, res) => {
+    const circle = await liveCircle(oid(req.params.id));
+    const me = await membership(circle._id, req.userId!);
+    if (!me || me.status !== "active") throw forbidden("You're not in this circle.");
+    const message = await CircleMessageModel.findOne({ _id: oid(req.params.messageId, "message id"), circleId: circle._id, deletedAt: null });
+    if (!message) throw notFound("That message is already gone.");
+    const staff = me.role === "owner" || me.role === "admin";
+    if (String(message.authorId) !== req.userId && !staff) throw forbidden("You can only delete your own messages.");
+    message.deletedAt = new Date();
+    await message.save();
+    emitTo(`circle:${circle._id}`, "circle_message_deleted", { id: String(message._id) });
+    res.status(204).end();
+  }),
+);
+
 circlesRouter.post(
   "/:id/messages/:messageId/reaction",
   requireAuth,

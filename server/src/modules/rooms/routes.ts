@@ -26,6 +26,7 @@ import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, s
  *   GET    /rooms/:id/messages?cursor= → { messages, nextCursor }  (marks the room read)
  *   POST   /rooms/:id/messages { body, media? } → { message }
  *   POST   /rooms/:id/messages/:messageId/reaction { emoji | null } → { reactions }
+ *   DELETE /rooms/:id/messages/:messageId → 204   unsend your own message
  *   DELETE /rooms/:id                  → 204          hides it from your list until a new message
  *
  * Who can message whom (checked when a room opens AND on every message, so a
@@ -260,6 +261,22 @@ roomsRouter.post(
 );
 
 /** A tapback on a message in this room. Sending the same one again is fine; null removes yours. */
+/** DELETE /rooms/:id/messages/:messageId → 204: unsend one of your own messages, for both of you. */
+roomsRouter.delete(
+  "/:id/messages/:messageId",
+  requireAuth,
+  handler(async (req, res) => {
+    const room = await loadRoom(oid(req.params.id), req.userId!);
+    const message = await RoomMessageModel.findOne({ _id: oid(req.params.messageId, "message id"), roomId: room._id, deletedAt: null });
+    if (!message) throw notFound("That message is already gone.");
+    if (String(message.authorId) !== req.userId) throw forbidden("You can only unsend your own messages.");
+    message.deletedAt = new Date();
+    await message.save();
+    emitTo(`dm:${room._id}`, "dm_message_deleted", { id: String(message._id) });
+    res.status(204).end();
+  }),
+);
+
 roomsRouter.post(
   "/:id/messages/:messageId/reaction",
   requireAuth,

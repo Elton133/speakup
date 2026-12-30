@@ -12,7 +12,7 @@ import { useToast } from "../../_ui/motion";
 import { AuthButton } from "../../_ui/auth-button";
 import { LockGlyph, UserAddIcon } from "../../_ui/icons";
 import { Chat, ChatHead, MoreMenu, type ChatLine, type ChatSend } from "../../_ui/chat/chat";
-import { prependMessage, sendReaction } from "../../_ui/chat/cache";
+import { dropMessage, prependMessage, sendReaction } from "../../_ui/chat/cache";
 
 type Message = DmMessage & { fromMe: boolean };
 type RoomSummary = {
@@ -47,7 +47,7 @@ export default function RoomPage() {
     getNextPageParam: (l: Page) => l.nextCursor ?? undefined,
     refetchInterval: 30_000,
   });
-  useLiveRoom(key, id, session.user?.id);
+  const live = useLiveRoom(key, id, session.user?.id, session.user?.displayName);
   // Opening the conversation marks it read on the server; refresh the dot.
   const loaded = Boolean(messages.data);
   useEffect(() => {
@@ -68,6 +68,8 @@ export default function RoomPage() {
         createdAt: m.createdAt,
         mine: m.fromMe,
         held: m.held,
+        // You can unsend your own messages (for both of you).
+        canDelete: m.fromMe,
       })),
     [messages.data],
   );
@@ -207,6 +209,13 @@ export default function RoomPage() {
             void sendReaction(client, key, `/rooms/${id}/messages/${line.id}/reaction`, line.id, emoji).catch((e) => toast(e instanceof Error ? e.message : "Couldn't react."))
           }
           seenAt={first?.seenAt ?? null}
+          onDelete={(line) =>
+            void api(`/rooms/${id}/messages/${line.id}`, { method: "DELETE" })
+              .then(() => dropMessage(client, key, line.id))
+              .catch((e) => toast(e instanceof Error ? e.message : "Couldn't unsend that."))
+          }
+          onTyping={live.notifyTyping}
+          typing={live.typing.length ? `${name} is typing…` : null}
         />
       </section>
     </div>

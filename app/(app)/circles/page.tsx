@@ -1,147 +1,174 @@
 "use client";
 
+import "./circles.css";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, useSession } from "../../lib/forooms-api";
-import type { Author } from "../../lib/types";
-import { Avatar } from "../_ui/post-bits";
+import { useSession } from "../../lib/forooms-api";
+import { cardFor } from "../../lib/cards";
+import { useCircles, useRespondToCircle, type Circle } from "../../lib/circles";
+import { Avatar, ago } from "../_ui/post-bits";
 import { useToast, softSpring } from "../_ui/motion";
-import { CheckIcon } from "../_ui/icons";
 import { AuthButton } from "../_ui/auth-button";
+import { CircleIcon, PlusIcon } from "../_ui/icons";
+import { Faces, KindChip, StartCircleModal } from "./circle-bits";
 
-type Circle = { id: string; name: string; description: string; color: string; memberCount: number; lastMessageAt: string | null; unread: boolean; invitedBy?: Author | null };
-
-/** Circles: small private groups you gather yourself. */
+/**
+ * Circles, like the app's (mobile/src/app/circles.tsx): your invitations,
+ * then each circle as a tile wearing one of the Forooms cards, with who's in
+ * it and the latest message.
+ */
 export default function CirclesPage() {
   const session = useSession();
   const signedIn = session.status === "signedIn";
-  const client = useQueryClient();
-  const toast = useToast();
-  const list = useQuery({ queryKey: ["circles"], enabled: signedIn, queryFn: () => api<{ circles: Circle[]; invites: Circle[] }>("/circles") });
+  const list = useCircles(signedIn);
   const [creating, setCreating] = useState(false);
-
-  const respond = useMutation({
-    mutationFn: ({ id, accept }: { id: string; accept: boolean }) => api(`/circles/${id}/${accept ? "accept" : "decline"}`, { method: "POST" }),
-    onSuccess: (_d, v) => {
-      toast(v.accept ? "You're in." : "Invitation declined");
-      client.invalidateQueries({ queryKey: ["circles"] });
-    },
-  });
+  const mine = list.data?.circles ?? [];
+  const invites = list.data?.invites ?? [];
 
   if (session.status === "signedOut") {
     return (
-      <div className="fx-page fx-page--narrow">
-        <h1>Circles</h1>
-        <p className="fx-muted">Small private groups with the people you trust.</p>
-        <AuthButton className="fx-btn fx-btn--primary">Sign in</AuthButton>
+      <div className="cr-page">
+        <div className="cr-hero">
+          <h1>circles</h1>
+          <p>your people, up close. small groups, up to 25.</p>
+        </div>
+        <AuthButton className="ck-pillbtn">sign in</AuthButton>
       </div>
     );
   }
 
   return (
-    <div className="fx-page fx-page--narrow">
-      <div className="fx-page__head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1>Circles</h1>
-        <button className="fx-btn fx-btn--primary" onClick={() => setCreating(!creating)}>{creating ? "Cancel" : "New circle"}</button>
+    <div className="cr-page">
+      <div className="cr-hero">
+        <div className="cr-hero__row">
+          <h1>circles</h1>
+          <button type="button" className="cr-plus" aria-label="Start a circle" onClick={() => setCreating(true)}>
+            <PlusIcon size={22} strokeWidth={2.2} />
+          </button>
+        </div>
+        <p>your people, up close. small groups, up to 25.</p>
       </div>
-      <p className="fx-muted" style={{ marginTop: -8 }}>
-        Small private groups, up to 25 people, with the people you trust. Only members can see a circle.
-      </p>
 
-      {creating ? <CreateCircle onDone={() => setCreating(false)} /> : null}
-
-      {list.data?.invites.length ? (
+      {invites.length ? (
         <>
-          <h2>Invitations</h2>
-          {list.data.invites.map((c) => (
-            <div key={c.id} className="fx-list-row fx-unread">
-              <span className="fx-circle-dot" style={{ background: c.color }} />
-              <span style={{ flex: 1 }}>
-                <strong>{c.name}</strong>
-                <span className="fx-muted">{c.invitedBy ? `${c.invitedBy.displayName} invited you` : "You're invited"} · {c.memberCount} in</span>
-              </span>
-              <button className="fx-btn fx-btn--primary" onClick={() => respond.mutate({ id: c.id, accept: true })}>Join</button>
-              <button className="fx-btn fx-btn--ghost" onClick={() => respond.mutate({ id: c.id, accept: false })}>Decline</button>
-            </div>
-          ))}
+          <h2 className="cr-section">invitations</h2>
+          <div className="cr-invites">
+            {invites.map((c) => (
+              <InviteCard key={c.id} circle={c} />
+            ))}
+          </div>
         </>
       ) : null}
 
-      <h2>Your circles</h2>
-      {list.isPending ? <div className="fx-spinner" /> : null}
-      {list.data && !list.data.circles.length ? <p className="fx-muted">No circles yet. Start one with people you follow who follow you back.</p> : null}
-      {list.data?.circles.map((c, i) => (
-        <motion.div key={c.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: i * 0.04 }}>
-          <Link href={`/circles/${c.id}`} className="fx-list-row">
-            <span className="fx-circle-dot" style={{ background: c.color }} />
-            <span style={{ flex: 1 }}>
-              <strong>{c.name}</strong>
-              <span className="fx-muted">{c.description || `${c.memberCount} member${c.memberCount === 1 ? "" : "s"}`}</span>
-            </span>
-            {c.unread ? <span className="fx-dot-new" aria-label="New messages" /> : null}
-          </Link>
-        </motion.div>
-      ))}
+      {list.isPending && signedIn ? (
+        <div className="fx-spinner" />
+      ) : list.isError ? (
+        <p className="cr-hint">Couldn&apos;t load your circles. <button type="button" className="cr-textbtn" onClick={() => void list.refetch()}>Try again</button></p>
+      ) : !mine.length ? (
+        <div className="cr-empty">
+          <span className="cr-empty__icon"><CircleIcon size={64} strokeWidth={1.6} /></span>
+          <h2>no circles yet</h2>
+          <p>start one for your family, your squad, your study group, anyone you talk to every day.</p>
+          <button type="button" className="ck-pillbtn ck-pillbtn--orange cr-big" onClick={() => setCreating(true)}>start a circle</button>
+        </div>
+      ) : (
+        <>
+          <h2 className="cr-section">your circles</h2>
+          <div className="cr-grid">
+            {mine.map((c, i) => (
+              <Tile key={c.id} circle={c} index={i} meId={session.user?.id} />
+            ))}
+            <button type="button" className="cr-start" onClick={() => setCreating(true)}>
+              <span className="cr-start__icon"><CircleIcon size={32} strokeWidth={1.8} /></span>
+              <span>start a<br />circle</span>
+            </button>
+          </div>
+        </>
+      )}
+      <StartCircleModal open={creating} onClose={() => setCreating(false)} />
     </div>
   );
 }
 
-function CreateCircle({ onDone }: { onDone: () => void }) {
-  const client = useQueryClient();
-  const toast = useToast();
-  const eligible = useQuery({ queryKey: ["circles", "eligible"], queryFn: () => api<{ people: Author[] }>("/circles/eligible"), select: (d) => d.people });
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [picked, setPicked] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const create = useMutation({
-    mutationFn: () => api("/circles", { method: "POST", json: { name, description, memberIds: picked } }),
-    onSuccess: () => {
-      toast("Circle started. Invitations sent.");
-      client.invalidateQueries({ queryKey: ["circles"] });
-      onDone();
-    },
-    onError: (err) => setError(err instanceof Error ? err.message : "Couldn't start the circle."),
-  });
-
+function Tile({ circle, index, meId }: { circle: Circle; index: number; meId?: string }) {
+  const reduced = useReducedMotion();
+  const card = cardFor({ id: circle.id });
+  const last = circle.last;
+  const who = last ? (last.authorId === meId ? "you" : last.authorName.split(" ")[0]) : null;
   return (
-    <motion.form
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height: "auto" }}
-      transition={softSpring}
-      style={{ display: "grid", gap: 14, overflow: "hidden", margin: "16px 0" }}
-      onSubmit={(e) => (e.preventDefault(), create.mutate())}
-    >
-      <label className="fx-field">Name<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Sunday walk group" /></label>
-      <label className="fx-field">What it&apos;s for (optional)<input value={description} maxLength={160} onChange={(e) => setDescription(e.target.value)} placeholder="Checking in on each other" /></label>
-      <div className="fx-field">
-        Invite people
-        <span className="fx-muted" style={{ fontWeight: 400, fontSize: 13 }}>You can add people you follow who follow you back.</span>
-        {eligible.isPending ? <div className="fx-spinner" /> : null}
-        {eligible.data && !eligible.data.length ? <span className="fx-muted" style={{ fontWeight: 400 }}>Nobody yet. Follow people and when they follow you back, you can add them.</span> : null}
-        <div style={{ display: "grid", gap: 4 }}>
-          {eligible.data?.map((p) => {
-            const on = picked.includes(p.id);
-            return (
-              <button
-                type="button"
-                key={p.id}
-                className={`fx-list-row fx-pick ${on ? "is-on" : ""}`}
-                onClick={() => setPicked(on ? picked.filter((x) => x !== p.id) : [...picked, p.id])}
-                aria-pressed={on}
-              >
-                <Avatar author={p} size={36} />
-                <span style={{ flex: 1, textAlign: "left" }}>{p.displayName} <span className="fx-muted">@{p.handle}</span></span>
-                <span className="fx-pick__check">{on ? <CheckIcon size={18} /> : null}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      {error ? <p className="fx-error">{error}</p> : null}
-      <button className="fx-btn fx-btn--primary" disabled={!name.trim() || create.isPending}>{create.isPending ? "Starting…" : "Start circle"}</button>
-    </motion.form>
+    <motion.div initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: Math.min(index, 8) * 0.05 }}>
+      <Link
+        href={`/circles/${circle.id}`}
+        className="cr-tile"
+        style={{ backgroundImage: `url(${card.image})`, backgroundColor: card.bg }}
+        aria-label={`${circle.name}, ${circle.memberCount} members${circle.unread ? ", new messages" : ""}`}
+      >
+        <span className="cr-tile__top">
+          <KindChip visibility={circle.visibility} label />
+          {circle.unread ? <span className="cr-new">new</span> : null}
+        </span>
+        <span className="cr-tile__bottom">
+          <strong className="cr-tile__name">{circle.name}</strong>
+          <span className={`cr-tile__last ${circle.unread ? "is-unread" : ""}`}>{last ? `${who}: ${last.preview}` : "say the first hello 👋"}</span>
+          <span className="cr-tile__foot">
+            <Faces people={circle.faces ?? []} total={circle.memberCount} />
+            {last ? <small>{ago(last.at)}</small> : null}
+          </span>
+        </span>
+      </Link>
+    </motion.div>
+  );
+}
+
+function InviteCard({ circle }: { circle: Circle }) {
+  const toast = useToast();
+  const router = useRouter();
+  const respond = useRespondToCircle();
+  const card = cardFor({ id: circle.id });
+  const by = circle.invitedBy;
+  return (
+    <div className="cr-invite" style={{ backgroundImage: `url(${card.image})`, backgroundColor: card.bg }}>
+      <span className="cr-invite__by">
+        {by ? <Avatar author={by} size={26} /> : null}
+        <span>{by ? `${by.displayName.split(" ")[0]} invited you to` : "you're invited to"}</span>
+        <KindChip visibility={circle.visibility} />
+      </span>
+      <strong className="cr-invite__name">{circle.name}</strong>
+      <span className="cr-invite__foot">
+        <Faces people={circle.faces ?? []} total={circle.memberCount} size={24} />
+        <span style={{ flex: 1 }} />
+        <button
+          type="button"
+          className="cr-notnow"
+          disabled={respond.isPending}
+          onClick={() =>
+            respond.mutate({ id: circle.id, action: "decline" }, { onSuccess: () => toast("Invitation declined"), onError: (e) => toast(e instanceof Error ? e.message : "That didn't work.") })
+          }
+        >
+          not now
+        </button>
+        <button
+          type="button"
+          className="ck-pillbtn"
+          disabled={respond.isPending}
+          onClick={() =>
+            respond.mutate(
+              { id: circle.id, action: "accept" },
+              {
+                onSuccess: () => {
+                  toast("You're in 🎉");
+                  router.push(`/circles/${circle.id}`);
+                },
+                onError: (e) => toast(e instanceof Error ? e.message : "That didn't work."),
+              },
+            )
+          }
+        >
+          join
+        </button>
+      </span>
+    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { ApiAuthor } from "./types";
 
@@ -161,6 +161,34 @@ export function useLeaveCircle(id: string, owner: boolean) {
   return useMutation({
     mutationFn: () => api(owner ? `/circles/${id}` : `/circles/${id}/membership`, { method: "DELETE" }),
     onSettled: () => client.invalidateQueries({ queryKey: sk.circles }),
+  });
+}
+
+/** Takes a message out of a cached chat (paged `{ messages }`), for unsend and live removals. */
+export function dropFromChat(client: QueryClient, key: readonly unknown[], messageId: string) {
+  client.setQueryData<{ pages: { messages: { id: string }[] }[]; pageParams: unknown[] }>(key, (data) =>
+    data ? { ...data, pages: data.pages.map((p) => ({ ...p, messages: p.messages.filter((m) => m.id !== messageId) })) } : data,
+  );
+}
+
+/** Unsend one of your own DMs: gone for both of you. */
+export function useUnsendRoomMessage(roomId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (messageId: string) => api(`/rooms/${roomId}/messages/${messageId}`, { method: "DELETE" }),
+    onSuccess: (_r, messageId) => {
+      dropFromChat(client, sk.room(roomId), messageId);
+      void client.invalidateQueries({ queryKey: sk.rooms });
+    },
+  });
+}
+
+/** Delete a circle message: your own, or anyone's if you run the circle. */
+export function useDeleteCircleMessage(circleId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (messageId: string) => api(`/circles/${circleId}/messages/${messageId}`, { method: "DELETE" }),
+    onSuccess: (_r, messageId) => dropFromChat(client, sk.circleMessages(circleId), messageId),
   });
 }
 
