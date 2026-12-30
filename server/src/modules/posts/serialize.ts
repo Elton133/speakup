@@ -17,6 +17,7 @@ export type SerializedPost = {
   scripture: string | null;
   media: unknown[];
   format: string | null;
+  card: string | null;
   premiereAt: string | null;
   poll: { options: { id: string; text: string; votes: number }[]; endsAt: string | null } | null;
   parentId: string | null;
@@ -95,6 +96,7 @@ export async function serializePosts(
       scripture: p.scripture ?? null,
       media: p.media,
       format: p.format ?? null,
+      card: p.card ?? null,
       premiereAt: p.premiereAt ? p.premiereAt.toISOString() : null,
       poll: p.poll
         ? {

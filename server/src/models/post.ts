@@ -5,6 +5,8 @@ export const REPLY_AUDIENCES = ["everyone", "following", "mentioned"] as const;
 export const MEDIA_KINDS = ["photo", "video", "voice", "audio"] as const;
 /** Creative showcase formats. Absent on an ordinary post. */
 export const POST_FORMATS = ["gallery", "track", "premiere", "lyric"] as const;
+/** The background cards a text post can wear (the app draws them; keep in step with its theme/cards.ts). */
+export const POST_CARDS = ["aurora", "red-1", "red-2", "red-3", "red-4", "lagoon", "kente"] as const;
 
 const mediaSchema = new Schema(
   {
@@ -57,6 +59,8 @@ const postSchema = new Schema(
 
     media: { type: [mediaSchema], default: [] },
     format: { type: String, enum: [...POST_FORMATS, null], default: null },
+    /** The background card a text post wears; null for older posts (the app picks one from the id). */
+    card: { type: String, default: null },
     /** Premieres only: when the video goes live. */
     premiereAt: { type: Date, default: null },
     poll: {

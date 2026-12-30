@@ -118,6 +118,7 @@ postsRouter.post(
       scripture: input.scripture ?? null,
       media,
       format: input.format ?? null,
+      card: input.card ?? null,
       premiereAt: input.premiereAt ? new Date(input.premiereAt) : null,
       poll: input.pollOptions
         ? {
