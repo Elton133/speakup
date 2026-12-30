@@ -436,10 +436,49 @@ export async function buildFeed(subject: string | null, opts: { relaxed?: boolea
 }
 
 /** Builds and stores a session; returns its id and items. */
+/** Below this many ranked posts, a session is topped up with older ones. */
+const BACKFILL_BELOW = 40;
+
+/**
+ * The newest posts of any age that aren't already in `have`: what tops up a
+ * thin feed. The ranked feed only looks at the last two weeks and skips what
+ * you've seen, engaged with or written, so in a young community it can run
+ * dry; this keeps the screen from ever being blank. Hidden authors, muted
+ * topics and "see less" still apply. Your own posts come last, and only when
+ * there is nothing else at all.
+ */
+async function backfill(subject: string | null, have: BuiltItem[]): Promise<BuiltItem[]> {
+  const userId = subject ? userIdOfSubject(subject) : null;
+  const [hidden, less, muted] = await Promise.all([
+    hiddenAuthors(userId),
+    subject ? PostFeedbackModel.find({ subject, signal: "less" }).select("postId").lean() : [],
+    userId ? MutedTopicModel.find({ userId }).select("topicKey").lean() : [],
+  ]);
+  const exclude = [...have.map((i) => new Types.ObjectId(i.postId)), ...less.map((f) => f.postId)];
+  const query = eligible(new Date(0), hidden, exclude, muted.map((m) => m.topicKey));
+
+  const newest = (filter: object) =>
+    PostModel.find(filter).sort({ _id: -1 }).limit(SESSION_SIZE).select("authorId").lean();
+  let posts = await newest(userId ? { ...query, authorId: trusted({ ...((query as { authorId?: object }).authorId ?? {}), $ne: new Types.ObjectId(userId) }) } : query);
+  if (!posts.length && !have.length) posts = await newest(query);
+
+  // Never from a suspended or deleted account.
+  const authorIds = [...new Set(posts.map((p) => String(p.authorId)))].map((id) => new Types.ObjectId(id));
+  const gone = new Set(
+    (await UserModel.find({ _id: trusted({ $in: authorIds }), $or: [{ deletedAt: trusted({ $ne: null }) }, { "standing.state": "suspended" }] }).select("_id").lean()).map((u) => String(u._id)),
+  );
+  return posts
+    .filter((p) => !gone.has(String(p.authorId)))
+    .map((p) => ({ postId: String(p._id), source: "fresh" as Source, score: 0, reason: null }));
+}
+
 export async function createSession(subject: string | null) {
   let items = await buildFeed(subject);
   // Nothing new left: offer recent posts again rather than an empty screen.
   if (items.length === 0) items = await buildFeed(subject, { relaxed: true });
+  // Still thin (a young community, or someone who's seen it all): top up
+  // with older posts, newest first, after the ranked ones.
+  if (items.length < BACKFILL_BELOW) items = [...items, ...(await backfill(subject, items))].slice(0, SESSION_SIZE);
   const session = await FeedSessionModel.create({
     subject: subject ?? "anon",
     items: items.map((i) => ({ ...i, postId: new Types.ObjectId(i.postId) })),
