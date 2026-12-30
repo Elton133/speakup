@@ -71,6 +71,7 @@ const FILTERS = [
 /** Where tapping a notification goes. */
 function destination(n: ApiNotification): Href | null {
   if (n.postId) return `/post/${n.postId}` as Href;
+  if (n.forumId && n.channelId) return { pathname: "/forum/[id]/channel/[channelId]", params: { id: n.forumId, channelId: n.channelId } } as Href;
   if (n.forumId) return `/forum/${n.forumId}` as Href;
   if (n.channelId) return `/channel/${n.channelId}` as Href;
   if (n.type === "follow" && n.actors[0]) return `/member/${n.actors[0].id}` as Href;

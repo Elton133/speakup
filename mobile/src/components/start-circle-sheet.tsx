@@ -1,10 +1,11 @@
-import { ArrowLeft01Icon, ArrowRight01Icon, CheckmarkCircle02Icon, GlobeIcon, LockIcon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, GlobeIcon, LockIcon } from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
 import { router, type Href } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
 import { AppText as Text } from "@/components/app-text";
+import { ChoiceRow } from "@/components/choice-row";
 import { Icon } from "@/components/icon";
 import { PinSheet } from "@/components/pin-sheet";
 import { errorText, useToast } from "@/components/toast";
@@ -58,12 +59,16 @@ export function StartCircleSheet({ visible, onClose }: { visible: boolean; onClo
   const out = reduced ? undefined : FadeOut.duration(120);
 
   return (
-    <PinSheet visible={visible} onClose={close} grabber>
+    <PinSheet
+      visible={visible}
+      onClose={close}
+      grabber
+      round
+      title={step === "main" ? "start a circle" : "select circle type"}
+      onBack={step === "main" ? undefined : () => setStep("main")}
+    >
       {step === "main" ? (
         <Animated.View key="main" entering={fade} exiting={out} style={styles.body}>
-          <Text accessibilityRole="header" style={styles.title}>
-            start a circle
-          </Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${type.title}, ${type.detail}. Change`}
@@ -105,39 +110,21 @@ export function StartCircleSheet({ visible, onClose }: { visible: boolean; onClo
           </Pressable>
         </Animated.View>
       ) : (
-        <Animated.View key="type" entering={fade} exiting={out} style={styles.body}>
-          <View style={styles.typeHead}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => setStep("main")} style={styles.back}>
-              <Icon icon={ArrowLeft01Icon} size={22} color={pin.text} strokeWidth={1.8} />
-            </Pressable>
-            <Text accessibilityRole="header" style={styles.title}>
-              select circle type
-            </Text>
-            <View style={{ width: 40 }} />
-          </View>
-          {TYPES.map((t) => {
-            const on = t.key === visibility;
-            return (
-              <Pressable
-                key={t.key}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => undefined);
-                  setVisibility(t.key);
-                  setStep("main");
-                }}
-                style={({ pressed }) => [styles.typeRow, on && styles.typeOn, pressed && { opacity: 0.8 }]}
-              >
-                <Icon icon={t.icon} size={22} color={pin.text} strokeWidth={1.8} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.typeTitle}>{t.title}</Text>
-                  <Text style={styles.typeDetail}>{t.detail}</Text>
-                </View>
-                {on ? <Icon icon={CheckmarkCircle02Icon} size={22} color={ORANGE} strokeWidth={1.8} /> : null}
-              </Pressable>
-            );
-          })}
+        <Animated.View key="type" entering={fade} exiting={out} style={styles.choices}>
+          {TYPES.map((t) => (
+            <ChoiceRow
+              key={t.key}
+              icon={t.icon}
+              title={t.title}
+              detail={t.detail}
+              selected={t.key === visibility}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => undefined);
+                setVisibility(t.key);
+                setStep("main");
+              }}
+            />
+          ))}
         </Animated.View>
       )}
     </PinSheet>
@@ -145,10 +132,8 @@ export function StartCircleSheet({ visible, onClose }: { visible: boolean; onClo
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingTop: 4, gap: 14 },
-  title: { color: pin.text, fontSize: 18, fontWeight: "800", textAlign: "center" },
-  typeHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  back: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "#2A2A28" },
+  body: { paddingHorizontal: 22, paddingTop: 6, gap: 14 },
+  choices: { paddingHorizontal: 22, paddingTop: 14, gap: 5 },
   typeRow: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: "#262624", borderWidth: 1, borderColor: "#34342F" },
   typeOn: { borderColor: ORANGE },
   typeTitle: { color: pin.text, fontSize: 16, fontWeight: "700" },

@@ -1,4 +1,4 @@
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Keyboard,
@@ -43,6 +43,8 @@ export function PinSheet({
   grabber = false,
   header = true,
   divider = false,
+  onBack,
+  round = false,
   children,
 }: {
   visible: boolean;
@@ -63,6 +65,10 @@ export function PinSheet({
   /** False for a sheet with no close row at all (Share). */
   header?: boolean;
   divider?: boolean;
+  /** A step inside the sheet: the X becomes a back arrow that calls this. */
+  onBack?: () => void;
+  /** The Clubhouse-style header: a round bordered close/back button and a bold title. */
+  round?: boolean;
   children: ReactNode;
 }) {
   const { height } = useWindowDimensions();
@@ -154,17 +160,17 @@ export function PinSheet({
         <View style={[styles.header, divider && styles.divider]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close"
+            accessibilityLabel={onBack ? "Back" : "Close"}
             hitSlop={14}
-            onPress={onClose}
-            style={styles.close}
+            onPress={onBack ?? onClose}
+            style={round ? styles.closeRound : styles.close}
           >
-            <Icon icon={Cancel01Icon} size={26} color={pin.text} strokeWidth={1.6} />
+            <Icon icon={onBack ? ArrowLeft01Icon : Cancel01Icon} size={round ? 22 : 26} color={pin.text} strokeWidth={round ? 2 : 1.6} />
           </Pressable>
           {title ? (
             // The centred title spans the row; it must never take the X's taps.
             <View pointerEvents="none">
-              <Text style={styles.title} accessibilityRole="header">
+              <Text style={[styles.title, round && styles.titleBold]} accessibilityRole="header">
                 {title}
               </Text>
             </View>
@@ -180,6 +186,9 @@ export function PinSheet({
       style={[
         styles.sheet,
         { paddingBottom: fixed ? 0 : Math.max(insets.bottom, 16) + 12 },
+        // Sized to its content, but never taller than the screen above the
+        // keyboard: past that, the content scrolls inside the sheet.
+        !fixed && { maxHeight: height - keyboard - insets.top - 12 },
         fixed && {
           height: keyboard
             ? Math.min(height * heightRatio, height - keyboard - insets.top - 12)
@@ -205,7 +214,7 @@ export function PinSheet({
       ) : (
         <>
           {top}
-          {children}
+          <View style={{ flexShrink: 1 }}>{children}</View>
         </>
       )}
     </Animated.View>
@@ -290,6 +299,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     zIndex: 3,
   },
+  closeRound: {
+    position: "absolute",
+    left: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#3A3A37",
+    zIndex: 3,
+  },
+  titleBold: { fontSize: 21, fontWeight: "800" },
   title: {
     color: pin.text,
     fontSize: 17,

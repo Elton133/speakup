@@ -24,12 +24,9 @@ export function SayHiSheet({ person, onClose }: { person: ApiAuthor | null; onCl
   const first = person?.displayName.split(" ")[0] ?? "";
 
   return (
-    <PinSheet visible={Boolean(person)} onClose={onClose} grabber>
+    <PinSheet visible={Boolean(person)} onClose={onClose} grabber title="say hi 👋">
       {person ? (
         <View style={styles.body}>
-          <Text accessibilityRole="header" style={styles.title}>
-            say hi 👋
-          </Text>
           <View style={styles.pair}>
             <View style={[styles.face, { transform: [{ rotate: "-6deg" }] }]}>
               <PinAvatar name={user?.displayName ?? ""} color={user?.avatarColor ?? ORANGE} url={user?.avatarUrl} size={88} />
@@ -70,7 +67,6 @@ export function SayHiSheet({ person, onClose }: { person: ApiAuthor | null; onCl
 
 const styles = StyleSheet.create({
   body: { alignItems: "center", gap: 18, paddingHorizontal: 20, paddingTop: 4 },
-  title: { color: pin.text, fontSize: 18, fontWeight: "800" },
   pair: { flexDirection: "row", alignItems: "center", marginVertical: 6 },
   face: { padding: 4, borderRadius: 30, backgroundColor: "#2A2A28", borderCurve: "continuous" },
   line: { color: pin.text, fontSize: 17, lineHeight: 24, textAlign: "center", fontWeight: "600" },

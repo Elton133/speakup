@@ -51,7 +51,7 @@ export function StartForoomSheet({ visible, onClose }: { visible: boolean; onClo
   }
 
   return (
-    <PinSheet visible={visible} onClose={close} grabber>
+    <PinSheet visible={visible} onClose={close} grabber round heightRatio={0.9} title={sent ? undefined : "start a foroom"}>
       {sent ? (
         <Animated.View entering={reduced ? undefined : FadeIn.duration(220)} style={styles.sent}>
           <Text style={styles.sentEmoji}>✨</Text>
@@ -66,86 +66,136 @@ export function StartForoomSheet({ visible, onClose }: { visible: boolean; onClo
           </Pressable>
         </Animated.View>
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-          <Text accessibilityRole="header" style={styles.title}>
-            start a foroom
-          </Text>
-          <Text style={styles.lede}>A home for a topic and its people. You&apos;ll be its super moderator, and you choose who helps run it.</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="name your foroom"
-            placeholderTextColor={pin.muted}
-            maxLength={60}
-            keyboardAppearance="dark"
-            selectionColor={ORANGE}
-            accessibilityLabel="Foroom name"
-            style={styles.input}
-          />
-          <TextInput
-            value={about}
-            onChangeText={setAbout}
-            placeholder="what's it about?"
-            placeholderTextColor={pin.muted}
-            maxLength={280}
-            multiline
-            keyboardAppearance="dark"
-            selectionColor={ORANGE}
-            accessibilityLabel="What it's about"
-            style={[styles.input, styles.about]}
-          />
-          <Text style={styles.label}>category</Text>
-          <View style={styles.chips}>
-            {(categories.data ?? []).map((c) => {
-              const on = category === c.id;
-              return (
-                <Pressable
-                  key={c.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  onPress={() => {
-                    Haptics.selectionAsync().catch(() => undefined);
-                    setCategory(c.id);
-                  }}
-                  style={[styles.chip, on && styles.chipOn]}
-                >
-                  <Text style={[styles.chipText, on && { color: "#FFFFFF" }]}>{c.name}</Text>
-                </Pressable>
-              );
-            })}
+        <View style={{ flex: 1 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={styles.body}>
+            <Text style={styles.lede}>A home for a topic and its people. You&apos;ll be its super moderator, and you choose who helps run it.</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="name your foroom"
+              placeholderTextColor={pin.muted}
+              maxLength={60}
+              keyboardAppearance="dark"
+              selectionColor={ORANGE}
+              accessibilityLabel="Foroom name"
+              style={styles.input}
+            />
+            <TextInput
+              value={about}
+              onChangeText={setAbout}
+              placeholder="what's it about?"
+              placeholderTextColor={pin.muted}
+              maxLength={280}
+              multiline
+              keyboardAppearance="dark"
+              selectionColor={ORANGE}
+              accessibilityLabel="What it's about"
+              style={[styles.input, styles.about]}
+            />
+            <Text style={styles.label}>category</Text>
+            <View style={styles.chips}>
+              {(categories.data ?? []).map((c) => {
+                const on = category === c.id;
+                return (
+                  <Pressable
+                    key={c.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => undefined);
+                      setCategory(c.id);
+                    }}
+                    style={[styles.chip, on && styles.chipOn]}
+                  >
+                    <Text style={[styles.chipText, on && { color: "#FFFFFF" }]}>{c.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={styles.note}>The Forooms team approves new forooms, to keep them welcoming.</Text>
+          </ScrollView>
+          <View style={styles.footer}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !ready, busy: create.isPending }}
+              disabled={!ready}
+              onPress={start}
+              style={({ pressed }) => [styles.go, !ready && { backgroundColor: "#2A2A28" }, pressed && { opacity: 0.85 }]}
+            >
+              {create.isPending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={[styles.goText, !ready && { color: pin.muted }]}>start a foroom</Text>}
+            </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !ready, busy: create.isPending }}
-            disabled={!ready}
-            onPress={start}
-            style={({ pressed }) => [styles.go, !ready && { backgroundColor: "#2A2A28" }, pressed && { opacity: 0.85 }]}
-          >
-            {create.isPending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={[styles.goText, !ready && { color: pin.muted }]}>start a foroom</Text>}
-          </Pressable>
-          <Text style={styles.note}>The Forooms team approves new forooms, to keep them welcoming.</Text>
-        </ScrollView>
+        </View>
       )}
     </PinSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8, gap: 12 },
-  title: { color: pin.text, fontSize: 24, fontFamily: "TitanOne", textAlign: "center" },
-  lede: { color: pin.muted, fontSize: 14, lineHeight: 20, textAlign: "center", paddingHorizontal: 8 },
-  input: { minHeight: 54, paddingHorizontal: 18, paddingVertical: 14, borderRadius: 18, backgroundColor: "#262624", color: pin.text, fontSize: 17, fontFamily: "GoogleSansFlex" },
+  body: { paddingHorizontal: 16, paddingTop: 0, paddingBottom: 16, gap: 12 },
+  footer: { paddingHorizontal: 16, paddingTop: 8 },
+  lede: {
+    color: pin.muted,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
+    paddingHorizontal: 8,
+  },
+  input: {
+    minHeight: 54,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderRadius: 18,
+    backgroundColor: "#262624",
+    color: pin.text,
+    fontSize: 17,
+    fontFamily: "GoogleSansFlex",
+  },
   about: { minHeight: 84, textAlignVertical: "top", fontSize: 15 },
-  label: { color: pin.muted, fontSize: 13, fontWeight: "700", marginLeft: 4, textTransform: "uppercase", letterSpacing: 0.6 },
+  label: {
+    color: pin.muted,
+    fontSize: 13,
+    fontWeight: "700",
+    marginLeft: 4,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { paddingHorizontal: 14, height: 36, borderRadius: 18, justifyContent: "center", backgroundColor: "#262624", borderWidth: 1, borderColor: "#34342F" },
+  chip: {
+    paddingHorizontal: 14,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: "center",
+    backgroundColor: "#262624",
+    borderWidth: 1,
+    borderColor: "#34342F",
+  },
   chipOn: { backgroundColor: ORANGE, borderColor: ORANGE },
   chipText: { color: "#D8D8D2", fontSize: 14, fontWeight: "600" },
-  go: { height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE, marginTop: 6 },
+  go: {
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: ORANGE,
+  },
   goText: { color: "#FFFFFF", fontSize: 20, fontFamily: "TitanOne", lineHeight: 26 },
   note: { color: pin.muted, fontSize: 12, textAlign: "center" },
-  sent: { alignItems: "center", gap: 10, paddingHorizontal: 20, paddingVertical: 10 },
+  sent: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+  },
   sentEmoji: { fontSize: 44 },
   sentTitle: { color: pin.text, fontSize: 24, fontFamily: "TitanOne" },
-  sentText: { color: "#D8D8D2", fontSize: 16, lineHeight: 23, textAlign: "center", marginBottom: 8 },
+  sentText: {
+    color: "#D8D8D2",
+    fontSize: 16,
+    lineHeight: 23,
+    textAlign: "center",
+    marginBottom: 8,
+  },
 });

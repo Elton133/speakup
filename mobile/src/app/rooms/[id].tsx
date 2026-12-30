@@ -123,7 +123,14 @@ export default function RoomScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PrivateChatHeader title={them?.displayName ?? name ?? "Chat"} onPressTitle={openProfile} onMore={them ? menu : undefined} />
+      <PrivateChatHeader
+        title={them?.displayName ?? name ?? "Chat"}
+        subtitle={them ? `@${them.handle} · tap for profile` : undefined}
+        avatar={them ? <PinAvatar name={them.displayName} color={them.avatarColor} url={them.avatarUrl} size={38} /> : undefined}
+        locked={room ? !room.followsYou : false}
+        onPressTitle={openProfile}
+        onMore={them ? menu : undefined}
+      />
       <Chat
         lines={lines}
         loading={messages.isPending}

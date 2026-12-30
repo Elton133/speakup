@@ -25,7 +25,15 @@ const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
  * who follows you makes you friends, and we suggest saying hi.
  */
 export default function PersonSheet() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `layers`: how many sheets sit between this one and a normal page (a
+  // circle or room is one, its settings another). Opening a chat or a profile
+  // closes them first, or it would land behind them.
+  const { id, layers } = useLocalSearchParams<{ id: string; layers?: string }>();
+  const go = (href: Href) => {
+    const n = Number(layers) || 0;
+    if (n > 0) router.dismiss(n + 1);
+    router.push(href);
+  };
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const profile = useProfileById(id);
@@ -66,7 +74,7 @@ export default function PersonSheet() {
   function message() {
     if (!p) return;
     open.mutate(p.id, {
-      onSuccess: ({ room }) => router.push({ pathname: "/rooms/[id]", params: { id: room.id, name: p.displayName } } as unknown as Href),
+      onSuccess: ({ room }) => go({ pathname: "/rooms/[id]", params: { id: room.id, name: p.displayName } } as unknown as Href),
       onError: (e) => toast({ title: "Can't message them", detail: errorText(e), tone: "error" }),
     });
   }
@@ -127,7 +135,7 @@ export default function PersonSheet() {
       </View>
 
       <View style={styles.links}>
-        <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/member/[id]", params: { id: p.id } })} hitSlop={6}>
+        <Pressable accessibilityRole="link" onPress={() => go({ pathname: "/member/[id]", params: { id: p.id } })} hitSlop={6}>
           <Text style={styles.link}>see their posts</Text>
         </Pressable>
         <Pressable

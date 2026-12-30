@@ -281,3 +281,12 @@ export function useJoinCircle(code: string) {
     onSuccess: () => client.invalidateQueries({ queryKey: sk.circles }),
   });
 }
+
+/** Invite people into a circle in the app (they get an invitation to accept). */
+export function useInviteToCircle(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (userIds: string[]) => api<{ invited: number }>(`/circles/${id}/invites`, { method: "POST", data: { userIds } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: sk.circle(id) }),
+  });
+}
