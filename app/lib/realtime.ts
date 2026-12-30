@@ -104,6 +104,41 @@ export function useLiveChannel(key: readonly unknown[], forumId: string, channel
   };
 }
 
+/**
+ * Who's typing in a circle or DM, and a way to say you are (at most every
+ * 3s). The server relays it only to people already in that socket room.
+ */
+function useTyping(room: string, enabled: boolean, meName?: string) {
+  const [typing, setTyping] = useState<string[]>([]);
+  const last = useRef(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const s = getSocket();
+    let clear: ReturnType<typeof setTimeout> | undefined;
+    const onTyping = (p: { room: string; names: string[] }) => {
+      if (p.room !== room) return;
+      setTyping(p.names.filter((n) => n !== meName));
+      clearTimeout(clear);
+      clear = setTimeout(() => setTyping([]), 6000);
+    };
+    s.on("typing", onTyping);
+    return () => {
+      s.off("typing", onTyping);
+      clearTimeout(clear);
+    };
+  }, [enabled, room, meName]);
+  return {
+    typing,
+    /** Clears a name once their message lands. */
+    clearTyping: (name: string) => setTyping((names) => (name === "*" ? [] : names.filter((n) => n !== name))),
+    notifyTyping() {
+      if (!enabled || Date.now() - last.current < 3000) return;
+      last.current = Date.now();
+      getSocket().emit("typing", { room });
+    },
+  };
+}
+
 export type CircleMessage = {
   id: string;
   circleId: string;
@@ -115,16 +150,20 @@ export type CircleMessage = {
   held?: boolean;
 };
 
-/** Live messages, tapbacks and removals for one circle (members only; the server checks). */
-export function useLiveCircle(key: readonly unknown[], circleId: string, enabled: boolean) {
+/** Live messages, tapbacks, removals and typing for one circle (members only; the server checks). */
+export function useLiveCircle(key: readonly unknown[], circleId: string, enabled: boolean, meName?: string) {
   const client = useQueryClient();
+  const typing = useTyping(`circle:${circleId}`, enabled, meName);
+  const { clearTyping } = typing;
   useEffect(() => {
     if (!enabled) return;
     const s = getSocket();
     const room = `circle:${circleId}`;
     const join = () => s.emit("join", { room });
     const onMessage = (m: CircleMessage) => {
-      if (m.circleId === circleId) prepend(client, key, m);
+      if (m.circleId !== circleId) return;
+      prepend(client, key, m);
+      clearTyping(m.author.displayName);
     };
     const onDeleted = ({ id }: { id: string }) => drop(client, key, id);
     const reactions = refetchSoon(client, key);
@@ -141,7 +180,10 @@ export function useLiveCircle(key: readonly unknown[], circleId: string, enabled
       s.off("circle_reaction", reactions.run);
       reactions.cancel();
     };
+    // clearTyping only touches state; leaving it out keeps the room joined once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, circleId, client, key]);
+  return { typing: typing.typing, notifyTyping: typing.notifyTyping };
 }
 
 export type DmMessage = {
@@ -155,9 +197,11 @@ export type DmMessage = {
   held?: boolean;
 };
 
-/** Live messages, tapbacks and removals for one Room (participants only; the server checks). */
-export function useLiveRoom(key: readonly unknown[], roomId: string, meId: string | undefined) {
+/** Live messages, tapbacks, removals and typing for one DM (participants only; the server checks). */
+export function useLiveRoom(key: readonly unknown[], roomId: string, meId: string | undefined, meName?: string) {
   const client = useQueryClient();
+  const typing = useTyping(`dm:${roomId}`, Boolean(meId), meName);
+  const { clearTyping } = typing;
   useEffect(() => {
     if (!meId) return;
     const s = getSocket();
@@ -166,6 +210,8 @@ export function useLiveRoom(key: readonly unknown[], roomId: string, meId: strin
     const onMessage = (m: DmMessage) => {
       if (m.roomId !== roomId) return;
       prepend(client, key, { ...m, fromMe: m.authorId === meId });
+      // In a DM, whoever's typing is the other person.
+      if (m.authorId !== meId) clearTyping("*");
     };
     const onDeleted = ({ id }: { id: string }) => drop(client, key, id);
     const reactions = refetchSoon(client, key);
@@ -182,5 +228,7 @@ export function useLiveRoom(key: readonly unknown[], roomId: string, meId: strin
       s.off("dm_reaction", reactions.run);
       reactions.cancel();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId, meId, client, key]);
+  return { typing: typing.typing, notifyTyping: typing.notifyTyping };
 }

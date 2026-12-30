@@ -1,0 +1,182 @@
+/* --------------------------------------------------------------- forooms ----
+   Starting and running forooms on the web, like the app: black, #121212
+   surfaces with #262626 edges, white pills with Titan One labels, orange
+   accents. Everything is prefixed fr- so it never collides with app.css. */
+
+.fr-page { max-width: 1120px; margin: 0 auto; padding: 28px 32px 96px; color: var(--text); }
+@media (min-width: 721px) { .fr-page { padding-top: 84px; } }
+@media (max-width: 720px) { .fr-page { padding: 4vw 4vw calc(var(--bottom, 80px) + 28px); } }
+
+.fr-title { margin: 0; font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 32px; line-height: 1.1; text-transform: lowercase; }
+@media (max-width: 720px) { .fr-title { font-size: clamp(24px, 8vw, 32px); } }
+.fr-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fr-lede { margin: 6px 0 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.fr-section { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 30px 0 12px; }
+.fr-section h2 { margin: 0; font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 20px; text-transform: lowercase; }
+.fr-muted { color: var(--muted); }
+.fr-empty { color: var(--muted); font-size: 15px; line-height: 1.45; padding: 18px; border-radius: 18px; border: 1px dashed #262626; }
+
+/* The foroom's mark: its photo, else an art card with its initial. */
+.fr-mark { position: relative; display: inline-grid; place-items: center; flex: none; overflow: hidden; border-radius: 30%; background: #1b1b1b center / cover no-repeat; color: #fff; font-family: var(--font-wordmark), sans-serif; line-height: 1; text-transform: lowercase; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
+.fr-mark img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* Your forooms: a row of tiles. */
+.fr-mine { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.fr-mine::-webkit-scrollbar { display: none; }
+.fr-tile { flex: none; width: 150px; display: grid; gap: 8px; align-content: start; padding: 12px; border-radius: 20px; background: #121212; border: 1px solid #262626; color: var(--text); text-decoration: none; text-align: left; font: inherit; cursor: pointer; }
+.fr-tile:hover { border-color: #3a3a3a; }
+.fr-tile.is-waiting { opacity: .78; }
+.fr-tile strong { font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.fr-tile small { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-tile .is-pending { color: #FFB48A; }
+.fr-tile .is-declined { color: #FF8A7A; }
+.fr-tile--new { place-content: center; justify-items: center; text-align: center; border-style: dashed; color: var(--muted); }
+.fr-tile--new span { font-family: var(--font-wordmark), sans-serif; font-size: 15px; text-transform: lowercase; color: var(--text); }
+.fr-livedot { width: 7px; height: 7px; border-radius: 50%; background: #2fd06b; flex: none; box-shadow: 0 0 0 3px rgba(47,208,107,.18); }
+
+.fr-review { margin-top: 10px; padding: 14px 16px; border-radius: 18px; background: #121212; border: 1px solid #3A2A1E; font-size: 14px; line-height: 1.5; }
+.fr-review strong { display: block; font-size: 15px; margin-bottom: 2px; }
+.fr-review button { margin-top: 10px; }
+
+/* Live and discovered forooms: cards. */
+.fr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .fr-grid { grid-template-columns: 1fr; } }
+.fr-card { display: grid; gap: 10px; padding: 14px; border-radius: 22px; background: #121212; border: 1px solid #262626; color: var(--text); text-decoration: none; min-width: 0; }
+.fr-card:hover { border-color: #3a3a3a; }
+.fr-card__top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.fr-card__name { display: grid; min-width: 0; flex: 1; }
+.fr-card__name strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-card__name span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-card p { margin: 0; color: #d6d5cf; font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fr-card__foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.fr-card__live { display: inline-flex; align-items: center; gap: 6px; color: #2fd06b; font-weight: 600; }
+.fr-tag { flex: none; padding: 4px 10px; border-radius: 999px; background: #1b1b1b; border: 1px solid #262626; font-size: 12px; color: var(--text); white-space: nowrap; }
+
+.fr-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; scrollbar-width: none; }
+.fr-chips::-webkit-scrollbar { display: none; }
+.fr-chip { flex: none; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid #262626; background: #121212; color: var(--text); font-family: var(--font-wordmark), sans-serif; font-size: 13px; text-transform: lowercase; white-space: nowrap; cursor: pointer; }
+.fr-chip.is-on { background: #fff; color: #000; border-color: #fff; }
+.fr-chips--wrap { flex-wrap: wrap; overflow: visible; }
+
+/* ------------------------------------------------------------ forms ---- */
+.fr-form { display: grid; gap: 22px; max-width: 620px; margin-top: 22px; }
+.fr-field { display: grid; gap: 8px; }
+.fr-label { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; }
+.fr-label small { color: var(--muted); font-weight: 400; }
+.fr-input, .fr-textarea { width: 100%; padding: 14px 16px; border-radius: 16px; border: 1px solid #262626; background: #121212; color: #fff; font: inherit; font-size: 16px; outline: none; }
+.fr-input { height: 52px; padding: 0 16px; }
+.fr-textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
+.fr-input:focus, .fr-textarea:focus { border-color: var(--accent); }
+.fr-hint { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.fr-error { margin: 0; color: #FF8A7A; font-size: 14px; line-height: 1.45; }
+.fr-rooms { display: flex; gap: 8px; flex-wrap: wrap; }
+.fr-roomchip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px 0 12px; border-radius: 999px; background: #1b1b1b; border: 1px solid #262626; font-size: 14px; }
+.fr-roomchip button { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.fr-roomchip button:hover { background: #262626; color: #fff; }
+.fr-addroom { display: flex; gap: 8px; }
+.fr-addroom .fr-input { height: 44px; }
+.fr-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.fr-done { display: grid; justify-items: center; gap: 10px; text-align: center; max-width: 420px; margin: 60px auto 0; }
+.fr-done h2 { margin: 0; font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 26px; text-transform: lowercase; }
+.fr-done p { margin: 0; color: var(--muted); line-height: 1.5; }
+
+/* Segmented choice: who a room is for, what to pin. */
+.fr-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 4px; border-radius: 999px; background: #121212; border: 1px solid #262626; }
+.fr-seg button { height: 36px; border-radius: 999px; border: 0; background: transparent; color: var(--muted); font-family: var(--font-wordmark), sans-serif; font-size: 14px; text-transform: lowercase; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.fr-seg button.is-on { background: #fff; color: #000; }
+
+/* Inside the shared sheet (live-bits Sheet). Sheets render into <body>,
+   outside .fx, so the colours are set here, and live.css's
+   `.lv-sheet button { font: inherit; color: inherit }` is undone for ours. */
+.fr-sheet { --text: #fff; --muted: #a5a5a0; --fill: #2a2a27; --accent: #EC5800; --accent-hover: #FF6A14; display: grid; gap: 14px; color: #fff; }
+.fr-sheet .fr-input, .fr-sheet .fr-textarea { background: #121212; color: #fff; font-size: 16px; }
+.fr-sheet .fr-search input { font-size: 15px; color: #fff; }
+.fr-sheet .ck-pillbtn { font-family: var(--font-wordmark), sans-serif; font-size: 15px; color: #000; }
+.fr-sheet .ck-pillbtn--sm { font-size: 13px; }
+.fr-sheet .ck-pillbtn--orange, .fr-sheet .ck-pillbtn--dark { color: #fff; }
+.fr-sheet .fr-seg button { font-family: var(--font-wordmark), sans-serif; font-size: 14px; color: var(--muted); }
+.fr-sheet .fr-seg button.is-on { color: #000; }
+.fr-sheet .fr-sheet__submit { width: 100%; height: 50px; font-size: 16px; }
+.fr-danger { border: 0; background: none; color: #FF6B5B; font-weight: 700; font-size: 15px; padding: 8px; cursor: pointer; justify-self: center; }
+.fr-sheet .fr-danger { color: #FF6B5B; font-weight: 700; }
+
+/* People lists in sheets and the about panel. */
+.fr-people { display: grid; gap: 2px; }
+.fr-person { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border-radius: 14px; color: var(--text); text-decoration: none; min-width: 0; }
+a.fr-person:hover { background: #161616; }
+.fr-person__who { display: grid; min-width: 0; flex: 1; }
+.fr-person__who strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; }
+.fr-person__who span { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-role { flex: none; color: var(--accent); font-size: 12px; font-weight: 600; }
+.fr-list-scroll { max-height: min(52dvh, 420px); overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+.fr-search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 999px; background: #000; border: 1px solid #262626; color: var(--muted); }
+.fr-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 15px; }
+
+/* ------------------------------------------------------- the foroom ---- */
+/* The pinned banner or link at the top of a room. */
+.fr-pin { display: flex; align-items: flex-start; gap: 10px; margin: 8px 12px 0; padding: 12px 14px; border-radius: 18px; background: #121212; border: 1px solid #3A2A1E; color: var(--text); text-decoration: none; font: inherit; text-align: left; flex: none; }
+button.fr-pin, a.fr-pin { cursor: pointer; }
+a.fr-pin:hover, button.fr-pin:hover { border-color: #5a3a24; }
+.fr-pin > svg { color: var(--accent); flex: none; margin-top: 1px; }
+.fr-pin__text { flex: 1; min-width: 0; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.fr-pin__url { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-pin--prompt { align-items: center; border-color: #262626; }
+.fr-pin--prompt strong { display: block; font-size: 15px; }
+.fr-pin--prompt small { color: var(--muted); font-size: 13px; }
+.fr-pin__x { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); cursor: pointer; flex: none; }
+.fr-pin__x:hover { background: #262626; color: #fff; }
+
+/* The top of the rooms column: the foroom's mark and name. */
+.fr-sidehead { display: flex; align-items: center; gap: 10px; margin: 0 10px 6px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.fr-sidehead h2 { margin: 0 !important; }
+.fr-sidehost { margin: 8px 10px 0; align-self: flex-start; }
+
+/* The about panel: docked on wide screens, a drawer from the right elsewhere. */
+.fr-about { width: 340px; flex: none; overflow-y: auto; border-left: 1px solid #262626; background: #000; color: var(--text); display: flex; flex-direction: column; }
+.fr-about__close { display: none; }
+.fr-about-scrim { display: none; }
+@media (min-width: 1400px) {
+  .fr-about { padding-top: 72px; }
+  .fr-about-toggle { display: none !important; }
+}
+@media (max-width: 1399px) {
+  .fr-about { position: fixed; z-index: 75; top: 0; bottom: 0; right: 0; width: min(92vw, 380px); transform: translateX(102%); transition: transform .22s ease; box-shadow: -20px 0 50px rgba(0,0,0,.6); }
+  .fr-about.is-open { transform: none; }
+  .fr-about__close { display: inline-grid; position: absolute; top: 10px; right: 10px; z-index: 2; background: rgba(0,0,0,.55) !important; }
+  .fr-about-scrim.is-open { display: block; position: fixed; inset: 0; z-index: 74; background: rgba(0,0,0,.55); }
+}
+@media (prefers-reduced-motion: reduce) { .fr-about { transition: none; } }
+
+.fr-cover { position: relative; height: 140px; flex: none; background: #111 center / cover no-repeat; }
+.fr-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fr-photo-btn { position: absolute; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(0,0,0,.6); color: #fff; cursor: pointer; }
+.fr-photo-btn:hover { background: rgba(0,0,0,.8); }
+.fr-photo-btn:disabled { opacity: .6; cursor: default; }
+.fr-photo-btn--cover { right: 12px; bottom: 12px; }
+.fr-photo-btn--avatar { right: -6px; bottom: -6px; width: 30px; height: 30px; }
+.fr-about__intro { position: relative; padding: 0 18px 4px; display: grid; gap: 6px; }
+.fr-about__avatar { position: relative; width: 76px; height: 76px; margin-top: -38px; }
+.fr-about__avatar .fr-mark { width: 76px; height: 76px; border: 3px solid #000; font-size: 32px; }
+.fr-about__cat { margin-top: 4px; font-size: 13px; font-weight: 600; }
+.fr-about__name { margin: 0; font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 24px; line-height: 1.15; overflow-wrap: anywhere; }
+.fr-about__desc { margin: 0; color: #d6d5cf; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fr-about__meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.fr-about__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.fr-about__block { padding: 16px 18px 4px; display: grid; gap: 8px; }
+.fr-about__block h3 { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 16px; text-transform: lowercase; }
+.fr-linkbtn { border: 0; background: none; color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; padding: 4px; }
+.fr-invite { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 999px; background: #121212; border: 1px solid #262626; min-width: 0; }
+.fr-invite code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: #d6d5cf; font-family: inherit; }
+.fr-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; cursor: pointer; font-size: 15px; }
+.fr-toggle small { display: block; color: var(--muted); font-size: 13px; }
+.fr-switch { position: relative; flex: none; width: 46px; height: 28px; border-radius: 999px; border: 0; background: #2a2a2a; cursor: pointer; transition: background .15s; }
+.fr-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.fr-switch[aria-checked="true"] { background: var(--accent); }
+.fr-switch[aria-checked="true"]::after { transform: translateX(18px); }
+.fr-switch:disabled { opacity: .6; }
+
+/* A foroom that's waiting on the team. */
+.fr-waiting { display: grid; justify-items: center; gap: 10px; text-align: center; max-width: 440px; margin: 80px auto 0; padding: 0 20px; }
+.fr-waiting h1 { margin: 0; font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 28px; text-transform: lowercase; overflow-wrap: anywhere; }
+.fr-waiting p { margin: 0; color: var(--muted); line-height: 1.5; }
+.fr-waiting .fr-review { text-align: left; width: 100%; }
