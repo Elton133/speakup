@@ -104,7 +104,8 @@ export async function initRealtime(server: HttpServer): Promise<void> {
 
     socket.on("typing", async (payload: { room?: unknown }) => {
       const room = typeof payload?.room === "string" ? payload.room : "";
-      if (!data.rooms.has(room) || !room.startsWith("channel:")) return;
+      // Foroom rooms, circles and DMs: rooms the socket already passed the join check for.
+      if (!data.rooms.has(room) || !/^(channel|circle|dm):/.test(room)) return;
       await presence().setTyping(room, data.userId, data.name);
       await presence().touch(room, data.userId);
       socket.to(room).emit("typing", { room, names: await presence().typing(room) });
