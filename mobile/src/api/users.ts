@@ -132,7 +132,7 @@ export function useInvites(enabled = true) {
   });
 }
 
-export type RecentPerson = ApiAuthor & { postedAt: string };
+export type RecentPerson = ApiAuthor & { postedAt: string; profileCard?: string | null };
 
 /** People you follow who posted in the last two days, most recent first. */
 export function useFollowingRecent(enabled = true) {

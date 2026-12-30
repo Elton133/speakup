@@ -1,4 +1,5 @@
-import { CheckmarkCircle02Icon, SentIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, CheckmarkCircle02Icon, Fire02Icon, SentIcon } from "@hugeicons/core-free-icons";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -9,7 +10,9 @@ import { AppText as Text } from "@/components/app-text";
 import { AppTextInput } from "@/components/app-text-input";
 import { Icon } from "@/components/icon";
 import { LightIgnitionCelebration } from "@/components/light-ignition-celebration";
-import { PinHeader } from "@/components/pin-ui";
+import { SERIF as SERIF_FACE } from "@/components/pin-grid";
+import { goBack } from "@/lib/navigation";
+import { fieldBox } from "@/theme/field";
 import { getTodaysPrompt } from "@/data/daily-prompts";
 import { topicSlug } from "@/data/topics";
 import { readLightStreak, useLightStreak } from "@/hooks/use-light-streak";
@@ -71,7 +74,24 @@ export default function TodayScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="today on forooms" />
+      <View style={[styles.bar, { paddingTop: insets.top + 8 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => goBack()} style={styles.round}>
+          <Icon icon={ArrowLeft01Icon} size={22} color={pin.text} strokeWidth={2} />
+        </Pressable>
+        <Text style={styles.barTitle}>today on forooms</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Share today's prompt"
+          hitSlop={8}
+          onPress={() => {
+            Haptics.selectionAsync();
+            Share.share({ message: `Today on forooms: ${today.prompt}\n\n${WEB}` });
+          }}
+          style={styles.round}
+        >
+          <Icon icon={SentIcon} size={19} color={pin.text} strokeWidth={1.9} />
+        </Pressable>
+      </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
@@ -81,39 +101,39 @@ export default function TodayScreen() {
           gap: 28,
         }}
       >
+        {/* The day's prompt on the same warm gold as its card on Home. */}
         <View style={styles.prompt}>
+          <Gold />
+          <Text style={styles.sun} accessibilityElementsHidden importantForAccessibility="no">
+            ☀️
+          </Text>
           <Pressable
             accessibilityRole="link"
             accessibilityLabel={`Topic: ${today.topic}`}
             hitSlop={8}
-            onPress={() =>
-              router.push({ pathname: "/topic/[id]", params: { id: topicSlug(today.topic) } })
-            }
+            onPress={() => router.push({ pathname: "/topic/[id]", params: { id: topicSlug(today.topic) } })}
+            style={styles.topicChip}
           >
-            <Text style={styles.topic}>{today.topic}</Text>
+            <Text style={styles.topic}>{today.topic.toLowerCase()}</Text>
           </Pressable>
           <Text selectable maxFontSizeMultiplier={1.4} style={styles.promptText}>
             {today.prompt}
           </Text>
           <Text style={styles.nudge}>{today.nudge}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Share today's prompt"
-            onPress={() => {
-              Haptics.selectionAsync();
-              Share.share({ message: `Today on forooms: ${today.prompt}\n\n${WEB}` });
-            }}
-            style={({ pressed }) => [styles.share, pressed && { opacity: 0.75, transform: [{ scale: 0.97 }] }]}
-          >
-            <Icon icon={SentIcon} size={20} color={ORANGE} strokeWidth={1.8} />
-            <Text style={styles.shareLabel}>Share this question</Text>
-          </Pressable>
+          <View style={styles.streakChip}>
+            <Icon icon={Fire02Icon} size={15} color={INK} strokeWidth={2} />
+            <Text style={styles.streakChipText}>
+              {streakDays > 0 ? `${streakDays}-day streak` : "start your streak today"}
+            </Text>
+          </View>
         </View>
 
         {done ? (
           <View style={styles.doneCard}>
-            <Icon icon={CheckmarkCircle02Icon} size={32} color={ORANGE} strokeWidth={1.6} />
-            <Text style={styles.doneTitle}>Done for today.</Text>
+            <View style={styles.doneMark}>
+              <Icon icon={CheckmarkCircle02Icon} size={34} color="#FFFFFF" strokeWidth={1.8} />
+            </View>
+            <Text style={styles.doneTitle}>done for today ✨</Text>
             <StreakBadge days={streakDays} />
             {take.trim() ? (
               <Text style={[styles.body, { textAlign: "center" }]}>{take.trim()}</Text>
@@ -126,16 +146,12 @@ export default function TodayScreen() {
               }
               style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.75 }]}
             >
-              <Text style={styles.buttonLabel}>See what people are saying</Text>
+              <Text style={[styles.buttonLabel, { color: "#000000" }]}>see what people are saying</Text>
             </Pressable>
           </View>
         ) : (
           <View style={{ gap: 16 }}>
-            <Text style={styles.streakHint}>
-              {stored.days > 0
-                ? `${stored.days}-day streak. Today adds one more.`
-                : "Answer today to start a streak."}
-            </Text>
+            <Text style={styles.label}>your take</Text>
 
             <View style={styles.takeCard}>
               <AppTextInput
@@ -144,7 +160,7 @@ export default function TodayScreen() {
                 accessibilityLabel="Your take"
                 value={take}
                 onChangeText={setTake}
-                placeholder="Your take…"
+                placeholder="think it through. a line or a page, both count."
                 placeholderTextColor={pin.muted}
                 selectionColor={ORANGE}
                 keyboardAppearance="dark"
@@ -166,7 +182,7 @@ export default function TodayScreen() {
               ]}
             >
               <Text style={[styles.buttonLabel, !take.trim() && { color: pin.muted }]}>
-                Post it
+                post it
               </Text>
             </Pressable>
             <Pressable
@@ -175,7 +191,7 @@ export default function TodayScreen() {
               onPress={() => finish(false)}
               style={({ pressed }) => [styles.quiet, pressed && { opacity: 0.6 }]}
             >
-              <Text style={styles.quietLabel}>Keep it to myself</Text>
+              <Text style={styles.quietLabel}>keep it to myself</Text>
             </Pressable>
           </View>
         )}
@@ -187,6 +203,24 @@ export default function TodayScreen() {
         onFinished={endCelebration}
       />
     </View>
+  );
+}
+
+const INK = "#1A1205";
+
+/** The warm gold gradient the Today card wears. */
+function Gold() {
+  return (
+    <Svg style={StyleSheet.absoluteFill}>
+      <Defs>
+        <LinearGradient id="todayGoldHero" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#FFE58A" />
+          <Stop offset="0.55" stopColor="#FFC94A" />
+          <Stop offset="1" stopColor="#F59E1B" />
+        </LinearGradient>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#todayGoldHero)" />
+    </Svg>
   );
 }
 
@@ -207,75 +241,45 @@ function StreakBadge({ days }: { days: number }) {
 }
 
 const styles = StyleSheet.create({
-  prompt: { paddingTop: 24, gap: 14 },
-  topic: { color: ORANGE, fontSize: 13, fontWeight: "600" },
-  promptText: {
-    color: pin.text,
-    fontSize: 28,
-    lineHeight: 36,
-    fontWeight: "600",
-    letterSpacing: -0.3,
-  },
-  nudge: { color: pin.muted, fontSize: 16, lineHeight: 24 },
-  share: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    height: 44,
-    marginTop: 4,
-    paddingHorizontal: 18,
-    borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: "rgba(236, 88, 0, 0.55)",
-    backgroundColor: "rgba(236, 88, 0, 0.12)",
-  },
-  shareLabel: { color: "#FFB48A", fontSize: 16, fontWeight: "600" },
+  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 8 },
+  round: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
+  barTitle: { color: pin.text, fontSize: 19, fontFamily: "TitanOne", lineHeight: 25 },
+  prompt: { marginTop: 8, padding: 22, gap: 14, borderRadius: 28, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#FFC94A" },
+  sun: { position: "absolute", right: -18, top: -22, fontSize: 120, opacity: 0.3 },
+  topicChip: { alignSelf: "flex-start", height: 28, paddingHorizontal: 12, borderRadius: 14, justifyContent: "center", backgroundColor: "rgba(26,18,5,0.12)" },
+  topic: { color: INK, fontSize: 13, fontFamily: "TitanOne", lineHeight: 17 },
+  promptText: { color: INK, fontSize: 28, lineHeight: 36, fontFamily: SERIF_FACE },
+  nudge: { color: "rgba(26,18,5,0.72)", fontSize: 16, lineHeight: 23 },
+  streakChip: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", height: 30, paddingHorizontal: 12, borderRadius: 15, backgroundColor: "rgba(255,255,255,0.45)" },
+  streakChipText: { color: INK, fontSize: 13, fontWeight: "800" },
+  label: { color: pin.text, fontSize: 18, fontFamily: "TitanOne", lineHeight: 23 },
   body: { color: pin.muted, fontSize: 15, lineHeight: 22 },
-  takeCard: {
-    minHeight: 168,
-    padding: 20,
-    borderRadius: 24,
-    borderCurve: "continuous",
-    backgroundColor: pin.card,
-  },
+  takeCard: { ...fieldBox, minHeight: 168, paddingVertical: 16, flexDirection: "column", alignItems: "stretch" },
   input: {
     minHeight: 128,
     color: pin.text,
     fontFamily: "GoogleSansFlex",
-    fontSize: 16,
-    lineHeight: 23,
+    fontSize: 17,
+    lineHeight: 24,
     textAlignVertical: "top",
     padding: 0,
   },
-  primary: {
-    height: 52,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 16,
-    borderCurve: "continuous",
-  },
+  primary: { height: 52, alignItems: "center", justifyContent: "center", borderRadius: 26 },
   quiet: { height: 44, alignItems: "center", justifyContent: "center" },
-  quietLabel: { color: pin.muted, fontSize: 16, fontWeight: "500" },
+  quietLabel: { color: pin.muted, fontSize: 16, fontWeight: "600" },
   secondary: {
     height: 44,
     marginTop: 8,
     paddingHorizontal: 20,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 16,
+    borderRadius: 22,
     borderCurve: "continuous",
-    backgroundColor: pin.fill,
+    backgroundColor: "#FFFFFF",
   },
-  buttonLabel: { color: pin.text, fontSize: 17, fontWeight: "600" },
-  doneCard: {
-    padding: 24,
-    alignItems: "center",
-    gap: 10,
-    borderRadius: 24,
-    borderCurve: "continuous",
-    backgroundColor: pin.card,
-  },
+  buttonLabel: { color: pin.text, fontSize: 17, fontFamily: "TitanOne", lineHeight: 22 },
+  doneCard: { padding: 24, alignItems: "center", gap: 12, borderRadius: 28, borderCurve: "continuous", backgroundColor: "#121212", borderWidth: 1, borderColor: "rgba(236,88,0,0.35)" },
+  doneMark: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   streakHint: { color: pin.muted, fontSize: 13, lineHeight: 18 },
   streak: {
     flexDirection: "row",
@@ -295,5 +299,5 @@ const styles = StyleSheet.create({
     boxShadow: "0 0 6px #EC5800",
   },
   streakText: { color: "#FFB48A", fontSize: 13, fontWeight: "600" },
-  doneTitle: { color: pin.text, fontSize: 22, fontWeight: "600", textAlign: "center" },
+  doneTitle: { color: pin.text, fontSize: 24, fontFamily: "TitanOne", lineHeight: 30, textAlign: "center" },
 });

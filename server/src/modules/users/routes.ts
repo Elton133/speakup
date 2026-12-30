@@ -134,7 +134,8 @@ usersRouter.get(
       people: latest
         .map((l) => {
           const u = byId.get(String(l._id));
-          return u ? { ...publicUser(u), postedAt: l.at.toISOString() } : null;
+          // Their profile card shows behind them in the status row on Home.
+          return u ? { ...publicUser(u), profileCard: u.profileCard ?? null, postedAt: l.at.toISOString() } : null;
         })
         .filter(Boolean),
     });

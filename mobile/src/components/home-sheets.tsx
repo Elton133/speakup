@@ -292,7 +292,6 @@ const SHARE_TARGETS = [
     : []),
   { key: "messages", label: "Messages", icon: Message01Icon, bg: "#34C759" },
   { key: "telegram", label: "Telegram", icon: TelegramIcon, bg: "#229ED9" },
-  { key: "image", label: "Post image", icon: Image01Icon, bg: "#EC5800" },
   { key: "story", label: "Story", icon: InstagramIcon, bg: "#C13584" },
   { key: "more", label: "More", icon: MoreHorizontalIcon, bg: pin.fill },
 ] as const;
@@ -357,7 +356,6 @@ export function ShareSheet({
     if (post) trackPost("share", post);
     if (!post) return;
     const encoded = encodeURIComponent(text);
-    if (key === "image") return card.shareCard();
     if (key === "story") return card.shareStory();
     if (key === "copy" && Clipboard) {
       Clipboard.setStringAsync(postUrl(post.id)).catch(() => undefined);
@@ -383,12 +381,26 @@ export function ShareSheet({
             storyRef={card.storyRef}
             post={toShareablePost(post)}
           />
-          <View style={{ alignItems: "center", paddingTop: 20, paddingBottom: 24 }}>
+          <View style={{ alignItems: "center", paddingTop: 20, paddingBottom: 18 }}>
             <ShareCardPreview post={post} />
           </View>
+          {/* The card and the link together: the art travels, and the link still brings people in. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Share the card with the link"
+            disabled={card.exporting}
+            onPress={() => {
+              trackPost("share", post);
+              void card.shareCardWithLink();
+            }}
+            style={({ pressed }) => [styles.shareCardBtn, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]}
+          >
+            <Icon icon={Image01Icon} size={20} color="#FFFFFF" strokeWidth={1.9} />
+            <Text style={styles.shareCardText}>{card.exportingFormat === "post" ? "preparing…" : "share card + link"}</Text>
+          </Pressable>
           <View style={styles.shareDivider} />
           <Text accessibilityRole="header" style={styles.shareTitle}>
-            Share post link
+            or just the link
           </Text>
           <ScrollView
             horizontal
@@ -407,8 +419,7 @@ export function ShareSheet({
                   <Icon icon={target.icon} size={28} color="#FFFFFF" strokeWidth={1.7} />
                 </View>
                 <Text numberOfLines={1} style={styles.shareLabel}>
-                  {(target.key === "image" && card.exportingFormat === "post") ||
-                  (target.key === "story" && card.exportingFormat === "story")
+                  {target.key === "story" && card.exportingFormat === "story"
                     ? "Preparing…"
                     : target.label}
                 </Text>
@@ -550,6 +561,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: pin.text,
   },
+  shareCardBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, marginHorizontal: 20, marginBottom: 18, borderRadius: 26, backgroundColor: "#EC5800" },
+  shareCardText: { color: "#FFFFFF", fontSize: 17, fontFamily: "TitanOne", lineHeight: 22 },
   shareDivider: { height: StyleSheet.hairlineWidth, backgroundColor: "#262626" },
   shareTitle: {
     color: pin.text,

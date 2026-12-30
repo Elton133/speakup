@@ -10,12 +10,13 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
+import { Image } from "expo-image";
 import { AppText as Text } from "@/components/app-text";
 import { PinAvatar } from "@/components/pin-ui";
 import { flattenAnswers, useAnswers, useTodayQuestion } from "@/api/daily";
 import { formatCount } from "@/lib/format";
 import { pin, pinRadius } from "@/theme/pin";
+import { cardFor } from "@/theme/cards";
 
 const ORANGE = "#EC5800";
 const BG = "#15112A";
@@ -67,7 +68,7 @@ export function TodayQuestionCard({ width }: { width: number }) {
 
   const count = question.answerCount;
   const countLabel = `${formatCount(count)} ${count === 1 ? "answer" : "answers"}`;
-  const action = answered ? "See answers" : "Answer";
+  const action = answered ? "see answers" : "answer";
 
   return (
     <Animated.View entering={reduced ? undefined : FadeInUp.duration(480).springify().damping(26)}>
@@ -80,25 +81,13 @@ export function TodayQuestionCard({ width }: { width: number }) {
         }
         style={({ pressed }) => [styles.card, { width, opacity: pressed ? 0.88 : 1 }]}
       >
-        <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Defs>
-            <RadialGradient id="tq-glow" cx="100%" cy="0%" r="90%">
-              <Stop offset="0" stopColor={ORANGE} stopOpacity={0.42} />
-              <Stop offset="0.55" stopColor="#7A3BCB" stopOpacity={0.18} />
-              <Stop offset="1" stopColor={BG} stopOpacity={0} />
-            </RadialGradient>
-            <RadialGradient id="tq-low" cx="0%" cy="100%" r="70%">
-              <Stop offset="0" stopColor="#4B3BCB" stopOpacity={0.35} />
-              <Stop offset="1" stopColor={BG} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#tq-low)" />
-          <Rect width="100%" height="100%" fill="url(#tq-glow)" />
-        </Svg>
+        {/* One of the Forooms cards, a different one each day, under a light wash. */}
+        <Image source={cardFor({ id: question.id }).image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wash]} />
 
         <View style={styles.label}>
           <LiveDot />
-          <Text style={styles.labelText}>Today&apos;s question</Text>
+          <Text style={styles.labelText}>today&apos;s question</Text>
         </View>
 
         <Text numberOfLines={6} style={styles.question}>
@@ -142,9 +131,8 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     overflow: "hidden",
     backgroundColor: BG,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.12)",
   },
+  wash: { backgroundColor: "rgba(0,0,0,0.3)" },
   label: { flexDirection: "row", alignItems: "center", gap: 8 },
   dotBox: { width: 8, height: 8, alignItems: "center", justifyContent: "center" },
   dotHalo: { position: "absolute", width: 8, height: 8, borderRadius: 4, backgroundColor: ORANGE },
@@ -155,12 +143,13 @@ const styles = StyleSheet.create({
     backgroundColor: ORANGE,
     boxShadow: "0 0 6px #EC5800",
   },
-  labelText: { color: "#FFB48A", fontSize: 12, fontWeight: "600" },
-  question: { color: pin.text, fontSize: 20, lineHeight: 26, fontWeight: "600", letterSpacing: -0.2 },
+  labelText: { color: "#FFFFFF", fontSize: 12, fontFamily: "TitanOne", lineHeight: 16 },
+  // Titan One, so the day's question stands out from every post around it.
+  question: { color: "#FFFFFF", fontSize: 20, lineHeight: 26, fontFamily: "TitanOne", textShadowColor: "rgba(0,0,0,0.35)", textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
   meta: { flexDirection: "row", alignItems: "center", gap: 8 },
   faces: { flexDirection: "row" },
-  face: { borderRadius: 13, borderWidth: 2, borderColor: BG },
-  count: { color: "rgba(255,255,255,0.72)", fontSize: 12, fontWeight: "500" },
+  face: { borderRadius: 13, borderWidth: 2, borderColor: "#000000" },
+  count: { color: "rgba(255,255,255,0.9)", fontSize: 12, fontWeight: "700" },
   pill: {
     alignSelf: "flex-start",
     height: 34,
@@ -170,6 +159,6 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: ORANGE,
   },
-  pillQuiet: { backgroundColor: "rgba(255,255,255,0.14)" },
-  pillText: { color: pin.text, fontSize: 14, fontWeight: "600" },
+  pillQuiet: { backgroundColor: "rgba(0,0,0,0.35)" },
+  pillText: { color: pin.text, fontSize: 14, fontFamily: "TitanOne", lineHeight: 18 },
 });

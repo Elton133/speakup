@@ -10,7 +10,8 @@ import { AppText as Text } from "@/components/app-text";
 import { ForumMark } from "@/components/forum-art";
 import { StartForoomSheet } from "@/components/start-foroom-sheet";
 import { LiveCount, LiveDot } from "@/components/live-dot";
-import { Chip, HeaderIcon, PinAvatar } from "@/components/pin-ui";
+import { HeaderIcon, PinAvatar } from "@/components/pin-ui";
+import { PillTab } from "@/components/pill-tab";
 import { EmptyState, ListState, Skeleton } from "@/components/screen-state";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { useTabBarScroll } from "@/components/tab-bar-scroll";
@@ -286,9 +287,9 @@ function ForumsView() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chips}
       >
-        <Chip label="All" active={category === null} onPress={() => setCategory(null)} />
+        <PillTab label="all" active={category === null} onPress={() => setCategory(null)} />
         {(categories.data ?? []).map((c) => (
-          <Chip key={c.id} label={c.name} active={category === c.id} onPress={() => setCategory(c.id)} />
+          <PillTab key={c.id} label={c.name} active={category === c.id} onPress={() => setCategory(c.id)} />
         ))}
       </ScrollView>
 

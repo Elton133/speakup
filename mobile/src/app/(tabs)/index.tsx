@@ -134,7 +134,7 @@ export default function TopicsScreen() {
                       scrollRef.current?.scrollTo({ y: 0, animated: true });
                     }}
                   >
-                    <Text style={[styles.chipLabel, on && { color: "#000" }]}>{t ?? "For you"}</Text>
+                    <Text style={[styles.chipLabel, on && { color: "#000" }]}>{(t ?? "for you").toLowerCase()}</Text>
                   </Pressable>
                 );
               })}
@@ -219,7 +219,8 @@ const styles = StyleSheet.create({
   refreshLabel: { color: pin.text, fontSize: 16, fontWeight: "500" },
   actions: { flexDirection: "row", alignItems: "center", gap: 20, paddingRight: 4 },
   chips: { gap: 8, paddingHorizontal: 16, paddingBottom: 16 },
-  chip: { height: 36, minWidth: 36, paddingHorizontal: 14, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: pin.fill },
-  chipOn: { backgroundColor: pin.text },
-  chipLabel: { color: pin.text, fontSize: 14, fontWeight: "600" },
+  // Same pills as Activity's filters.
+  chip: { height: 36, minWidth: 36, paddingHorizontal: 15, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
+  chipOn: { backgroundColor: "#FFFFFF", borderColor: "#FFFFFF" },
+  chipLabel: { color: pin.text, fontSize: 14, fontFamily: "TitanOne", lineHeight: 19 },
 });

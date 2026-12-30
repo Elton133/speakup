@@ -77,7 +77,11 @@ export function useShareCard(post?: ShareablePost) {
     });
   }
 
-  async function share(format: ShareFormat) {
+  /**
+   * `withLink`: the card image and the post's link together, so people see
+   * the art and can still tap through to the post on the website.
+   */
+  async function share(format: ShareFormat, withLink = false) {
     if (!post || exportingFormat) return;
     const ref = format === "story" ? storyRef : cardRef;
     if (process.env.EXPO_OS === "web" || !ref.current) {
@@ -96,6 +100,12 @@ export function useShareCard(post?: ShareablePost) {
         ...SHARE_CARD_SIZE[format].pixels,
         result: "tmpfile",
       });
+      if (withLink && process.env.EXPO_OS === "ios") {
+        // iOS hands both on: apps that take a picture with a caption (WhatsApp,
+        // Messages, Instagram DMs…) get the card and the link in one go.
+        await Share.share({ url: uri, message: `${post.quote || firstCardText(post.body)}\n\n${postUrl(post.id)}` });
+        return;
+      }
       await Sharing.shareAsync(uri, {
         dialogTitle: format === "story" ? "Share to your Story" : "Share this forooms card",
         mimeType: "image/jpeg",
@@ -114,6 +124,7 @@ export function useShareCard(post?: ShareablePost) {
     exporting: exportingFormat !== null,
     exportingFormat,
     shareCard: () => share("post"),
+    shareCardWithLink: () => share("post", true),
     shareStory: () => share("story"),
   };
 }
