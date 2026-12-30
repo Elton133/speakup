@@ -1,4 +1,4 @@
-import { Add01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, UserAdd01Icon } from "@hugeicons/core-free-icons";
 import { Image } from "expo-image";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
@@ -18,8 +18,10 @@ export type StagePerson = {
   displayName: string;
   avatarColor: string;
   avatarUrl?: string | null;
-  /** Runs it (owner, admin, host): the ✱ before the name. */
+  /** Runs it (owner, admin, host): an orange ring and a small tag. */
   runs?: boolean;
+  /** The tag under their name when they run it, e.g. "host" or "admin". */
+  tag?: string;
   /** 🎉 on the photo, for a brand-new space's founder. */
   party?: boolean;
   /** Not here right now. */
@@ -27,15 +29,15 @@ export type StagePerson = {
 };
 
 const TILE = 76;
+const ORANGE = "#EC5800";
 
-export function StageFace({ person, size = TILE, party }: { person: Omit<StagePerson, "id">; size?: number; party?: boolean }) {
-  const radius = size * 0.36;
+export function StageFace({ person, size = TILE, party, runs }: { person: Omit<StagePerson, "id">; size?: number; party?: boolean; runs?: boolean }) {
   return (
-    <View style={[styles.ring, { width: size + 10, height: size + 10, borderRadius: radius + 5 }, person.away && { opacity: 0.5 }]}>
+    <View style={[styles.ring, { width: size + 10, height: size + 10, borderRadius: (size + 10) / 2 }, runs && styles.ringRuns, person.away && { opacity: 0.5 }]}>
       {person.avatarUrl ? (
-        <Image source={{ uri: person.avatarUrl }} alt="" contentFit="cover" style={{ width: size, height: size, borderRadius: radius }} />
+        <Image source={{ uri: person.avatarUrl }} alt="" contentFit="cover" style={{ width: size, height: size, borderRadius: size / 2 }} />
       ) : (
-        <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: person.avatarColor, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: person.avatarColor, alignItems: "center", justifyContent: "center" }}>
           <Text maxFontSizeMultiplier={1} style={{ color: isDarkColor(person.avatarColor) ? "#FFFFFF" : "#111111", fontSize: size * 0.42 }}>
             {person.displayName.trim().charAt(0).toUpperCase()}
           </Text>
@@ -82,22 +84,26 @@ export function PeopleGrid({
           onPress={() => onPerson(p.id)}
           style={styles.cell}
         >
-          <StageFace person={p} party={p.party} />
-          <View style={styles.nameRow}>
-            {p.runs ? <RunsMark /> : null}
-            <Text numberOfLines={1} style={styles.name}>
-              {p.displayName.split(" ")[0]}
-            </Text>
-          </View>
+          <StageFace person={p} party={p.party} runs={p.runs} />
+          <Text numberOfLines={1} style={styles.name}>
+            {p.displayName.split(" ")[0]}
+          </Text>
+          {p.runs ? (
+            <View style={styles.tag}>
+              <Text maxFontSizeMultiplier={1} style={styles.tagText}>
+                {p.tag ?? "host"}
+              </Text>
+            </View>
+          ) : null}
         </Pressable>
       ))}
       {onInvite ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Invite a friend" onPress={onInvite} style={styles.cell}>
           <View style={styles.invite}>
-            <Icon icon={Add01Icon} size={30} color={pin.text} strokeWidth={1.6} />
+            <Icon icon={UserAdd01Icon} size={28} color={ORANGE} strokeWidth={1.8} />
           </View>
-          <Text numberOfLines={1} style={[styles.name, { color: pin.muted }]}>
-            invite friend
+          <Text numberOfLines={1} style={[styles.name, { color: ORANGE }]}>
+            bring a friend
           </Text>
         </Pressable>
       ) : null}
@@ -141,8 +147,8 @@ export function StageNudge({
 export function StagePrompt() {
   return (
     <View style={styles.prompt}>
-      <Text style={styles.promptTitle}>invite friends in{"\n"}whenever you&apos;re ready!</Text>
-      <Text style={styles.promptText}>bring a few friends in to{"\n"}get things going.</Text>
+      <Text style={styles.promptTitle}>it&apos;s quiet in here 👀</Text>
+      <Text style={styles.promptText}>circles come alive with your people.{"\n"}bring a few in and say hi.</Text>
     </View>
   );
 }
@@ -152,21 +158,14 @@ const styles = StyleSheet.create({
   cell: { width: "33.33%", alignItems: "center", gap: 8 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 5, maxWidth: "92%" },
   name: { color: pin.text, fontSize: 17, fontWeight: "800", flexShrink: 1 },
-  ring: { alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#3A3A3A", borderCurve: "continuous" },
+  ring: { alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#262626" },
+  ringRuns: { borderColor: ORANGE },
+  tag: { marginTop: -2, paddingHorizontal: 8, height: 18, borderRadius: 9, justifyContent: "center", backgroundColor: "rgba(236,88,0,0.15)" },
+  tagText: { color: ORANGE, fontSize: 11, fontWeight: "800" },
   party: { position: "absolute", left: -4, bottom: -4, alignItems: "center", justifyContent: "center", backgroundColor: "#141414" },
   runs: { alignItems: "center", justifyContent: "center", backgroundColor: "#EC5800" },
   runsText: { color: "#FFFFFF", fontWeight: "900", textAlign: "center" },
-  invite: {
-    width: TILE + 10,
-    height: TILE + 10,
-    borderRadius: TILE * 0.36 + 5,
-    borderCurve: "continuous",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderStyle: "dashed",
-    borderColor: "#6A6A66",
-  },
+  invite: { width: TILE + 10, height: TILE + 10, borderRadius: (TILE + 10) / 2, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(236,88,0,0.12)", borderWidth: 2, borderColor: "rgba(236,88,0,0.35)" },
   nudge: {
     flexDirection: "row",
     alignItems: "center",

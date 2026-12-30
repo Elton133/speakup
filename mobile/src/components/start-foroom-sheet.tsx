@@ -30,10 +30,13 @@ export function StartForoomSheet({ visible, onClose }: { visible: boolean; onClo
   function close() {
     onClose();
     if (sent) {
-      setSent(null);
-      setName("");
-      setAbout("");
-      setCategory(null);
+      // Reset once the sheet has slid away, so the empty form never flashes up.
+      setTimeout(() => {
+        setSent(null);
+        setName("");
+        setAbout("");
+        setCategory(null);
+      }, 350);
     }
   }
 
@@ -62,7 +65,14 @@ export function StartForoomSheet({ visible, onClose }: { visible: boolean; onClo
               ? `“${sent.name}” is open. Find it under Your forooms and host the first room.`
               : `We'll take a quick look at “${sent.name}” and let you know, usually within a day. You'll find it under Your forooms meanwhile.`}
           </Text>
-          <Pressable accessibilityRole="button" onPress={close} style={({ pressed }) => [styles.go, pressed && { opacity: 0.85 }]}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => undefined);
+              close();
+            }}
+            style={({ pressed }) => [styles.go, styles.gotIt, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
+          >
             <Text style={styles.goText}>got it</Text>
           </Pressable>
         </Animated.View>
@@ -171,6 +181,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: ORANGE,
   },
+  gotIt: { alignSelf: "stretch", marginTop: 12 },
   goText: { color: "#FFFFFF", fontSize: 20, fontFamily: "TitanOne", lineHeight: 26 },
   note: { color: pin.muted, fontSize: 12, textAlign: "center" },
   sent: {

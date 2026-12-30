@@ -1,7 +1,12 @@
 import {
   ArrowUpRight01Icon,
+  Award01Icon,
+  GridViewIcon,
+  BubbleChatIcon,
   PencilEdit02Icon,
-  SparklesIcon, Share03Icon } from "@hugeicons/core-free-icons";
+  SparklesIcon,
+  Share03Icon,
+} from "@hugeicons/core-free-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Image } from "expo-image";
@@ -23,6 +28,14 @@ import { pin } from "@/theme/pin";
 import { cardById, cardFor } from "@/theme/cards";
 
 type Tab = "Created" | "Saved";
+
+
+/** What becoming a creator gets you, on the card that invites you to apply. */
+const CREATOR_PERKS = [
+  { icon: GridViewIcon, title: "a portfolio", detail: "your best work, pinned to your profile" },
+  { icon: BubbleChatIcon, title: "your own room", detail: "a place for your people to gather" },
+  { icon: Award01Icon, title: "a shot at Spotlight", detail: "featured across Forooms each week" },
+] as const;
 
 /** Featured works, links, and the way into their channel. */
 function Portfolio({ creator }: { creator: CreatorProfile }) {
@@ -137,23 +150,24 @@ export default function ProfileScreen() {
       <View style={styles.banner}>
         <Image source={(cardById(person.profileCard) ?? cardFor({ id: person.id })).image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
       </View>
+      {/* The photo sits on the card's bottom edge, as on Edit profile. */}
       <View style={styles.identity}>
-        <View>
+        <View style={styles.avatarRing}>
           <PinAvatar
             name={person.displayName}
             color={person.avatarColor}
             url={person.avatarUrl}
-            size={64}
+            size={84}
           />
           {person.vibe ? (
             <View style={styles.vibe}>
-              <Text maxFontSizeMultiplier={1} style={{ fontSize: 13 }}>
+              <Text maxFontSizeMultiplier={1} style={{ fontSize: 16 }}>
                 {person.vibe}
               </Text>
             </View>
           ) : null}
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={styles.who}>
           <View style={styles.nameRow}>
             <Text numberOfLines={1} style={styles.name}>
               {person.displayName}
@@ -242,24 +256,36 @@ export default function ProfileScreen() {
         </View>
 
         {isMe && !creator ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Become a creator"
-            accessibilityHint="Get a creator profile, a portfolio and your own channel"
-            onPress={() => router.push("/creator/apply")}
-            style={({ pressed }) => [styles.cta, pressed && { opacity: 0.85 }]}
-          >
-            <View style={styles.ctaIcon}>
-              <Icon icon={SparklesIcon} size={22} color="#EC5800" strokeWidth={1.8} />
+          <View style={styles.cta}>
+            <View style={styles.ctaTop}>
+              <Text style={styles.ctaEyebrow}>FOR CREATORS</Text>
+              <Icon icon={SparklesIcon} size={20} color="#EC5800" strokeWidth={1.8} />
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.ctaTitle}>Become a creator</Text>
-              <Text style={styles.ctaDetail}>
-                Make music, art, film or words? Get a portfolio, a channel and a fair shot at
-                Spotlight.
-              </Text>
+            <Text style={styles.ctaTitle}>become a creator</Text>
+            <Text style={styles.ctaDetail}>Make music, art, film or words? Share it with people who&apos;ll actually listen.</Text>
+            <View style={styles.perks}>
+              {CREATOR_PERKS.map((perk) => (
+                <View key={perk.title} style={styles.perk}>
+                  <View style={styles.perkIcon}>
+                    <Icon icon={perk.icon} size={17} color="#EC5800" strokeWidth={1.9} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.perkTitle}>{perk.title}</Text>
+                    <Text style={styles.perkDetail}>{perk.detail}</Text>
+                  </View>
+                </View>
+              ))}
             </View>
-          </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Apply to become a creator"
+              onPress={() => router.push("/creator/apply")}
+              style={({ pressed }) => [styles.ctaButton, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]}
+            >
+              <Text style={styles.ctaButtonText}>apply now</Text>
+              <Icon icon={ArrowUpRight01Icon} size={18} color="#000000" strokeWidth={2} />
+            </Pressable>
+          </View>
         ) : null}
       </View>
 
@@ -331,39 +357,25 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  identity: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  name: { flexShrink: 1, color: pin.text, fontSize: 22, fontWeight: "500", letterSpacing: -0.4 },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  identity: { alignItems: "center", marginTop: -46, paddingHorizontal: 16, gap: 6 },
+  avatarRing: { padding: 4, borderRadius: 46, backgroundColor: pin.bg },
+  who: { alignItems: "center" },
+  name: { flexShrink: 1, color: pin.text, fontSize: 24, fontFamily: "TitanOne", lineHeight: 30 },
+  nameRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   tagline: { color: pin.text, fontSize: 16, lineHeight: 22, fontWeight: "500" },
-  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  cta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginTop: 10,
-    padding: 14,
-    borderRadius: 20,
-    borderCurve: "continuous",
-    backgroundColor: pin.card,
-    borderWidth: 1,
-    borderColor: "rgba(236,88,0,0.3)",
-  },
-  ctaIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(236,88,0,0.14)",
-  },
-  ctaTitle: { color: pin.text, fontSize: 16, fontWeight: "600" },
-  ctaDetail: { color: pin.muted, fontSize: 13, lineHeight: 18 },
+  actionRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
+  cta: { marginTop: 8, padding: 18, gap: 10, borderRadius: 24, borderCurve: "continuous", backgroundColor: "#0E0E0E", borderWidth: 1, borderColor: "#262626" },
+  ctaTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  ctaEyebrow: { color: "#EC5800", fontSize: 11, fontWeight: "800", letterSpacing: 1.4 },
+  ctaTitle: { color: pin.text, fontSize: 24, fontFamily: "TitanOne", lineHeight: 30 },
+  ctaDetail: { color: pin.muted, fontSize: 14, lineHeight: 20 },
+  perks: { gap: 12, marginTop: 6, marginBottom: 6 },
+  perk: { flexDirection: "row", alignItems: "center", gap: 12 },
+  perkIcon: { width: 34, height: 34, borderRadius: 11, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: "rgba(236,88,0,0.12)" },
+  perkTitle: { color: pin.text, fontSize: 15, fontWeight: "700" },
+  perkDetail: { color: pin.muted, fontSize: 13, marginTop: 1 },
+  ctaButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 48, borderRadius: 24, backgroundColor: "#FFFFFF" },
+  ctaButtonText: { color: "#000000", fontSize: 17, fontFamily: "TitanOne", lineHeight: 22 },
   portfolio: { paddingTop: 28, gap: 12 },
   portfolioTitle: { color: pin.text, fontSize: 17, fontWeight: "500", paddingHorizontal: 16 },
   workTitle: { color: pin.text, fontSize: 13 },
@@ -379,15 +391,15 @@ const styles = StyleSheet.create({
     backgroundColor: pin.fill,
   },
   linkLabel: { color: pin.text, fontSize: 15, fontWeight: "500" },
-  handle: { color: pin.muted, fontSize: 15, marginTop: 2 },
-  banner: { height: 110, marginHorizontal: 16, marginBottom: 12, borderRadius: 24, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#121212" },
-  vibe: { position: "absolute", right: -4, bottom: -4, width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "#121212", borderWidth: 2, borderColor: pin.bg },
-  extras: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
+  handle: { color: pin.muted, fontSize: 15, marginTop: 2, textAlign: "center" },
+  banner: { height: 130, marginHorizontal: 16, borderRadius: 26, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#121212" },
+  vibe: { position: "absolute", right: 0, bottom: 2, width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: "#121212", borderWidth: 2, borderColor: pin.bg },
+  extras: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 14 },
   extra: { color: pin.text, fontSize: 14 },
   extraLink: { color: "#FF9A5C", fontWeight: "600" },
   body: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
-  counts: { color: pin.text, fontSize: 15 },
-  bio: { color: pin.text, fontSize: 15, lineHeight: 21 },
+  counts: { color: pin.text, fontSize: 15, textAlign: "center" },
+  bio: { color: pin.text, fontSize: 15, lineHeight: 21, textAlign: "center" },
   bioPrompt: { flexDirection: "row", alignItems: "center", gap: 8 },
   bioPromptText: { color: pin.muted, fontSize: 15 },
   action: { alignSelf: "flex-start", marginTop: 6 },

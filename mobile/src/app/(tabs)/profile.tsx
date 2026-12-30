@@ -11,8 +11,10 @@ import {
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import * as Haptics from "expo-haptics";
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -25,7 +27,7 @@ import { AppText as Text } from "@/components/app-text";
 import { CreateSheet } from "@/components/home-sheets";
 import { Icon } from "@/components/icon";
 import { PinGrid } from "@/components/pin-grid";
-import { Chip, PinAvatar, SearchField } from "@/components/pin-ui";
+import { Chip, PinAvatar } from "@/components/pin-ui";
 import { EmptyState, ListState } from "@/components/screen-state";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { useAuth } from "@/auth/auth-context";
@@ -143,32 +145,18 @@ export default function SavedScreen() {
         <SpacesStrip profile={myProfile.data} isMe title="your forooms & circles" />
       </View>
 
-      {/* Posts | Saved, with search one tap away */}
-      <View style={styles.segmentRow}>
-        <Segment tab={tab} onChange={setTab} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={searching ? "Close search" : "Search"}
-          hitSlop={8}
-          onPress={() => {
-            if (searching) setQuery("");
-            setSearching((v) => !v);
-          }}
-          style={[styles.searchToggle, searching && styles.searchToggleOn]}
-        >
-          <Icon icon={searching ? Cancel01Icon : Search01Icon} size={19} color={searching ? "#000000" : pin.text} strokeWidth={1.9} />
-        </Pressable>
-      </View>
-      {searching ? (
-        <View style={styles.searchRow}>
-          <SearchField
-            value={query}
-            onChangeText={setQuery}
-            placeholder={tab === "Saved" ? "search your saved posts" : "search your posts"}
-            style={{ flex: 1 }}
-          />
-        </View>
-      ) : null}
+      {/* Posts | Saved, with search one tap away: the magnifier stretches into the field. */}
+      <SegmentSearch
+        tab={tab}
+        onTab={setTab}
+        searching={searching}
+        onSearching={(on) => {
+          if (!on) setQuery("");
+          setSearching(on);
+        }}
+        query={query}
+        onQuery={setQuery}
+      />
 
       {filters.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -251,10 +239,30 @@ function useReplay(key: string) {
   return hold;
 }
 
-/** Posts | Saved as a pill switch. */
+/** Posts | Saved as a pill switch; the white pill slides to the chosen side. */
 function Segment({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
+  const reduced = useReducedMotion();
+  const [frames, setFrames] = useState<Partial<Record<Tab, { x: number; width: number }>>>({});
+  const x = useSharedValue(0);
+  const width = useSharedValue(0);
+  const placed = useRef(false);
+  useEffect(() => {
+    const f = frames[tab];
+    if (!f) return;
+    if (!placed.current || reduced) {
+      placed.current = true;
+      x.set(f.x);
+      width.set(f.width);
+      return;
+    }
+    x.set(withSpring(f.x, { damping: 26, stiffness: 300, mass: 0.8 }));
+    width.set(withSpring(f.width, { damping: 26, stiffness: 300, mass: 0.8 }));
+  }, [tab, frames, reduced, x, width]);
+  const pill = useAnimatedStyle(() => ({ width: width.get(), transform: [{ translateX: x.get() }] }));
+
   return (
     <View style={styles.segment} accessibilityRole="tablist">
+      <Animated.View pointerEvents="none" style={[styles.segmentPill, pill]} />
       {TABS.map((item) => {
         const on = item === tab;
         return (
@@ -262,13 +270,83 @@ function Segment({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) 
             key={item}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            onPress={() => onChange(item)}
-            style={[styles.segmentItem, on && styles.segmentOn]}
+            onPress={() => {
+              if (!on) Haptics.selectionAsync().catch(() => undefined);
+              onChange(item);
+            }}
+            onLayout={(e) => {
+              const { x: left, width: w } = e.nativeEvent.layout;
+              setFrames((cur) => (cur[item]?.x === left && cur[item]?.width === w ? cur : { ...cur, [item]: { x: left, width: w } }));
+            }}
+            style={styles.segmentItem}
           >
             <Text style={[styles.segmentText, on && { color: "#000000" }]}>{item.toLowerCase()}</Text>
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+const BOX = 44;
+
+/** The switch and the search button share a row; opening search stretches the button into the field. */
+function SegmentSearch({
+  tab,
+  onTab,
+  searching,
+  onSearching,
+  query,
+  onQuery,
+}: {
+  tab: Tab;
+  onTab: (tab: Tab) => void;
+  searching: boolean;
+  onSearching: (on: boolean) => void;
+  query: string;
+  onQuery: (q: string) => void;
+}) {
+  const reduced = useReducedMotion();
+  const [row, setRow] = useState(0);
+  const p = useSharedValue(searching ? 1 : 0);
+  useEffect(() => {
+    p.set(reduced ? (searching ? 1 : 0) : withTiming(searching ? 1 : 0, { duration: 300, easing: Easing.out(Easing.cubic) }));
+  }, [searching, reduced, p]);
+  const segment = useAnimatedStyle(() => ({ opacity: 1 - p.get(), transform: [{ scale: 0.96 + 0.04 * (1 - p.get()) }] }));
+  const box = useAnimatedStyle(() => ({ width: BOX + Math.max(0, row - BOX) * p.get() }));
+
+  return (
+    <View style={styles.segmentRow} onLayout={(e) => setRow(e.nativeEvent.layout.width - 32)}>
+      <Animated.View style={segment} pointerEvents={searching ? "none" : "auto"}>
+        <Segment tab={tab} onChange={onTab} />
+      </Animated.View>
+      <Animated.View style={[styles.morph, box]}>
+        {searching ? (
+          <TextInput
+            value={query}
+            onChangeText={onQuery}
+            autoFocus
+            placeholder={tab === "Saved" ? "search your saved posts" : "search your posts"}
+            placeholderTextColor={pin.muted}
+            keyboardAppearance="dark"
+            selectionColor="#EC5800"
+            returnKeyType="search"
+            style={styles.morphInput}
+          />
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={searching ? "Close search" : "Search your posts"}
+          hitSlop={6}
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => undefined);
+            onSearching(!searching);
+          }}
+          style={styles.morphButton}
+        >
+          <Icon icon={searching ? Cancel01Icon : Search01Icon} size={19} color={pin.text} strokeWidth={1.9} />
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }
@@ -369,13 +447,26 @@ const styles = StyleSheet.create({
   primaryText: { color: "#000000", fontSize: 16, fontFamily: "TitanOne", lineHeight: 21 },
   secondary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 44, paddingHorizontal: 20, borderRadius: 22, backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
   secondaryText: { color: pin.text, fontSize: 15, fontWeight: "700" },
-  segmentRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 6 },
+  segmentRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 6, minHeight: BOX + 6 },
   segment: { flexDirection: "row", padding: 3, borderRadius: 22, backgroundColor: "#121212", borderWidth: 1, borderColor: "#1F1F1F" },
   segmentItem: { height: 36, paddingHorizontal: 22, borderRadius: 18, justifyContent: "center" },
-  segmentOn: { backgroundColor: "#FFFFFF" },
+  segmentPill: { position: "absolute", top: 3, left: 0, height: 36, borderRadius: 18, backgroundColor: "#FFFFFF" },
+  morph: {
+    position: "absolute",
+    right: 16,
+    top: 6,
+    height: BOX,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    borderRadius: BOX / 2,
+    backgroundColor: "#121212",
+    borderWidth: 1,
+    borderColor: "#262626",
+    overflow: "hidden",
+  },
+  morphInput: { flex: 1, paddingLeft: 16, padding: 0, color: pin.text, fontSize: 16, fontFamily: "GoogleSansFlex" },
+  morphButton: { width: BOX - 2, height: BOX - 2, alignItems: "center", justifyContent: "center" },
   segmentText: { color: pin.text, fontSize: 15, fontFamily: "TitanOne", lineHeight: 20 },
-  searchToggle: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
-  searchToggleOn: { backgroundColor: "#FFFFFF", borderColor: "#FFFFFF" },
-  searchRow: { paddingHorizontal: 8, paddingTop: 10 },
   chips: { gap: 6, paddingHorizontal: 8, paddingVertical: 12 },
 });
