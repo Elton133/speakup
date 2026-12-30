@@ -86,8 +86,8 @@ export const TabPill = forwardRef<View, TabTriggerSlotProps & { kind: TabKind; l
                     icon={HutIcon}
                     size={23}
                     color={pin.text}
-                    strokeWidth={focused ? 1.8 : 1.6}
-                    filled={focused}
+                    // Filling the hut hides its door, so the active tab is a bolder line.
+                    strokeWidth={focused ? 2.4 : 1.6}
                   />
                 ) : kind === "search" ? (
                   <Icon

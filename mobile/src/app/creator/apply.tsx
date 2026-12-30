@@ -23,6 +23,7 @@ import { CRAFTS, CRAFT_LABEL, useApplyAsCreator, type Craft, type CreatorLink, t
 import { goBack } from "@/lib/navigation";
 import { EASE_OUT } from "@/theme/motion";
 import { pin } from "@/theme/pin";
+import { field } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 const TAGLINE_MAX = 80;
@@ -354,18 +355,7 @@ const styles = StyleSheet.create({
   craftName: { color: pin.text, fontSize: 16, fontWeight: "500" },
   craftHint: { color: pin.muted, fontSize: 13, marginTop: 2 },
   check: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: pin.hairline },
-  input: {
-    minHeight: 48,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 1.5,
-    borderColor: pin.hairline,
-    color: pin.text,
-    fontSize: 16,
-    fontFamily: "GoogleSansFlex",
-  },
+  input: { ...field },
   linkRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   addLink: {
     height: 44,

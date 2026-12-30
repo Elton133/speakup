@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/screen-state";
 import { useCreateForum, useForumCategories } from "@/api/forums";
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
+import { field, fieldBox, fieldInput, fieldMultiline } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 const NAME_MAX = 40;
@@ -265,19 +266,8 @@ const styles = StyleSheet.create({
   },
   label: { color: pin.text, fontSize: 17, fontWeight: "600" },
   count: { color: pin.muted, fontSize: 13 },
-  input: {
-    minHeight: 48,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 1.5,
-    borderColor: pin.hairline,
-    color: pin.text,
-    fontSize: 16,
-    fontFamily: "GoogleSansFlex",
-  },
-  multiline: { minHeight: 96, textAlignVertical: "top" },
+  input: { ...field },
+  multiline: { ...fieldMultiline },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   channelChip: {
     height: 36,
@@ -291,25 +281,8 @@ const styles = StyleSheet.create({
   },
   channelChipLabel: { color: pin.text, fontSize: 15, fontWeight: "500" },
   addRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  channelField: {
-    flex: 1,
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 1.5,
-    borderColor: pin.hairline,
-  },
-  channelInput: {
-    flex: 1,
-    color: pin.text,
-    fontSize: 16,
-    fontFamily: "GoogleSansFlex",
-    paddingVertical: 12,
-  },
+  channelField: { ...fieldBox, flex: 1 },
+  channelInput: { ...fieldInput },
   addButton: {
     width: 48,
     height: 48,

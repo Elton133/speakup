@@ -27,6 +27,11 @@ export const POST_CARDS: PostCard[] = [
 
 const byId = new Map(POST_CARDS.map((c) => [c.id, c]));
 
+/** A card by its id, if it still exists. */
+export function cardById(id: string | null | undefined) {
+  return id ? (byId.get(id) ?? null) : null;
+}
+
 /** A card picked at random: the default on the create screen. */
 export function randomCard() {
   return POST_CARDS[Math.floor(Math.random() * POST_CARDS.length)]!;

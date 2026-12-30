@@ -107,6 +107,14 @@ export type ApiPost = {
 export type PostPage = { posts: ApiPost[]; nextCursor: string | null };
 
 export type ApiProfile = ApiAuthor & {
+  /** Profile extras (Edit profile). */
+  pronouns?: string;
+  location?: string;
+  link?: string;
+  /** One emoji shown on the profile photo. */
+  vibe?: string;
+  /** The card behind the profile header (theme/cards.ts id). */
+  profileCard?: string | null;
   /** friends: people who follow each other with this person. */
   counts: { followers: number; following: number; posts: number; friends?: number };
   /** Forums they're in. */

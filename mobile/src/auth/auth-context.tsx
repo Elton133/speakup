@@ -46,6 +46,14 @@ export type Me = {
   ageGroup?: AgeGroup;
   /** Kids only: whether a grown-up has approved the account yet. */
   parentApproved?: boolean;
+  /** Profile extras (Edit profile). */
+  pronouns?: string;
+  location?: string;
+  link?: string;
+  /** One emoji shown on the profile photo. */
+  vibe?: string;
+  /** The card behind the profile header (theme/cards.ts id). */
+  profileCard?: string | null;
 };
 
 type AuthResponse = Tokens & { user: Me };

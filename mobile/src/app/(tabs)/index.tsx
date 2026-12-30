@@ -6,13 +6,11 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "re
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
-import { BrandMark } from "@/components/brand-mark";
 import { Icon } from "@/components/icon";
 import { UnionCircleIcon } from "@/components/custom-icons";
 import { GRID_EDGE, GRID_GAP, PinGrid } from "@/components/pin-grid";
 import { TodayLightCard } from "@/components/today-light-card";
 import { TodayQuestionCard } from "@/components/today-question-card";
-import { CaughtUp } from "@/components/caught-up";
 import { MomentsRow } from "@/components/moments-row";
 import { LiveRooms } from "@/components/live-rooms";
 import { CreatorsRail } from "@/components/creators-rail";
@@ -85,7 +83,6 @@ export default function TopicsScreen() {
             ? undefined
             : [<TodayLightCard key="light" width={column} />, <TodayQuestionCard key="question" width={column} />]
         }
-        footer={<CaughtUp onExplore={() => router.push("/search")} />}
         onMore={(post) => {
           setActionsFor(post.id);
           setActionsOpen(true);
@@ -98,10 +95,11 @@ export default function TopicsScreen() {
           if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage();
         }}
         header={
-          <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
-            <View style={styles.brand}>
-              <BrandMark size={34} />
-            </View>
+          <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+            {/* Same size and spacing as the Discover and Forooms titles. */}
+            <Text accessibilityRole="header" accessibilityLabel="Forooms" style={styles.title}>
+              forooms
+            </Text>
             <View style={styles.actions}>
               <Pressable accessibilityRole="button" accessibilityLabel="Chats" hitSlop={10} onPress={() => router.push("/rooms" as never)}>
                 <Icon icon={BubbleChatIcon} size={26} color={pin.text} strokeWidth={1.5} />
@@ -202,9 +200,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingBottom: 18,
+    paddingBottom: 12,
   },
-  brand: { flexDirection: "row", alignItems: "center", gap: 8 },
+  title: { color: pin.text, fontSize: 30, fontFamily: "TitanOne", lineHeight: 38 },
   refreshWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   refresh: {
     height: 44,

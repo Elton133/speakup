@@ -1,12 +1,10 @@
 import { trackPost } from "@/api/events";
 import {
   Bookmark02Icon,
-  ChartBarLineIcon,
   Comment01Icon,
   Delete02Icon,
   FavouriteIcon,
   Flag02Icon,
-  HelpCircleIcon,
   PencilEdit02Icon,
   Image01Icon,
   Message01Icon,
@@ -20,6 +18,7 @@ import {
   EyeClosedIcon,
   WhatsappIcon,
   InstagramIcon,
+  UserGroupIcon,
 } from "@hugeicons/core-free-icons";
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
@@ -40,6 +39,9 @@ import type { ApiAuthor, ApiPost } from "@/api/types";
 import { Clipboard } from "@/lib/optional-native";
 import { pin } from "@/theme/pin";
 import { CardBackdrop } from "@/components/card-backdrop";
+import { UnionCircleIcon } from "@/components/custom-icons";
+import { StartCircleSheet } from "@/components/start-circle-sheet";
+import { StartForoomSheet } from "@/components/start-foroom-sheet";
 import { cardFor } from "@/theme/cards";
 
 
@@ -421,35 +423,50 @@ export function ShareSheet({
 
 /* ----------------------------------------------------------- create ---- */
 
+/**
+ * Start creating: a post (the composer, where question and poll live too), a
+ * circle or a foroom. Circle and foroom open their own sheets once this one
+ * has slid away.
+ */
 const CREATE_OPTIONS = [
-  { label: "Post", icon: PencilEdit02Icon, format: "Thought" },
-  { label: "Question", icon: HelpCircleIcon, format: "Question" },
-  { label: "Poll", icon: ChartBarLineIcon, format: "Poll" },
+  { key: "post", label: "post", icon: PencilEdit02Icon },
+  { key: "circle", label: "circle", icon: UnionCircleIcon },
+  { key: "foroom", label: "foroom", icon: UserGroupIcon },
 ] as const;
 
 export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const [next, setNext] = useState<"circle" | "foroom" | null>(null);
   return (
-    <PinSheet visible={visible} onClose={onClose} title="Start creating now">
-      <View style={styles.createRow}>
-        {CREATE_OPTIONS.map((option) => (
-          <Pressable
-            key={option.label}
-            accessibilityRole="button"
-            accessibilityLabel={`Create a ${option.label.toLowerCase()}`}
-            onPress={() => {
-              onClose();
-              router.push({ pathname: "/create", params: { format: option.format } });
-            }}
-            style={({ pressed }) => [styles.createItem, pressed && { opacity: 0.75 }]}
-          >
-            <View style={styles.createTile}>
-              <Icon icon={option.icon} size={26} color={pin.text} strokeWidth={1.6} />
-            </View>
-            <Text style={styles.createLabel}>{option.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-    </PinSheet>
+    <>
+      <PinSheet visible={visible} onClose={onClose} title="start creating">
+        <View style={styles.createRow}>
+          {CREATE_OPTIONS.map((option) => (
+            <Pressable
+              key={option.key}
+              accessibilityRole="button"
+              accessibilityLabel={option.key === "post" ? "Write a post" : `Start a ${option.label}`}
+              onPress={() => {
+                onClose();
+                if (option.key === "post") {
+                  router.push({ pathname: "/create", params: { format: "Thought" } });
+                  return;
+                }
+                // Let this sheet finish sliding away before the next comes up.
+                setTimeout(() => setNext(option.key), 280);
+              }}
+              style={({ pressed }) => [styles.createItem, pressed && { opacity: 0.75 }]}
+            >
+              <View style={styles.createTile}>
+                <Icon icon={option.icon} size={26} color={pin.text} strokeWidth={1.6} />
+              </View>
+              <Text style={styles.createLabel}>{option.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </PinSheet>
+      <StartCircleSheet visible={next === "circle"} onClose={() => setNext(null)} />
+      <StartForoomSheet visible={next === "foroom"} onClose={() => setNext(null)} />
+    </>
   );
 }
 

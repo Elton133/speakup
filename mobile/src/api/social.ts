@@ -115,6 +115,9 @@ export type Circle = {
   unread: boolean;
   invitedBy?: ApiAuthor | null;
   members?: (ApiAuthor & { role: "owner" | "admin" | "member"; status: "invited" | "active" })[];
+  /** List only: a few people in it, and the latest message. */
+  faces?: ApiAuthor[];
+  last?: { authorId: string; authorName: string; preview: string; at: string } | null;
 };
 export type CircleMessage = { id: string; circleId: string; author: ApiAuthor; body: string; media?: MessageMedia | null; reactions?: MessageReaction[]; createdAt: string; held?: boolean };
 type CirclePage = { messages: CircleMessage[]; nextCursor: string | null };
@@ -288,5 +291,17 @@ export function useInviteToCircle(id: string) {
   return useMutation({
     mutationFn: (userIds: string[]) => api<{ invited: number }>(`/circles/${id}/invites`, { method: "POST", data: { userIds } }),
     onSuccess: () => client.invalidateQueries({ queryKey: sk.circle(id) }),
+  });
+}
+
+/** Join a public circle straight from search or its page. */
+export function useJoinPublicCircle(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ circle: Circle }>(`/circles/${id}/join`, { method: "POST" }),
+    onSuccess: (data) => {
+      client.setQueryData(sk.circle(id), data);
+      void client.invalidateQueries({ queryKey: sk.circles });
+    },
   });
 }

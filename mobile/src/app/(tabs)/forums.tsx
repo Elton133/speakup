@@ -24,6 +24,7 @@ import {
 } from "@/api/forums";
 import { formatCount } from "@/lib/format";
 import { pin } from "@/theme/pin";
+import { field } from "@/theme/field";
 
 /* --------------------------------------------------------------- parts ---- */
 
@@ -457,7 +458,7 @@ const styles = StyleSheet.create({
   mineBody: { padding: 12, gap: 6, minHeight: 112 },
   mineHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 },
   sortText: { color: pin.muted, fontSize: 14, fontWeight: "600" },
-  mineSearch: { marginHorizontal: 16, marginBottom: 10, height: 42, paddingHorizontal: 16, borderRadius: 21, backgroundColor: "#121212", color: pin.text, fontSize: 15, fontFamily: "GoogleSansFlex" },
+  mineSearch: { ...field, marginHorizontal: 16, marginBottom: 10 },
   pin: { fontSize: 14 },
   pinHint: { color: pin.muted, fontSize: 12, paddingHorizontal: 16, paddingTop: 8 },
   fabWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },

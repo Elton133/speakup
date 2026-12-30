@@ -1,7 +1,7 @@
 import { FollowModel } from "../../models/follow.ts";
 import { PostModel } from "../../models/post.ts";
 import { BlockModel } from "../../models/block.ts";
-import { UserModel, publicUser, type UserDoc } from "../../models/user.ts";
+import { UserModel, publicUser, type UserDoc, profileExtras } from "../../models/user.ts";
 import { ForumMemberModel, ForumModel } from "../../models/forum.ts";
 import { CircleMemberModel, CircleModel } from "../../models/circle.ts";
 import { trusted } from "mongoose";
@@ -95,6 +95,7 @@ export async function buildProfile(user: UserDoc, viewerId?: string): Promise<Pr
 
   return {
     ...publicUser(user),
+    ...profileExtras(user),
     counts: { followers, following, posts: postCount, friends },
     // Forooms they created come first.
     forums: forums

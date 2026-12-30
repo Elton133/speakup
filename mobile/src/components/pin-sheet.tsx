@@ -155,9 +155,9 @@ export function PinSheet({
 
   const top = (
     <View>
-      {grabber ? <View style={styles.grabber} /> : null}
+      {grabber ? <View style={[styles.grabber, round && { marginTop: 5 }]} /> : null}
       {header ? (
-        <View style={[styles.header, divider && styles.divider]}>
+        <View style={[styles.header, round && styles.headerRound, divider && styles.divider]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={onBack ? "Back" : "Close"}
@@ -293,6 +293,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 22,
   },
+  // IMG_9295: the round button's centre sits 36pt below the sheet's top edge.
+  headerRound: { minHeight: 52 },
   close: {
     // Above the title and the accessory layer.
     position: "absolute",
@@ -305,7 +307,7 @@ const styles = StyleSheet.create({
   },
   closeRound: {
     position: "absolute",
-    left: 22,
+    left: 23,
     width: 42,
     height: 42,
     borderRadius: 21,

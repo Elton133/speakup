@@ -15,6 +15,7 @@ import { initialsOf } from "@/lib/format";
 import { isDarkColor } from "@/theme/social";
 import { pin } from "@/theme/pin";
 import { goBack } from "@/lib/navigation";
+import { fieldBox, fieldInput } from "@/theme/field";
 
 type IconType = ComponentProps<typeof Icon>["icon"];
 
@@ -235,18 +236,8 @@ const styles = StyleSheet.create({
   },
   headerSide: { width: 56, justifyContent: "center" },
   headerTitle: { flex: 1, textAlign: "center", color: pin.text, fontSize: 19, fontFamily: "TitanOne", lineHeight: 25 },
-  search: {
-    height: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 1.5,
-    borderColor: pin.hairline,
-  },
-  searchInput: { flex: 1, color: pin.text, fontSize: 16, fontFamily: "GoogleSansFlex", padding: 0 },
+  search: { ...fieldBox },
+  searchInput: { ...fieldInput },
   chip: {
     height: 36,
     flexDirection: "row",

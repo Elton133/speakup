@@ -11,6 +11,7 @@ import { errorText, useToast } from "@/components/toast";
 import { useUpdateRoom, type Forum, type ForumChannel } from "@/api/forums";
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
+import { field, fieldMultiline } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 
@@ -162,7 +163,7 @@ const styles = StyleSheet.create({
   pinPrompt: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 18, backgroundColor: "#121212" },
   promptTitle: { color: pin.text, fontSize: 15, fontWeight: "800" },
   promptText: { color: pin.muted, fontSize: 13 },
-  pinInput: { minHeight: 140, padding: 16, borderRadius: 18, backgroundColor: "#141414", color: pin.text, fontSize: 16, lineHeight: 22, textAlignVertical: "top", fontFamily: "GoogleSansFlex" },
+  pinInput: { ...field, ...fieldMultiline, minHeight: 140 },
   publish: { height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   publishText: { color: "#FFFFFF", fontSize: 17, fontWeight: "800", lineHeight: 21 },
 });

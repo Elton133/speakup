@@ -12,6 +12,7 @@ import { CHANNEL_KIND_LABEL, useCreateBroadcastChannel, type CreateChannelInput 
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
 import { ChannelAvatar } from "./[id]";
+import { field, fieldBox, fieldInput, fieldMultiline } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 const NAME_MAX = 40;
@@ -157,7 +158,7 @@ export default function NewChannelScreen() {
 
         <View>
           <Label>Handle</Label>
-          <View style={[styles.input, styles.handleRow]}>
+          <View style={styles.handleRow}>
             <Text style={{ color: pin.muted, fontSize: 16 }}>@</Text>
             <TextInput
               value={handle ?? handleFrom(name)}
@@ -245,21 +246,10 @@ const styles = StyleSheet.create({
   label: { color: pin.text, fontSize: 17, fontWeight: "500" },
   count: { color: pin.muted, fontSize: 13 },
   explain: { color: pin.muted, fontSize: 15, lineHeight: 21 },
-  input: {
-    minHeight: 48,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 1.5,
-    borderColor: pin.hairline,
-    color: pin.text,
-    fontSize: 16,
-    fontFamily: "GoogleSansFlex",
-  },
-  handleRow: { flexDirection: "row", alignItems: "center", gap: 2, paddingVertical: 0 },
-  handleInput: { flex: 1, color: pin.text, fontSize: 16, fontFamily: "GoogleSansFlex", paddingVertical: 12 },
-  multiline: { minHeight: 96, textAlignVertical: "top" },
+  input: { ...field },
+  handleRow: { ...fieldBox, gap: 2 },
+  handleInput: { ...fieldInput },
+  multiline: { ...fieldMultiline },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   swatchRing: {
     width: 44,

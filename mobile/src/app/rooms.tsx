@@ -16,6 +16,7 @@ import { useSearch } from "@/api/search";
 import { relativeTime } from "@/lib/format";
 import { pin } from "@/theme/pin";
 import { usePullRefresh } from "@/hooks/use-pull-refresh";
+import { field, fieldBox, fieldInput } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
@@ -309,7 +310,7 @@ const styles = StyleSheet.create({
   badgeText: { color: "#FFFFFF", fontSize: 11, fontWeight: "700" },
   filters: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 12 },
   searchButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  searchInput: { flex: 1, height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: "#121212", color: pin.text, fontSize: 16, fontFamily: "GoogleSansFlex" },
+  searchInput: { ...field, flex: 1 },
   segment: { flex: 1, flexDirection: "row", height: 44, padding: 4, borderRadius: 22, backgroundColor: "#121212" },
   segmentItem: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 18 },
   segmentOn: { backgroundColor: "#262626" },
@@ -321,9 +322,9 @@ const styles = StyleSheet.create({
   time: { color: pin.muted, fontSize: 12 },
   preview: { color: pin.muted, fontSize: 14 },
   fab: { position: "absolute", right: 20, width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
-  toRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, height: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#262626" },
+  toRow: { ...fieldBox, marginHorizontal: 16, marginBottom: 6 },
   toLabel: { color: pin.text, fontSize: 16, fontWeight: "600" },
-  toInput: { flex: 1, color: pin.text, fontSize: 16, fontFamily: "GoogleSansFlex" },
+  toInput: { ...fieldInput },
   linkRow: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#262626" },
   linkIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#1A1A1A", alignItems: "center", justifyContent: "center" },
   linkText: { color: pin.text, fontSize: 16, fontWeight: "600" },

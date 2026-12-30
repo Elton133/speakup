@@ -1,7 +1,7 @@
 import { ArrowDown01Icon, ArrowLeft01Icon, ArrowTurnBackwardIcon, Cancel01Icon, GlobeIcon, ArrowUp02Icon, Camera01Icon, Clock01Icon, Copy01Icon, Image01Icon, LockIcon, Mic01Icon, MoreHorizontalIcon, Share03Icon, SmileIcon } from "@hugeicons/core-free-icons";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
-import { FORUM_BG } from "@/components/forum-art";
+import { cardFor } from "@/theme/cards";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
@@ -391,6 +391,7 @@ export function Chat({
   replyingTo,
   onCancelReply,
   onTyping,
+  backgroundSeed,
 }: {
   lines: ChatLine[];
   onSend: (body: string) => void;
@@ -425,6 +426,8 @@ export function Chat({
   onCancelReply?: () => void;
   /** Called as you type (for "… is typing"). */
   onTyping?: () => void;
+  /** Picks this chat's background card (e.g. the conversation's id), so each chat keeps its own. */
+  backgroundSeed?: string;
 }) {
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -748,7 +751,7 @@ export function Chat({
       <KeyboardAvoidingView behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={windowTop} style={{ flex: 1 }}>
         {/* The Forooms gradient, dimmed far down so bubbles stay easy to read. */}
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Image source={FORUM_BG} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+          <Image source={cardFor({ id: backgroundSeed ?? "chat" }).image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(11,11,10,0.86)" }]} />
         </View>
         {messages}

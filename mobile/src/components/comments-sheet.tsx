@@ -19,6 +19,7 @@ import { flattenPages, useCreatePost, useReplies } from "@/api/posts";
 import type { ApiPost } from "@/api/types";
 import { relativeTime } from "@/lib/format";
 import { pin } from "@/theme/pin";
+import { FIELD_FILL, fieldBox, fieldInput } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 
@@ -216,25 +217,7 @@ const styles = StyleSheet.create({
   },
   quickLabel: { color: pin.text, fontSize: 14, fontWeight: "500" },
   inputRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 },
-  plus: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderCurve: "continuous",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: pin.fill,
-  },
-  input: {
-    flex: 1,
-    height: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 16,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: pin.hairline,
-  },
-  inputText: { flex: 1, color: pin.text, fontSize: 16, fontFamily: "GoogleSansFlex", padding: 0 },
+  plus: { width: 50, height: 50, borderRadius: 18, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: FIELD_FILL },
+  input: { ...fieldBox, flex: 1 },
+  inputText: { ...fieldInput },
 });

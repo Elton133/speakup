@@ -1,12 +1,14 @@
-import { Notification01Icon,
-  Add01Icon,
-  ArrowRight01Icon,
+import {
+  Notification01Icon,
   Bookmark02Icon,
+  Cancel01Icon,
+  Search01Icon,
   GridViewIcon,
   PencilEdit02Icon,
   Settings01Icon,
   Share03Icon,
 } from "@hugeicons/core-free-icons";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -23,23 +25,22 @@ import { AppText as Text } from "@/components/app-text";
 import { CreateSheet } from "@/components/home-sheets";
 import { Icon } from "@/components/icon";
 import { PinGrid } from "@/components/pin-grid";
-import { PressableScale } from "@/components/pressable-scale";
-import { Chip, HeaderIcon, PinAvatar, SearchField } from "@/components/pin-ui";
+import { Chip, PinAvatar, SearchField } from "@/components/pin-ui";
 import { EmptyState, ListState } from "@/components/screen-state";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { useAuth } from "@/auth/auth-context";
 import { shareProfile } from "@/lib/share-profile";
 import { flattenPages, useAuthorPosts, useSavedPosts } from "@/api/posts";
 import type { PostKind } from "@/api/types";
-import { EASE_OUT, motionDuration } from "@/theme/motion";
 import { pin } from "@/theme/pin";
+import { cardById, cardFor } from "@/theme/cards";
 import { usePullRefresh } from "@/hooks/use-pull-refresh";
 import { SpacesStrip } from "@/components/spaces-strip";
 import { useMyProfile } from "@/api/users";
 
 type IconType = ComponentProps<typeof Icon>["icon"];
 
-const TABS = ["Saved", "Posts"] as const;
+const TABS = ["Posts", "Saved"] as const;
 type Tab = (typeof TABS)[number];
 
 const FILTERS: { label: string; kind: PostKind }[] = [
@@ -51,7 +52,8 @@ const FILTERS: { label: string; kind: PostKind }[] = [
 export default function SavedScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const [tab, setTab] = useState<Tab>("Saved");
+  const [tab, setTab] = useState<Tab>("Posts");
+  const [searching, setSearching] = useState(false);
   const [filter, setFilter] = useState<PostKind | null>(null);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
@@ -74,104 +76,110 @@ export default function SavedScreen() {
     );
   }, [tab, saved.data, mine.data, filter, query]);
 
+  const card = cardById(user?.profileCard) ?? cardFor({ id: user?.id ?? "me" });
+  const counts = myProfile.data?.counts;
+  // Filter chips only for the kinds of post that are actually here.
+  const present = new Set((tab === "Saved" ? (saved.data ?? []) : flattenPages(mine.data)).map((p) => p.kind));
+  const filters = FILTERS.filter((f) => present.has(f.kind));
+  const openProfile = () => user && router.push({ pathname: "/member/[id]", params: { id: user.id } });
+
   const header = (
-    <View style={{ paddingTop: insets.top + 12 }}>
-      {/* Identity row */}
-      <View style={styles.identity}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="View profile"
-          onPress={() => user && router.push({ pathname: "/member/[id]", params: { id: user.id } })}
-          style={styles.identityMain}
-        >
-          <PinAvatar
-            name={user?.displayName ?? ""}
-            color={user?.avatarColor ?? "#2F7A1F"}
-            url={user?.avatarUrl}
-            size={46}
-          />
-          <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={styles.name}>
-              {user?.displayName}
-            </Text>
-            <Text style={styles.viewProfile}>View profile</Text>
-          </View>
+    <View style={{ paddingTop: insets.top + 8 }}>
+      {/* Your card, with activity and settings on it */}
+      <View style={styles.banner}>
+        <Image source={card.image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+        <View style={styles.bannerActions}>
+          <GlassIcon icon={Notification01Icon} label="Activity" onPress={() => router.push("/notifications")} />
+          <GlassIcon icon={Settings01Icon} label="Settings" onPress={() => router.push("/settings")} />
+        </View>
+      </View>
+
+      {/* Who you are */}
+      <View style={styles.hero}>
+        <Pressable accessibilityRole="button" accessibilityLabel="View your profile" onPress={openProfile} style={styles.avatarRing}>
+          <PinAvatar name={user?.displayName ?? ""} color={user?.avatarColor ?? "#2F7A1F"} url={user?.avatarUrl} size={84} />
+          {user?.vibe ? (
+            <View style={styles.vibe}>
+              <Text maxFontSizeMultiplier={1} style={{ fontSize: 16 }}>
+                {user.vibe}
+              </Text>
+            </View>
+          ) : null}
         </Pressable>
-        <View style={styles.identityActions}>
-          <HeaderIcon
-            icon={Share03Icon}
-            label="Share profile"
+        <Text numberOfLines={1} style={styles.name}>
+          {user?.displayName}
+        </Text>
+        <Text numberOfLines={1} style={styles.handle}>
+          @{user?.handle}
+          {user?.pronouns ? `  ·  ${user.pronouns}` : ""}
+        </Text>
+
+        <View style={styles.stats}>
+          <Stat value={counts?.posts} label="posts" onPress={openProfile} />
+          <View style={styles.statRule} />
+          <Stat value={counts?.followers} label="followers" onPress={() => router.push({ pathname: "/connections", params: { tab: "followers" } } as never)} />
+          <View style={styles.statRule} />
+          <Stat value={counts?.following} label="following" onPress={() => router.push({ pathname: "/connections", params: { tab: "following" } } as never)} />
+        </View>
+
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/edit-profile")} style={({ pressed }) => [styles.primary, pressed && { opacity: 0.85 }]}>
+            <Text style={styles.primaryText}>edit profile</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Share profile"
             onPress={() => user && shareProfile(user.handle)}
-          />
-          <HeaderIcon icon={Notification01Icon} label="Activity" onPress={() => router.push("/notifications")} />
-          <HeaderIcon
-            icon={Settings01Icon}
-            label="Settings"
-            onPress={() => router.push("/settings")}
-          />
+            style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.8 }]}
+          >
+            <Icon icon={Share03Icon} size={18} color={pin.text} strokeWidth={1.9} />
+            <Text style={styles.secondaryText}>share</Text>
+          </Pressable>
         </View>
       </View>
 
       {/* Your forooms and circles */}
-      <View style={{ paddingTop: 4, paddingBottom: 14 }}>
+      <View style={{ paddingTop: 6, paddingBottom: 10 }}>
         <SpacesStrip profile={myProfile.data} isMe title="your forooms & circles" />
       </View>
 
-      {/* Tabs */}
-      <Tabs tab={tab} onChange={setTab} />
-
-      {/* Search + create */}
-      <View style={styles.searchRow}>
-        <SearchField
-          value={query}
-          onChangeText={setQuery}
-          placeholder={tab === "Saved" ? "Search your saved posts" : "Search your posts"}
-          style={{ flex: 1 }}
-        />
+      {/* Posts | Saved, with search one tap away */}
+      <View style={styles.segmentRow}>
+        <Segment tab={tab} onChange={setTab} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Create"
+          accessibilityLabel={searching ? "Close search" : "Search"}
           hitSlop={8}
-          onPress={() => setCreating(true)}
-          style={{ paddingHorizontal: 8 }}
+          onPress={() => {
+            if (searching) setQuery("");
+            setSearching((v) => !v);
+          }}
+          style={[styles.searchToggle, searching && styles.searchToggleOn]}
         >
-          <Icon icon={Add01Icon} size={28} color={pin.text} strokeWidth={1.5} />
+          <Icon icon={searching ? Cancel01Icon : Search01Icon} size={19} color={searching ? "#000000" : pin.text} strokeWidth={1.9} />
         </Pressable>
       </View>
-
-      {/* Filters */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-      >
-        <SpringChip icon={GridViewIcon} active={filter === null} onPress={() => setFilter(null)} />
-        {FILTERS.map((f) => (
-          <SpringChip
-            key={f.kind}
-            label={f.label}
-            active={filter === f.kind}
-            onPress={() => setFilter(filter === f.kind ? null : f.kind)}
+      {searching ? (
+        <View style={styles.searchRow}>
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder={tab === "Saved" ? "search your saved posts" : "search your posts"}
+            style={{ flex: 1 }}
           />
-        ))}
-      </ScrollView>
+        </View>
+      ) : null}
 
-      {/* Today on forooms: the day's prompt, one tap from your profile */}
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel="Today on forooms"
-        onPress={() => router.push("/today-light")}
-        style={styles.lightCard}
-      >
-        <View style={styles.lightThumb}>
-          <View style={styles.lightDot} />
-        </View>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={styles.lightTitle}>Today on forooms</Text>
-          <Text style={styles.lightSub}>One question to think about today</Text>
-        </View>
-        <Icon icon={ArrowRight01Icon} size={22} color={pin.text} strokeWidth={1.6} />
-      </PressableScale>
+      {filters.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          <SpringChip icon={GridViewIcon} active={filter === null} onPress={() => setFilter(null)} />
+          {filters.map((f) => (
+            <SpringChip key={f.kind} label={f.label} active={filter === f.kind} onPress={() => setFilter(filter === f.kind ? null : f.kind)} />
+          ))}
+        </ScrollView>
+      ) : (
+        <View style={{ height: 12 }} />
+      )}
     </View>
   );
 
@@ -243,56 +251,44 @@ function useReplay(key: string) {
   return hold;
 }
 
-/** Saved | Posts, with an underline that slides to the chosen tab. */
-function Tabs({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
-  const reduced = useReducedMotion();
-  const [frames, setFrames] = useState<Partial<Record<Tab, { x: number; width: number }>>>({});
-  const x = useSharedValue(0);
-  const width = useSharedValue(0);
-  const placed = useRef(false);
-
-  useEffect(() => {
-    const frame = frames[tab];
-    if (!frame) return;
-    if (!placed.current || reduced) {
-      placed.current = true;
-      x.set(frame.x);
-      width.set(frame.width);
-      return;
-    }
-    const config = { duration: motionDuration.travel, easing: EASE_OUT };
-    x.set(withTiming(frame.x, config));
-    width.set(withTiming(frame.width, config));
-  }, [tab, frames, reduced, x, width]);
-
-  const underline = useAnimatedStyle(() => ({
-    width: width.get(),
-    transform: [{ translateX: x.get() }],
-  }));
-
+/** Posts | Saved as a pill switch. */
+function Segment({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
   return (
-    <View style={styles.tabs} accessibilityRole="tablist">
-      {TABS.map((item) => (
-        <Pressable
-          key={item}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: item === tab }}
-          onPress={() => onChange(item)}
-          onLayout={(event) => {
-            const { x: left, width: w } = event.nativeEvent.layout;
-            setFrames((current) =>
-              current[item]?.x === left && current[item]?.width === w
-                ? current
-                : { ...current, [item]: { x: left, width: w } },
-            );
-          }}
-          style={styles.tab}
-        >
-          <Text style={styles.tabLabel}>{item}</Text>
-        </Pressable>
-      ))}
-      <Animated.View pointerEvents="none" style={[styles.underline, underline]} />
+    <View style={styles.segment} accessibilityRole="tablist">
+      {TABS.map((item) => {
+        const on = item === tab;
+        return (
+          <Pressable
+            key={item}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(item)}
+            style={[styles.segmentItem, on && styles.segmentOn]}
+          >
+            <Text style={[styles.segmentText, on && { color: "#000000" }]}>{item.toLowerCase()}</Text>
+          </Pressable>
+        );
+      })}
     </View>
+  );
+}
+
+/** A count under your name; tap for the list behind it. */
+function Stat({ value, label, onPress }: { value: number | undefined; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${value ?? 0} ${label}`} onPress={onPress} style={styles.stat}>
+      <Text style={styles.statValue}>{value ?? "–"}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** A round see-through button sitting on the banner. */
+function GlassIcon({ icon, label, onPress }: { icon: IconType; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={onPress} style={({ pressed }) => [styles.glass, pressed && { opacity: 0.75 }]}>
+      <Icon icon={icon} size={20} color="#FFFFFF" strokeWidth={1.8} />
+    </Pressable>
   );
 }
 
@@ -343,58 +339,43 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: pin.fill,
   },
-  identity: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingBottom: 22,
-  },
-  identityMain: { flex: 1, flexDirection: "row", alignItems: "center", gap: 14 },
-  identityActions: { flexDirection: "row", alignItems: "center", gap: 26, paddingLeft: 12 },
-  name: { color: pin.text, fontSize: 22, fontWeight: "500", letterSpacing: -0.4 },
-  viewProfile: { color: pin.text, fontSize: 15, fontWeight: "600", marginTop: 2 },
-  tabs: { flexDirection: "row", justifyContent: "center", gap: 28, marginBottom: 16 },
-  tab: { alignItems: "center", paddingBottom: 9 },
-  tabLabel: { color: pin.text, fontSize: 17, fontWeight: "500" },
-  underline: {
+  banner: { height: 120, marginHorizontal: 16, borderRadius: 26, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#121212" },
+  bannerActions: { position: "absolute", top: 10, right: 10, flexDirection: "row", gap: 8 },
+  glass: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.4)" },
+  hero: { alignItems: "center", marginTop: -46, paddingHorizontal: 16, gap: 2 },
+  avatarRing: { padding: 4, borderRadius: 46, backgroundColor: pin.bg },
+  vibe: {
     position: "absolute",
-    left: 0,
-    bottom: 0,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: pin.text,
-  },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8 },
-  chips: { gap: 6, paddingHorizontal: 8, paddingVertical: 12 },
-  lightCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    marginHorizontal: 16,
-    marginTop: 18,
-    marginBottom: 16,
-    padding: 12,
-    paddingRight: 16,
-    borderRadius: 26,
-    borderCurve: "continuous",
-    backgroundColor: pin.fill,
-  },
-  lightThumb: {
-    width: 60,
-    height: 60,
-    borderRadius: 14,
-    borderCurve: "continuous",
+    right: -2,
+    bottom: 2,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#17120E",
+    backgroundColor: "#121212",
+    borderWidth: 3,
+    borderColor: pin.bg,
   },
-  lightDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: "#FF8A4C",
-    boxShadow: "0 0 14px #EC5800",
-  },
-  lightTitle: { color: pin.text, fontSize: 17, fontWeight: "500" },
-  lightSub: { color: pin.muted, fontSize: 14 },
+  name: { color: pin.text, fontSize: 24, fontFamily: "TitanOne", lineHeight: 30, marginTop: 6 },
+  handle: { color: pin.muted, fontSize: 14 },
+  stats: { flexDirection: "row", alignItems: "center", marginTop: 14 },
+  stat: { alignItems: "center", paddingHorizontal: 18 },
+  statValue: { color: pin.text, fontSize: 18, fontWeight: "800" },
+  statLabel: { color: pin.muted, fontSize: 12, marginTop: 1 },
+  statRule: { width: 1, height: 26, backgroundColor: "#262626" },
+  actions: { flexDirection: "row", gap: 10, marginTop: 16, alignSelf: "stretch" },
+  primary: { flex: 1, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
+  primaryText: { color: "#000000", fontSize: 16, fontFamily: "TitanOne", lineHeight: 21 },
+  secondary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 44, paddingHorizontal: 20, borderRadius: 22, backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
+  secondaryText: { color: pin.text, fontSize: 15, fontWeight: "700" },
+  segmentRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingTop: 6 },
+  segment: { flexDirection: "row", padding: 3, borderRadius: 22, backgroundColor: "#121212", borderWidth: 1, borderColor: "#1F1F1F" },
+  segmentItem: { height: 36, paddingHorizontal: 22, borderRadius: 18, justifyContent: "center" },
+  segmentOn: { backgroundColor: "#FFFFFF" },
+  segmentText: { color: pin.text, fontSize: 15, fontFamily: "TitanOne", lineHeight: 20 },
+  searchToggle: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
+  searchToggleOn: { backgroundColor: "#FFFFFF", borderColor: "#FFFFFF" },
+  searchRow: { paddingHorizontal: 8, paddingTop: 10 },
+  chips: { gap: 6, paddingHorizontal: 8, paddingVertical: 12 },
 });

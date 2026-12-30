@@ -35,7 +35,7 @@ import { InviteSheet } from "@/components/invite-sheet";
 import { HostRoomSheet } from "@/components/host-room-sheet";
 import { ModeratorsSheet } from "@/components/moderators-sheet";
 import { PhotoEditButton, usePhotoChange } from "@/components/photo-edit";
-import { FORUM_BG } from "@/components/forum-art";
+import { cardFor } from "@/theme/cards";
 
 const ORANGE = "#EC5800";
 const COVER = 180;
@@ -143,7 +143,7 @@ export default function ForumScreen() {
         {/* Cover */}
         {/* The forum's cover, or the Forooms gradient. No shade over it. */}
         <View style={{ height: COVER + insets.top, backgroundColor: "#111", overflow: "hidden" }}>
-          <Image source={f.coverUrl ? { uri: f.coverUrl } : FORUM_BG} alt="" contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
+          <Image source={f.coverUrl ? { uri: f.coverUrl } : cardFor({ id: f.id }).image} alt="" contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
           {moderates ? (
             <PhotoEditButton
               label={f.coverUrl ? "Change cover photo" : "Add cover photo"}
@@ -166,7 +166,7 @@ export default function ForumScreen() {
         <View style={styles.intro}>
           <View style={styles.avatarWrap}>
             <View style={styles.avatar}>
-              <Image source={f.avatarUrl ? { uri: f.avatarUrl } : FORUM_BG} alt="" contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
+              <Image source={f.avatarUrl ? { uri: f.avatarUrl } : cardFor({ id: f.name }).image} alt="" contentFit="cover" transition={200} style={StyleSheet.absoluteFill} />
               {f.avatarUrl ? null : <Text style={styles.avatarLetter}>{f.name.trim().charAt(0).toLowerCase()}</Text>}
             </View>
             {moderates ? (

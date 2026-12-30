@@ -1,4 +1,4 @@
-import type { GlobeIcon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, type GlobeIcon } from "@hugeicons/core-free-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
@@ -17,17 +17,20 @@ export function ChoiceRow({
   detail,
   selected,
   onPress,
+  chevron = false,
 }: {
   icon: typeof GlobeIcon;
   title: string;
   detail: string;
   selected: boolean;
   onPress: () => void;
+  /** A row that opens a step (the current choice, tap to change). */
+  chevron?: boolean;
 }) {
   return (
     <Pressable
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
+      accessibilityRole={chevron ? "button" : "radio"}
+      accessibilityState={chevron ? undefined : { checked: selected }}
       accessibilityLabel={`${title}, ${detail}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, selected && styles.rowOn, pressed && { opacity: 0.8 }]}
@@ -37,8 +40,11 @@ export function ChoiceRow({
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.title}>{title}</Text>
-        <Text style={styles.detail}>{detail}</Text>
+        <Text numberOfLines={1} style={styles.detail}>
+          {detail}
+        </Text>
       </View>
+      {chevron ? <Icon icon={ArrowRight01Icon} size={20} color={pin.muted} strokeWidth={1.8} /> : null}
     </Pressable>
   );
 }

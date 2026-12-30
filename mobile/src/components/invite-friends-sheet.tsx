@@ -10,6 +10,7 @@ import { errorText, useToast } from "@/components/toast";
 import { useCircleEligible, useInviteToCircle, type Circle } from "@/api/social";
 import { api } from "@/lib/api-client";
 import { pin } from "@/theme/pin";
+import { fieldBox, fieldInput } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 
@@ -146,8 +147,8 @@ function FriendsInviteSheet({
 }
 
 const styles = StyleSheet.create({
-  search: { flexDirection: "row", alignItems: "center", gap: 10, height: 46, marginHorizontal: 20, marginBottom: 10, paddingHorizontal: 14, borderRadius: 23, backgroundColor: "#141414" },
-  searchInput: { flex: 1, color: pin.text, fontSize: 16, fontFamily: "GoogleSansFlex" },
+  search: { ...fieldBox, marginHorizontal: 20, marginBottom: 10 },
+  searchInput: { ...fieldInput },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
   name: { color: pin.text, fontSize: 16, fontWeight: "700" },
   handle: { color: pin.muted, fontSize: 14 },

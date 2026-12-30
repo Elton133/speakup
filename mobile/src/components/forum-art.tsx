@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { cardFor } from "@/theme/cards";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 
@@ -23,7 +24,7 @@ export function ForumMark({
 }) {
   return (
     <View style={[styles.mark, { width: size, height: size, borderRadius: size * 0.3 }, style]}>
-      <Image source={avatarUrl ? { uri: avatarUrl } : FORUM_BG} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+      <Image source={avatarUrl ? { uri: avatarUrl } : cardFor({ id: name }).image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
       {avatarUrl ? null : (
         <Text maxFontSizeMultiplier={1} style={[styles.initial, { fontSize: size * 0.5, lineHeight: size * 0.62 }]}>
           {name.trim().charAt(0).toLowerCase()}
