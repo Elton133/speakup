@@ -66,7 +66,9 @@ import {
   useToggleLike,
   useToggleSave,
 } from "@/api/posts";
-import type { ApiPost } from "@/api/types";
+import type { ApiMedia, ApiPost } from "@/api/types";
+import { MediaViewer } from "@/components/media-viewer";
+import { VoiceBubble } from "@/components/chat-media";
 import { useHiddenPosts } from "@/api/feedback";
 import { formatCount, relativeTime } from "@/lib/format";
 import { pin } from "@/theme/pin";
@@ -492,6 +494,21 @@ function LyricHero({ post, width }: { post: ApiPost; width: number }) {
 }
 
 /** Edge to edge, rounded at the bottom like the reference. */
+/** The post's photos and videos; a tap opens them full screen. */
+function HeroMedia({ media, width }: { media: ApiMedia[]; width: number }) {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <>
+      <MediaPager media={media} width={width} radius={28} onOpen={setOpen} />
+      <MediaViewer
+        items={media.map((m) => ({ kind: m.kind === "video" ? "video" : "photo", url: m.url, posterUrl: m.posterUrl, alt: m.alt }))}
+        index={open}
+        onClose={() => setOpen(null)}
+      />
+    </>
+  );
+}
+
 function Hero({ post, width }: { post: ApiPost; width: number }) {
   if (hasShowcase(post)) {
     if (post.format === "track") return <TrackPlayer post={post} width={width} />;
@@ -499,7 +516,7 @@ function Hero({ post, width }: { post: ApiPost; width: number }) {
     if (post.format === "lyric") return <LyricHero post={post} width={width} />;
   }
   const media = visualMedia(post);
-  if (media.length) return <MediaPager media={media} width={width} radius={28} />;
+  if (media.length) return <HeroMedia media={media} width={width} />;
   const slides = slidesOf(post);
   if (slides.length === 1) return <HeroSlide post={post} text={post.body} width={width} first />;
   // A series of cards swipes here too, at full width.
@@ -587,6 +604,7 @@ export default function PostScreen() {
   const saved = Boolean(p.viewer?.saved);
   const firstReply = flattenPages(replies.data)[0];
   const showcase = hasShowcase(p);
+  const voiceNote = p.media.find((m) => m.kind === "voice");
   const hasMedia = visualMedia(p).length > 0 || (showcase && p.format !== "lyric");
   // A photo post's text is its title; a text post's title is its topic or kind.
   const title =
@@ -732,6 +750,11 @@ export default function PostScreen() {
           ) : null}
 
           {p.poll ? <PollView post={p} /> : null}
+          {voiceNote ? (
+            <View style={styles.voiceNote}>
+              <VoiceBubble media={{ kind: "voice", url: voiceNote.url, width: null, height: null, durationMs: voiceNote.durationMs }} mine={false} />
+            </View>
+          ) : null}
 
           <Pressable accessibilityRole="button" onPress={() => setCommenting(true)}>
             {firstReply ? (
@@ -787,6 +810,7 @@ export default function PostScreen() {
 }
 
 const styles = StyleSheet.create({
+  voiceNote: { alignSelf: "flex-start", minWidth: 240, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22, borderCurve: "continuous", backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
   tile: {
     minHeight: 420,
     padding: 28,

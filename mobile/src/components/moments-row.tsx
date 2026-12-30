@@ -1,9 +1,8 @@
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from "react-native-reanimated";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { AppText as Text } from "@/components/app-text";
 import { PinAvatar } from "@/components/pin-ui";
 import { useFollowingRecent, type RecentPerson } from "@/api/users";
@@ -11,12 +10,9 @@ import { useAuth } from "@/auth/auth-context";
 import { cardById, cardFor } from "@/theme/cards";
 import { pin } from "@/theme/pin";
 
-const ORANGE = "#EC5800";
 /** Tall rounded ovals, after the third design in new1.png. */
 const W = 80;
 const H = 108;
-const RING = 2.5;
-const GAP = 3;
 const FACE = 34;
 
 /* ------------------------------------------------------------- seen ---- */
@@ -31,35 +27,6 @@ function useSeen() {
     setSeen(new Set(seenThisSession));
   };
   return [seen, mark] as const;
-}
-
-/* ------------------------------------------------------------- ring ---- */
-
-/** The oval's outline: a warm gradient until opened, then a quiet gray. */
-function OvalRing({ seen }: { seen: boolean }) {
-  const id = `oval${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  return (
-    <Svg width={W} height={H} style={StyleSheet.absoluteFill}>
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#FFB36B" />
-          <Stop offset="0.5" stopColor={ORANGE} />
-          <Stop offset="1" stopColor="#D9485F" />
-        </LinearGradient>
-      </Defs>
-      <Rect
-        x={RING / 2}
-        y={RING / 2}
-        width={W - RING}
-        height={H - RING}
-        rx={(W - RING) / 2}
-        ry={(W - RING) / 2}
-        stroke={seen ? "#333333" : `url(#${id})`}
-        strokeWidth={RING}
-        fill="none"
-      />
-    </Svg>
-  );
 }
 
 /* ------------------------------------------------------------- oval ---- */
@@ -111,8 +78,8 @@ function Oval({
       style={styles.item}
     >
       <Animated.View style={[styles.oval, style]}>
-        <OvalRing seen={seen} />
-        <View style={styles.inner}>{children}</View>
+        {/* No ring, as in the reference: the picture fills the oval. Opened ones dim a little. */}
+        <View style={[styles.inner, seen && { opacity: 0.55 }]}>{children}</View>
         {face ? <View style={styles.face}>{face}</View> : null}
       </Animated.View>
       <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.label, seen && { color: pin.muted }]}>
@@ -215,15 +182,9 @@ const styles = StyleSheet.create({
   row: { gap: 10, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 14 },
   item: { width: W, alignItems: "center", gap: 8 },
   oval: { width: W, height: H, alignItems: "center", justifyContent: "center" },
-  inner: {
-    width: W - (RING + GAP) * 2,
-    height: H - (RING + GAP) * 2,
-    borderRadius: (W - (RING + GAP) * 2) / 2,
-    overflow: "hidden",
-    backgroundColor: "#121212",
-  },
+  inner: { width: W, height: H, borderRadius: W / 2, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#121212" },
   // Inside the oval, at its bottom, as in the reference.
-  face: { position: "absolute", bottom: RING + GAP + 6, padding: 2, borderRadius: FACE / 2 + 2, backgroundColor: "#FFFFFF" },
+  face: { position: "absolute", bottom: 8, padding: 2, borderRadius: FACE / 2 + 2, backgroundColor: "#FFFFFF" },
   wash: { backgroundColor: "rgba(0,0,0,0.28)" },
   question: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
   questionMark: { color: "#FFFFFF", fontSize: 30, fontFamily: "TitanOne", lineHeight: 34 },

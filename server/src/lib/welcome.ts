@@ -9,6 +9,9 @@ export { TEAM_EMAIL };
 const OFFICIAL_BIO = "the official forooms account ✨ news, today's questions and the best conversations on forooms. a speakup product. say hi any time.";
 const SITE = env.WEB_URL.includes("localhost") ? "https://www.forooms.co" : env.WEB_URL.replace(/\/$/, "");
 
+/** Forooms is a grown-up account: an adult year keeps it out of the age question and the youth rules. */
+const OFFICIAL_BIRTH_YEAR = 1990;
+
 /** How the official account presents itself. Filled in when empty; edits made in the app are kept. */
 const OFFICIAL_PROFILE = {
   displayName: "Forooms",
@@ -36,6 +39,16 @@ export async function teamAccount() {
       existing.isDiscoverable = true;
       changed = true;
     }
+    // An adult account that has done the first-run steps, so signing in as it
+    // goes straight to Home (no age question, no onboarding).
+    if (!existing.birthYear) {
+      existing.birthYear = OFFICIAL_BIRTH_YEAR;
+      changed = true;
+    }
+    if (!existing.onboardedAt) {
+      existing.onboardedAt = new Date();
+      changed = true;
+    }
     if (!existing.bio || existing.bio === "The team behind Forooms. Reply any time.") {
       existing.bio = OFFICIAL_BIO;
       changed = true;
@@ -53,6 +66,7 @@ export async function teamAccount() {
     handle: "forooms",
     handleDisplay: "forooms",
     ...OFFICIAL_PROFILE,
+    birthYear: OFFICIAL_BIRTH_YEAR,
     email: TEAM_EMAIL,
     isDiscoverable: true,
     onboardedAt: new Date(),

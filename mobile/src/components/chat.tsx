@@ -12,6 +12,7 @@ import { Icon } from "@/components/icon";
 import { PinAvatar } from "@/components/pin-ui";
 import type { ApiAuthor } from "@/api/types";
 import { TAPBACKS, type MessageMedia, type MessageReaction } from "@/api/social";
+import { MediaViewer } from "@/components/media-viewer";
 import { PhotoBubble, RecordingBar, VideoBubble, VoiceBubble, usePhotoSender, useVoiceRecorder } from "@/components/chat-media";
 import { Sticker, StickerSheet } from "@/components/stickers";
 import { DRAWER_FILL, StageDrawer } from "@/components/stage-drawer";
@@ -450,6 +451,8 @@ export function Chat({
   const bottomPad = stage && keyboard ? 10 : Math.max(insets.bottom, 10);
   const [pressed, setPressed] = useState<{ line: ChatLine; y: number } | null>(null);
   const [stickers, setStickers] = useState(false);
+  // A chat photo opened full screen.
+  const [viewing, setViewing] = useState<string | null>(null);
   const frameRef = useRef<View>(null);
   const [windowTop, setWindowTop] = useState(0);
   const measureTop = () => frameRef.current?.measureInWindow((_x, y) => setWindowTop(Math.max(0, Math.round(y))));
@@ -534,6 +537,7 @@ export function Chat({
                   <Pressable
                     accessibilityHint={onReply ? "Long press to react, reply or copy" : "Long press to react or copy"}
                     delayLongPress={280}
+                    onPress={item.media?.kind === "photo" && item.media.url ? () => setViewing(item.media?.url ?? null) : undefined}
                     onLongPress={(e) => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
                       setPressed({ line: item, y: e.nativeEvent.pageY });
@@ -758,6 +762,7 @@ export function Chat({
         {composer}
         {overlays}
       </KeyboardAvoidingView>
+      <MediaViewer items={viewing ? [{ kind: "photo", url: viewing }] : []} index={viewing ? 0 : null} onClose={() => setViewing(null)} />
     </View>
   );
 }

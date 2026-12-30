@@ -5,11 +5,13 @@ import {
   AudioWaveformIcon,
   BookOpen01Icon,
   BubbleChatQuestionIcon,
+  Camera01Icon,
   Cancel01Icon,
   Comment01Icon,
   GlobeIcon,
   HashtagIcon,
   Image01Icon,
+  PlayIcon,
   UserGroupIcon,
 } from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
@@ -20,6 +22,7 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -52,8 +55,9 @@ import { ListSheet, OptionSheet, type SheetOption } from "@/components/option-sh
 import { errorText, useToast } from "@/components/toast";
 import { useAuth } from "@/auth/auth-context";
 import { useCreatePost } from "@/api/posts";
-import { uploadFile } from "@/api/media";
-import type { PostKind, ReplyAudience } from "@/api/types";
+import { uploadPostMedia, type LocalMedia } from "@/api/media";
+import { useVoiceRecorder } from "@/components/chat-media";
+import type { PostKind, PostMediaInput, ReplyAudience } from "@/api/types";
 import { TOPICS, type Topic } from "@/data/topics";
 import { CSS_EASE_OUT, EASE_OUT } from "@/theme/motion";
 import { pin } from "@/theme/pin";
@@ -64,6 +68,16 @@ import { goBack } from "@/lib/navigation";
 const ORANGE = "#EC5800";
 const DANGER = "#FF5C70";
 const MAX_LENGTH = 1200;
+/** Photos and videos in one post (more than four makes it a gallery). */
+const MAX_MEDIA = 10;
+/** The server's Stream uploads stop at ten minutes. */
+const VIDEO_MAX_S = 600;
+const VIDEO_MAX_BYTES = 200 * 1024 * 1024;
+
+const clockOf = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
 /** A line holding only this splits a text post into swipeable cards. */
 const CARD_BREAK = "\n---\n";
 
@@ -171,12 +185,14 @@ export default function CreateScreen() {
     formats.find((f) => f === params.format) ?? "Thought",
   );
   const [anonymous, setAnonymous] = useState(false);
-  const [photo, setPhoto] = useState<string | null>(null);
-  // Size and type of the chosen photo, sent with the upload and the post.
-  const [photoMeta, setPhotoMeta] = useState<{ width: number; height: number; mimeType: string | null } | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [recording, setRecording] = useState(false);
-  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  // Photos and videos, in the order they'll show. Uploaded when posting.
+  const [attachments, setAttachments] = useState<LocalMedia[]>([]);
+  // 0…1 while the files go up; null otherwise.
+  const [progress, setProgress] = useState<number | null>(null);
+  const uploading = progress !== null;
+  const voice = useVoiceRecorder();
+  // A finished voice note, already uploaded.
+  const [voiceNote, setVoiceNote] = useState<{ url: string; durationMs: number } | null>(null);
   const [showScriptures, setShowScriptures] = useState(false);
   const [showAudience, setShowAudience] = useState(false);
   const [scripture, setScripture] = useState<(typeof scriptures)[number] | null>(null);
@@ -204,12 +220,6 @@ export default function CreateScreen() {
   const step = cardWidth + CARD_GAP;
 
   useEffect(() => {
-    if (!recording) return;
-    const timer = setInterval(() => setRecordingSeconds((value) => value + 1), 1000);
-    return () => clearInterval(timer);
-  }, [recording]);
-
-  useEffect(() => {
     const show = Keyboard.addListener(
       Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
       () => setKeyboardOpen(true),
@@ -224,25 +234,79 @@ export default function CreateScreen() {
     };
   }, []);
 
-  async function choosePhoto() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      aspect: [4, 3],
-      quality: 0.82,
-    });
-    if (!result.canceled) {
-      const asset = result.assets[0];
-      setPhoto(asset.uri);
-      setPhotoMeta({ width: asset.width, height: asset.height, mimeType: asset.mimeType ?? null });
-      Haptics.selectionAsync();
+  async function pickMedia(source: "library" | "camera") {
+    const room = MAX_MEDIA - attachments.length;
+    if (room <= 0) {
+      toast({ title: `Up to ${MAX_MEDIA} photos and videos`, detail: "Remove one to add another." });
+      return;
     }
+    if (source === "camera") {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        toast({ title: "Camera is off for Forooms", detail: "Turn it on in Settings.", tone: "error" });
+        if (!perm.canAskAgain) void Linking.openSettings();
+        return;
+      }
+    }
+    const options: ImagePicker.ImagePickerOptions = {
+      mediaTypes: ["images", "videos"],
+      quality: 1,
+      videoMaxDuration: VIDEO_MAX_S,
+      // Hands over JPEG and H.264 rather than HEIC/HEVC, which some phones can't play.
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+    };
+    const result =
+      source === "camera"
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync({ ...options, allowsMultipleSelection: true, selectionLimit: room, orderedSelection: true });
+    if (result.canceled) return;
+
+    const picked: LocalMedia[] = [];
+    let tooLong = 0;
+    let tooBig = 0;
+    for (const asset of result.assets.slice(0, room)) {
+      const isVideo = asset.type === "video";
+      if (isVideo && (asset.duration ?? 0) > VIDEO_MAX_S * 1000 + 500) {
+        tooLong += 1;
+        continue;
+      }
+      if (isVideo && (asset.fileSize ?? 0) > VIDEO_MAX_BYTES) {
+        tooBig += 1;
+        continue;
+      }
+      picked.push({
+        id: `${Date.now()}-${picked.length}-${asset.uri}`,
+        kind: isVideo ? "video" : "photo",
+        uri: asset.uri,
+        width: asset.width,
+        height: asset.height,
+        durationMs: isVideo ? (asset.duration ?? null) : null,
+        mimeType: asset.mimeType ?? null,
+      });
+    }
+    if (tooBig) toast({ title: tooBig > 1 ? "Some videos are too big" : "That video is too big", detail: "Videos can be up to 200 MB. Try a shorter clip.", tone: "error" });
+    if (tooLong) toast({ title: tooLong > 1 ? "Some videos are too long" : "That video is too long", detail: "Videos can be up to 10 minutes.", tone: "error" });
+    if (!picked.length) return;
+    Haptics.selectionAsync().catch(() => undefined);
+    setAttachments((items) => [...items, ...picked].slice(0, MAX_MEDIA));
+    if (error) setError(null);
   }
 
-  function toggleRecording() {
-    Haptics.selectionAsync();
-    if (!recording && recordingSeconds > 0) setRecordingSeconds(0);
-    setRecording((value) => !value);
+  function removeAttachment(id: string) {
+    Haptics.selectionAsync().catch(() => undefined);
+    setAttachments((items) => items.filter((item) => item.id !== id));
+  }
+
+  async function toggleRecording() {
+    if (voice.busy) return;
+    if (voice.recording) {
+      const note = await voice.finish();
+      if (note?.url) setVoiceNote({ url: note.url, durationMs: note.durationMs ?? 0 });
+      return;
+    }
+    Keyboard.dismiss();
+    setVoiceNote(null);
+    await voice.start();
   }
 
   /* ------------------------------------------------------- cards ---- */
@@ -292,6 +356,8 @@ export default function CreateScreen() {
     toast({ title: "Conversation started", detail: "Your post is live.", tone: "success" });
     setCards([{ id: nextId.current++, text: "" }]);
     setPollOptions(["", ""]);
+    setAttachments([]);
+    setVoiceNote(null);
     setScripture(null);
     setTopic(null);
     setAnonymous(false);
@@ -309,16 +375,13 @@ export default function CreateScreen() {
         setError("A poll needs at least two options.");
         return;
       }
-    } else if (!trimmed) {
+    } else if (!trimmed && !attachments.length && !voiceNote) {
       setError("Your thought is waiting for words.");
       return;
     }
 
-    // The record button is still a timer, not a recorder, so there is no
-    // audio to send. Saying so beats posting the text and silently dropping
-    // the voice note the person thinks they attached.
-    if (recordingSeconds > 0) {
-      setError("Voice notes aren't live yet. Remove the recording to post.");
+    if (voice.recording || voice.busy) {
+      setError("Finish your voice note first: tap the mic to stop.");
       return;
     }
 
@@ -331,23 +394,33 @@ export default function CreateScreen() {
     }
 
     setError(null);
-    let media: { kind: "photo"; url: string; width: number | null; height: number | null; posterUrl: null; durationMs: null; alt: string }[] = [];
-    if (photo) {
-      setUploading(true);
+    const media: PostMediaInput[] = [];
+    if (attachments.length) {
+      Keyboard.dismiss();
+      // One at a time, so a weak connection isn't split across several
+      // files, and the bar moves steadily. Each file is an equal share.
+      setProgress(0);
       try {
-        const url = await uploadFile({ uri: photo, purpose: "photo", contentType: photoMeta?.mimeType });
-        media = [{ kind: "photo", url, width: photoMeta?.width ?? null, height: photoMeta?.height ?? null, posterUrl: null, durationMs: null, alt: "" }];
+        for (const [i, item] of attachments.entries()) {
+          media.push(
+            await uploadPostMedia(item, (f) => setProgress((i + f) / attachments.length)),
+          );
+        }
       } catch (err) {
         setError(errorText(err));
         return;
       } finally {
-        setUploading(false);
+        setProgress(null);
       }
     }
+    if (voiceNote) media.push({ kind: "voice", url: voiceNote.url, durationMs: voiceNote.durationMs || null });
+
     createPost.mutate(
       {
         media,
-        kind: FORMAT_KIND[format],
+        format: media.length > 4 ? "gallery" : null,
+        // A voice note with no words is a voice post.
+        kind: format !== "Poll" && voiceNote && !trimmed && !attachments.length ? "voice" : FORMAT_KIND[format],
         body: trimmed,
         topic,
         scripture: topic === FAITH_TOPIC ? (scripture?.reference ?? null) : null,
@@ -385,12 +458,12 @@ export default function CreateScreen() {
   const valid =
     format === "Poll"
       ? pollOptions.filter((option) => option.trim()).length >= 2
-      : Boolean(body.trim());
-  const ready = valid && !createPost.isPending && !uploading;
-  const recordingLabel = recording
-    ? `Recording ${recordingSeconds}s`
-    : recordingSeconds
-      ? "Voice note recorded"
+      : Boolean(body.trim()) || attachments.length > 0 || Boolean(voiceNote);
+  const ready = valid && !createPost.isPending && !uploading && !voice.recording && !voice.busy;
+  const recordingLabel = voice.recording
+    ? "Stop recording"
+    : voiceNote
+      ? "Record the voice note again"
       : "Record a voice note";
 
   return (
@@ -502,13 +575,17 @@ export default function CreateScreen() {
                     onPollRemove={(at) => setPollOptions((items) => items.filter((_, i) => i !== at))}
                     pollDays={pollDays}
                     onPollDays={setPollDays}
-                    photo={index === 0 ? photo : null}
-                    onRemovePhoto={() => setPhoto(null)}
+                    attachments={index === 0 ? attachments : []}
+                    onRemoveAttachment={removeAttachment}
                     scripture={index === cards.length - 1 ? (scripture?.reference ?? null) : null}
                     onRemoveScripture={() => setScripture(null)}
-                    recording={index === 0 ? recording : false}
-                    recordingSeconds={index === 0 ? recordingSeconds : 0}
-                    onDiscardRecording={() => setRecordingSeconds(0)}
+                    recording={index === 0 && voice.recording}
+                    voiceMs={index === 0 ? (voice.recording ? voice.durationMs : (voiceNote?.durationMs ?? 0)) : 0}
+                    voiceBusy={index === 0 && voice.busy}
+                    onDiscardRecording={() => {
+                      if (voice.recording) void voice.cancel();
+                      setVoiceNote(null);
+                    }}
                   />
                 ))}
                 <Pressable
@@ -601,18 +678,45 @@ export default function CreateScreen() {
             { paddingBottom: keyboardOpen ? 8 : Math.max(insets.bottom, 12) },
           ]}
         >
+          {uploading ? (
+            <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round((progress ?? 0) * 100) }} style={styles.progressTrack}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    width: `${Math.max(4, (progress ?? 0) * 100)}%`,
+                    transitionProperty: "width",
+                    transitionDuration: "200ms",
+                  },
+                ]}
+              />
+            </View>
+          ) : null}
           <GlassSurface style={styles.toolbar}>
+            {/* The tools scroll sideways on narrow phones; Post stays put. */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="always"
+              style={{ flex: 1 }}
+              contentContainerStyle={styles.tools}
+            >
             <ToolButton
               icon={Image01Icon}
-              label={photo ? "Change photo" : "Add photo"}
-              active={Boolean(photo)}
-              onPress={choosePhoto}
+              label={attachments.length ? `Add more photos or videos (${attachments.length} added)` : "Add photos or videos"}
+              active={attachments.length > 0}
+              onPress={() => pickMedia("library")}
+            />
+            <ToolButton
+              icon={Camera01Icon}
+              label="Take a photo or video"
+              onPress={() => pickMedia("camera")}
             />
             <ToolButton
               icon={AudioWaveformIcon}
               label={recordingLabel}
-              active={recording || recordingSeconds > 0}
-              live={recording}
+              active={voice.recording || Boolean(voiceNote)}
+              live={voice.recording}
               onPress={toggleRecording}
             />
             <ToolButton
@@ -651,12 +755,12 @@ export default function CreateScreen() {
                 setAnonymous((value) => !value);
               }}
             />
-            <View style={{ flex: 1 }} />
+            </ScrollView>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={createPost.isPending ? "Posting…" : "Post"}
-              accessibilityState={{ disabled: !ready, busy: createPost.isPending }}
-              onPress={createPost.isPending ? () => undefined : publish}
+              accessibilityLabel={uploading ? "Uploading…" : createPost.isPending ? "Posting…" : "Post"}
+              accessibilityState={{ disabled: !ready, busy: createPost.isPending || uploading }}
+              onPress={createPost.isPending || uploading ? () => undefined : publish}
               style={({ pressed }) => [
                 styles.postButton,
                 { backgroundColor: ready ? ORANGE : pin.fill },
@@ -664,7 +768,7 @@ export default function CreateScreen() {
               ]}
             >
               <Text style={[styles.postLabel, { color: ready ? "#FFFFFF" : pin.muted }]}>
-                {createPost.isPending ? "Posting…" : "Post"}
+                {uploading ? `${Math.round((progress ?? 0) * 100)}%` : createPost.isPending ? "Posting…" : "Post"}
               </Text>
             </Pressable>
           </GlassSurface>
@@ -731,12 +835,13 @@ function CanvasCard({
   onPollRemove,
   pollDays,
   onPollDays,
-  photo,
-  onRemovePhoto,
+  attachments,
+  onRemoveAttachment,
   scripture,
   onRemoveScripture,
   recording,
-  recordingSeconds,
+  voiceMs,
+  voiceBusy,
   onDiscardRecording,
 }: {
   inputRef: (node: TextInput | null) => void;
@@ -757,12 +862,13 @@ function CanvasCard({
   onPollRemove: (index: number) => void;
   pollDays: number;
   onPollDays: (days: number) => void;
-  photo: string | null;
-  onRemovePhoto: () => void;
+  attachments: LocalMedia[];
+  onRemoveAttachment: (id: string) => void;
   scripture: string | null;
   onRemoveScripture: () => void;
   recording: boolean;
-  recordingSeconds: number;
+  voiceMs: number;
+  voiceBusy: boolean;
   onDiscardRecording: () => void;
 }) {
   const reduced = useReducedMotion();
@@ -908,23 +1014,46 @@ function CanvasCard({
         </Animated.View>
       ) : null}
 
-      {photo || scripture || recording || recordingSeconds > 0 ? (
-        <View style={styles.attachments}>
-          {photo ? (
-            <Animated.View entering={reduced ? undefined : ZoomIn.springify().damping(26)} style={styles.thumb}>
-              <Image source={{ uri: photo }} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+      {attachments.length ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={styles.thumbStrip}
+          contentContainerStyle={styles.thumbRow}
+        >
+          {attachments.map((item, at) => (
+            <Animated.View
+              key={item.id}
+              entering={reduced ? undefined : ZoomIn.springify().damping(26)}
+              exiting={reduced ? undefined : FadeOut.duration(140)}
+              layout={reduced ? undefined : LinearTransition.duration(200)}
+              style={styles.thumb}
+            >
+              <Image source={{ uri: item.uri }} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+              {item.kind === "video" ? (
+                <View style={styles.thumbBadge}>
+                  <Icon icon={PlayIcon} size={10} color="#FFFFFF" strokeWidth={2} filled />
+                  {item.durationMs ? <Text style={styles.thumbBadgeText}>{clockOf(item.durationMs)}</Text> : null}
+                </View>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Remove photo"
+                accessibilityLabel={`Remove ${item.kind} ${at + 1}`}
                 hitSlop={8}
-                onPress={onRemovePhoto}
+                onPress={() => onRemoveAttachment(item.id)}
                 style={styles.thumbRemove}
               >
                 <Icon icon={Cancel01Icon} size={12} color="#FFFFFF" strokeWidth={2.4} />
               </Pressable>
             </Animated.View>
-          ) : null}
-          {recording || recordingSeconds > 0 ? (
+          ))}
+        </ScrollView>
+      ) : null}
+
+      {scripture || recording || voiceMs > 0 || voiceBusy ? (
+        <View style={styles.attachments}>
+          {recording || voiceMs > 0 || voiceBusy ? (
             <Animated.View
               entering={reduced ? undefined : FadeIn.duration(200)}
               style={[styles.attachment, { backgroundColor: soft }]}
@@ -933,12 +1062,12 @@ function CanvasCard({
                 style={[styles.recDot, { backgroundColor: recording ? DANGER : color.fg }]}
               />
               <Text style={[styles.attachmentLabel, { color: color.fg }]}>
-                {recording ? "Recording" : "Voice"} 0:{String(recordingSeconds).padStart(2, "0")}
+                {voiceBusy ? "Saving voice note…" : `${recording ? "Recording" : "Voice note"} ${clockOf(voiceMs)}`}
               </Text>
-              {!recording ? (
+              {!voiceBusy ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Discard recording"
+                  accessibilityLabel={recording ? "Cancel recording" : "Remove voice note"}
                   hitSlop={10}
                   onPress={onDiscardRecording}
                 >
@@ -1177,9 +1306,26 @@ const styles = StyleSheet.create({
   },
   attachmentLabel: { fontSize: 13, fontWeight: "600" },
   recDot: { width: 8, height: 8, borderRadius: 4 },
+  thumbStrip: { flexGrow: 0, marginHorizontal: -4 },
+  thumbRow: { gap: 8, paddingHorizontal: 4, paddingBottom: 10 },
+  thumbBadge: {
+    position: "absolute",
+    left: 5,
+    bottom: 5,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 5,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "rgba(0,0,0,0.6)",
+  },
+  thumbBadgeText: { color: "#FFFFFF", fontSize: 10, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  progressTrack: { height: 3, borderRadius: 2, marginHorizontal: 8, marginBottom: 8, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.12)" },
+  progressFill: { height: 3, borderRadius: 2, backgroundColor: "#EC5800" },
   thumb: {
-    width: 56,
-    height: 56,
+    width: 72,
+    height: 72,
     borderRadius: 12,
     borderCurve: "continuous",
     overflow: "hidden",
@@ -1245,6 +1391,7 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   toolbarWrap: { paddingHorizontal: 12, paddingTop: 8 },
+  tools: { flexDirection: "row", alignItems: "center", gap: 2, paddingRight: 6 },
   toolbar: {
     height: 60,
     flexDirection: "row",

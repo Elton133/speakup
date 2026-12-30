@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { Link, useFocusEffect } from "expo-router";
-import { BubbleChatQuestionIcon, Comment01Icon, PlayIcon } from "@hugeicons/core-free-icons";
+import { BubbleChatQuestionIcon, Comment01Icon, Mic01Icon, PlayIcon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from "react";
 import {
   ActivityIndicator,
@@ -63,9 +63,7 @@ const KIND_LABEL: Record<PostKind, string> = {
 };
 
 export function visualMedia(post: ApiPost): ApiMedia[] {
-  return post.media.filter(
-    (m) => m.status !== "failed" && (m.kind === "photo" || (m.kind === "video" && m.posterUrl)),
-  );
+  return post.media.filter((m) => m.status !== "failed" && (m.kind === "photo" || m.kind === "video"));
 }
 
 function aspectOf(media: ApiMedia) {
@@ -168,25 +166,97 @@ export function Pager({
 
 /* --------------------------------------------------------------- card ---- */
 
+const clockOf = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/** One photo or video in a pager: a video shows its poster with a play badge. */
+function MediaSlide({
+  media,
+  width,
+  height,
+  onPress,
+}: {
+  media: ApiMedia;
+  width: number;
+  height: number;
+  onPress?: () => void;
+}) {
+  const video = media.kind === "video";
+  const processing = media.status === "processing";
+  const big = width > 220;
+  const slide = (
+    <View style={{ width, height, backgroundColor: "#121212" }}>
+      {!video || media.posterUrl ? (
+        <Image
+          source={{ uri: video ? (media.posterUrl ?? undefined) : media.url }}
+          alt={media.alt || ""}
+          contentFit="cover"
+          transition={150}
+          style={{ width, height }}
+        />
+      ) : null}
+      {video ? (
+        processing ? (
+          <View style={styles.processing}>
+            <Text maxFontSizeMultiplier={1.2} style={styles.processingText}>
+              Getting your video ready…
+            </Text>
+          </View>
+        ) : big ? (
+          <View pointerEvents="none" style={styles.playCenter}>
+            <View style={styles.playDisc}>
+              <Icon icon={PlayIcon} size={26} color="#FFFFFF" strokeWidth={2} filled />
+            </View>
+          </View>
+        ) : null
+      ) : null}
+      {video && !processing ? (
+        <View pointerEvents="none" style={styles.videoBadge}>
+          <Icon icon={PlayIcon} size={10} color="#FFFFFF" strokeWidth={2} filled />
+          {media.durationMs ? (
+            <Text maxFontSizeMultiplier={1} style={styles.videoBadgeText}>
+              {clockOf(media.durationMs)}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+  if (!onPress || processing) return slide;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={video ? `Play video${media.durationMs ? `, ${clockOf(media.durationMs)}` : ""}` : media.alt || "Open photo"}
+      onPress={onPress}
+    >
+      {slide}
+    </Pressable>
+  );
+}
+
 export function MediaPager({
   media,
   width,
   radius,
+  onOpen,
 }: {
   media: ApiMedia[];
   width: number;
   radius?: number;
+  /** Makes each slide tappable (the post screen opens the full-screen viewer). */
+  onOpen?: (index: number) => void;
 }) {
   const height = width * aspectOf(media[0]);
   // Keyed by position: two slides can share a URL.
   const image = (m: ApiMedia, i = 0) => (
-    <Image
+    <MediaSlide
       key={`${i}-${m.url}`}
-      source={{ uri: m.kind === "video" ? (m.posterUrl ?? undefined) : m.url }}
-      alt={m.alt || ""}
-      contentFit="cover"
-      transition={150}
-      style={{ width, height }}
+      media={m}
+      width={width}
+      height={height}
+      onPress={onOpen ? () => onOpen(i) : undefined}
     />
   );
 
@@ -256,6 +326,17 @@ function TextTile({
         {text}
       </Text>
       {post.poll && first ? <PollPreview post={post} color={color.fg} /> : null}
+      {first && post.media.some((m) => m.kind === "voice") ? (
+        <View style={[styles.voicePill, { backgroundColor: `${color.fg}26` }]}>
+          <Icon icon={Mic01Icon} size={13} color={color.fg} strokeWidth={2} />
+          <Text maxFontSizeMultiplier={1.2} style={[styles.voicePillText, { color: color.fg }]}>
+            {(() => {
+              const ms = post.media.find((m) => m.kind === "voice")?.durationMs;
+              return ms ? clockOf(ms) : "Voice note";
+            })()}
+          </Text>
+        </View>
+      ) : null}
       {post.scripture && first ? (
         <Text style={[styles.tileMeta, styles.serif, { color: color.fg }]}>{post.scripture}</Text>
       ) : null}
@@ -638,16 +719,7 @@ function TrackCard({ post, width }: { post: ApiPost; width: number }) {
 function GalleryCard({ post, width }: { post: ApiPost; width: number }) {
   const media = visualMedia(post);
   const height = width * aspectOf(media[0]);
-  const image = (m: ApiMedia, i: number) => (
-    <Image
-      key={`${i}-${m.url}`}
-      source={{ uri: m.kind === "video" ? (m.posterUrl ?? undefined) : m.url }}
-      alt={m.alt || ""}
-      contentFit="cover"
-      transition={150}
-      style={{ width, height }}
-    />
-  );
+  const image = (m: ApiMedia, i: number) => <MediaSlide key={`${i}-${m.url}`} media={m} width={width} height={height} />;
   return (
     <View>
       {media.length === 1 ? (
@@ -986,6 +1058,32 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.45)",
   },
   counterText: { color: "#FFFFFF", fontSize: 11, fontWeight: "600" },
+  voicePill: { alignSelf: "flex-start", height: 26, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, borderRadius: 13 },
+  voicePillText: { fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  videoBadge: {
+    position: "absolute",
+    left: 8,
+    bottom: 8,
+    height: 22,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 7,
+    borderRadius: 11,
+    backgroundColor: "rgba(0,0,0,0.55)",
+  },
+  videoBadgeText: { color: "#FFFFFF", fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  playCenter: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
+  playDisc: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(236,88,0,0.92)",
+  },
+  processing: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center", padding: 12, backgroundColor: "rgba(0,0,0,0.45)" },
+  processingText: { color: "#FFFFFF", fontSize: 13, fontWeight: "600", textAlign: "center" },
   tile: {
     overflow: "hidden",
     padding: 16,

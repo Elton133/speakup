@@ -77,9 +77,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Forooms to choose images you want to share with the community.",
-          "cameraPermission": "Allow Forooms to take photos you choose to share with the community.",
-          "microphonePermission": false
+          "photosPermission": "Allow Forooms to choose photos and videos you want to share with the community.",
+          "cameraPermission": "Allow Forooms to take photos and videos you choose to share with the community.",
+          "microphonePermission": "Allow Forooms to record sound for the videos and voice notes you choose to share."
         }
       ],
       "expo-secure-store",
