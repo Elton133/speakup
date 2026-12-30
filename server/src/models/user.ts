@@ -18,6 +18,14 @@ const userSchema = new Schema(
     bio: { type: String, default: "", maxlength: 160 },
     avatarUrl: { type: String, default: null },
     avatarColor: { type: String, default: "#BCE7E1" },
+    // Optional profile extras (Edit profile). All public on the profile page.
+    pronouns: { type: String, default: "", maxlength: 24 },
+    location: { type: String, default: "", maxlength: 40 },
+    link: { type: String, default: "", maxlength: 120 },
+    /** One emoji shown on the profile photo. */
+    vibe: { type: String, default: "", maxlength: 16 },
+    /** The card (theme/cards.ts id) behind the profile header; null picks one from the id. */
+    profileCard: { type: String, default: null },
     isDiscoverable: { type: Boolean, default: true },
     // Staff role. "moderator" and "admin" can work the review queue; only
     // "admin" can suspend accounts. Never settable through the API.
@@ -99,10 +107,22 @@ export function publicUser(u: UserDoc) {
 /** Accounts made before onboarding existed are never sent through it. */
 const ONBOARDING_SINCE = new Date("2026-12-29T00:00:00Z");
 
+/** The profile extras, for the profile page and your own account. */
+export function profileExtras(u: UserDoc) {
+  return {
+    pronouns: u.pronouns ?? "",
+    location: u.location ?? "",
+    link: u.link ?? "",
+    vibe: u.vibe ?? "",
+    profileCard: u.profileCard ?? null,
+  };
+}
+
 export function privateUser(u: UserDoc) {
   const ageGroup = ageGroupOf(u);
   return {
     ...publicUser(u),
+    ...profileExtras(u),
     // A stand-in address (phone-only and some social accounts) is not shown.
     email: isPlaceholderEmail(u.email) ? null : u.email,
     phone: u.phone ?? null,

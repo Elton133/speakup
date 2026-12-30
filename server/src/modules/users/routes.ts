@@ -6,6 +6,7 @@ import { Types, trusted } from "mongoose";
 import { z } from "zod";
 import { handler } from "../../lib/async-handler.ts";
 import { optionalAuth, requireAuth } from "../../middleware/auth.ts";
+import { POST_CARDS } from "../../models/post.ts";
 import { UserModel, isMinor, privateUser, publicUser } from "../../models/user.ts";
 import { PostModel } from "../../models/post.ts";
 import { FollowModel } from "../../models/follow.ts";
@@ -24,6 +25,18 @@ const patchSchema = z.object({
   avatarUrl: z.url({ protocol: /^https$/ }).max(2048).nullable().optional(),
   // Sent once, when the first-run steps are finished or skipped.
   onboarded: z.literal(true).optional(),
+  pronouns: z.string().trim().max(24).optional(),
+  location: z.string().trim().max(40).optional(),
+  // Empty clears it; otherwise a web address (https added if left off).
+  link: z
+    .string()
+    .trim()
+    .max(120)
+    .transform((v) => (v && !/^https?:\/\//i.test(v) ? `https://${v}` : v))
+    .refine((v) => !v || /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v), "That doesn't look like a web address.")
+    .optional(),
+  vibe: z.string().trim().max(16).optional(),
+  profileCard: z.enum(POST_CARDS).nullable().optional(),
 });
 
 const pageSchema = z.object({
@@ -60,8 +73,8 @@ usersRouter.patch(
       throw badRequest("Upload the photo through Forooms.");
     }
     // Names, bios and photos are public: screened like posts. A hold here just refuses.
-    if (patch.displayName !== undefined || patch.bio !== undefined || patch.avatarUrl) {
-      const check = await screen([patch.displayName, patch.bio].filter(Boolean).join("\n"), {
+    if (patch.displayName !== undefined || patch.bio !== undefined || patch.avatarUrl || patch.pronouns || patch.location || patch.link) {
+      const check = await screen([patch.displayName, patch.bio, patch.pronouns, patch.location, patch.link].filter(Boolean).join("\n"), {
         kind: "profile",
         authorId: req.userId!,
         youthAudience: true,
