@@ -88,8 +88,6 @@ function RootNavigator() {
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
 
-        {/* Invite links work signed in or out. */}
-        <Stack.Screen name="join/[handle]" options={{ animation: "none" }} />
 
         {/* SpeakUp Kids. Declared before the main app so that, for a child,
             it is the first available screen every redirect falls back to. The
@@ -202,6 +200,12 @@ function RootNavigator() {
         <Stack.Screen name="question/[id]" options={{ presentation: "card" }} />
         <Stack.Screen name="invite/[code]" options={{ presentation: "modal" }} />
         </Stack.Protected>
+
+        {/* Invite links work signed in or out. Listed last on purpose: when a
+            guard flips, the app falls back to the first screen it may show,
+            and this one only redirects Home, which can loop to a black screen
+            for an account that still owes its age. */}
+        <Stack.Screen name="join/[handle]" options={{ animation: "none" }} />
 
         {/* Outside both guards on purpose. A reset link arrives from an email
             and has to work whatever state the app is in — including when
