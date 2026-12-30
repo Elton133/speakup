@@ -103,6 +103,11 @@ const Env = z.object({
   /** Returned when the webhook is registered (PUT .../stream/webhook). */
   CF_STREAM_WEBHOOK_SECRET: z.string().default(""),
 
+  /* --------------------------------------------------------- stickers ---- */
+
+  /** GIPHY API key (developers.giphy.com) for GIF and sticker search. Unset, that search answers 503. */
+  GIPHY_API_KEY: z.string().default(""),
+
   /* ------------------------------------------------------------- live ---- */
 
   // LiveKit: live audio rooms. LiveKit Cloud or a self-hosted server (the

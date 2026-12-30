@@ -36,6 +36,8 @@ const LIMITS = {
   // profile photo to 512px, a cover to 1500px wide), so these caps sit well
   // above what a real one weighs and keep storage small.
   avatar: { types: ["image/jpeg", "image/webp"], max: 1024 * 1024 },
+  // A sticker someone made: a small square, shrunk on the phone.
+  sticker: { types: ["image/png", "image/webp", "image/jpeg"], max: 1024 * 1024 },
   cover: { types: ["image/jpeg", "image/webp"], max: 2 * 1024 * 1024 },
   video: { types: ["video/mp4", "video/quicktime"], max: 200 * 1024 * 1024 },
   voice: { types: ["audio/mp4", "audio/m4a", "audio/aac", "audio/mpeg", "audio/webm"], max: 20 * 1024 * 1024 },
@@ -61,7 +63,7 @@ const EXT: Record<string, string> = {
 
 const uploadSchema = z
   .object({
-    purpose: z.enum(["photo", "avatar", "cover", "video", "voice", "audio"]),
+    purpose: z.enum(["photo", "avatar", "cover", "video", "voice", "audio", "sticker"]),
     contentType: z.string(),
     bytes: z.number().int().positive(),
   })

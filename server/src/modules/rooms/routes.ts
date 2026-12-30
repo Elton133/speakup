@@ -15,7 +15,7 @@ import { TEAM_EMAIL } from "../../lib/welcome.ts";
 import { RoomMessageModel, RoomModel, type RoomDoc } from "../../models/room.ts";
 import { registerTarget } from "../reports/targets.ts";
 import { isOwnMediaUrl } from "../media/routes.ts";
-import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, savedMedia, setReaction } from "../../lib/message-media.ts";
+import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, savedMedia, setReaction, imagesToScreen } from "../../lib/message-media.ts";
 
 /**
  * Rooms: one-on-one conversations.
@@ -231,7 +231,7 @@ roomsRouter.post(
       kind: "message",
       authorId: req.userId!,
       youthAudience: true,
-      imageUrls: media?.kind === "photo" ? [media.url] : [],
+      imageUrls: imagesToScreen(media),
     });
     const saved = savedMedia(media);
     const message = await RoomMessageModel.create({ roomId: room._id, authorId: req.userId, body, media: saved, status: check.status });
