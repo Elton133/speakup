@@ -13,7 +13,6 @@ import { TodayLightCard } from "@/components/today-light-card";
 import { TodayQuestionCard } from "@/components/today-question-card";
 import { MomentsRow } from "@/components/moments-row";
 import { LiveRooms } from "@/components/live-rooms";
-import { CreatorsRail } from "@/components/creators-rail";
 import { CreateSheet, PostActionsSheet } from "@/components/home-sheets";
 import { EmptyState, ListState } from "@/components/screen-state";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
@@ -81,7 +80,7 @@ export default function TopicsScreen() {
         lead={
           topic
             ? undefined
-            : [<TodayLightCard key="light" width={column} />, <TodayQuestionCard key="question" width={column} />]
+            : [<TodayQuestionCard key="question" width={column} />]
         }
         onMore={(post) => {
           setActionsFor(post.id);
@@ -144,7 +143,10 @@ export default function TopicsScreen() {
               <>
                 <MomentsRow />
                 <LiveRooms />
-                <CreatorsRail />
+                {/* Today on forooms leads the feed, full width. */}
+                <View style={{ paddingHorizontal: GRID_EDGE, paddingTop: 4 }}>
+                  <TodayLightCard width={width - GRID_EDGE * 2} wide />
+                </View>
               </>
             )}
           </View>

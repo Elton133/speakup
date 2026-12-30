@@ -12,7 +12,8 @@ import { pinRadius } from "@/theme/pin";
  * invite-friends card, dark ink, the day's prompt in serif. Nothing in the
  * feed looks like it.
  */
-export function TodayLightCard({ width }: { width: number }) {
+/** `wide`: full width at the top of Home, shorter, with the prompt a size up. */
+export function TodayLightCard({ width, wide = false }: { width: number; wide?: boolean }) {
   const today = getTodaysPrompt();
   const streak = useLightStreak();
   const streakLabel =
@@ -22,7 +23,7 @@ export function TodayLightCard({ width }: { width: number }) {
       accessibilityRole="button"
       accessibilityLabel={`Today on forooms: ${today.prompt} ${streakLabel}`}
       onPress={() => router.push("/today-light")}
-      style={({ pressed }) => [styles.card, { width, opacity: pressed ? 0.85 : 1 }]}
+      style={({ pressed }) => [styles.card, wide && styles.cardWide, { width, opacity: pressed ? 0.85 : 1 }]}
     >
       <Svg style={StyleSheet.absoluteFill}>
         <Defs>
@@ -41,7 +42,7 @@ export function TodayLightCard({ width }: { width: number }) {
         <View style={styles.dot} />
         <Text style={styles.labelText}>today on forooms</Text>
       </View>
-      <Text numberOfLines={7} style={styles.verse}>
+      <Text numberOfLines={wide ? 4 : 7} style={[styles.verse, wide && styles.verseWide]}>
         {today.prompt}
       </Text>
       <View style={styles.footer}>
@@ -68,6 +69,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: "#FFC94A",
   },
+  cardWide: { minHeight: 150, padding: 18, borderRadius: 24 },
+  verseWide: { fontSize: 22, lineHeight: 29 },
   sun: { position: "absolute", right: -14, top: -16, fontSize: 92, opacity: 0.35 },
   label: { flexDirection: "row", alignItems: "center", gap: 8 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#EC5800" },

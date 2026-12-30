@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles static image assets. */
-import { Comment01Icon, FavouriteIcon, Notification01Icon, UserAdd01Icon, UserCheck01Icon, UserMultipleIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, Comment01Icon, FavouriteIcon, Notification01Icon, UserAdd01Icon, UserCheck01Icon } from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
 import { router, type Href } from "expo-router";
 import { useMemo, useState } from "react";
@@ -13,7 +13,8 @@ import {
 } from "@/api/account";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
-import { Chip, PinAvatar, PinHeader, SectionTitle } from "@/components/pin-ui";
+import { PinAvatar } from "@/components/pin-ui";
+import { goBack } from "@/lib/navigation";
 import { SayHiSheet } from "@/components/say-hi-sheet";
 import { useAuth } from "@/auth/auth-context";
 import { useFollowers, useToggleFollow } from "@/api/users";
@@ -51,21 +52,33 @@ const ICONS: Record<NoticeKind, typeof Comment01Icon> = {
   community: Notification01Icon,
 };
 
-const TITLES: Record<NoticeKind, string> = {
-  comment: "New response",
-  like: "Your post is travelling",
-  community: "Forooms",
+/** The little badge on each row's photo: what happened, at a glance. */
+const BADGE: Record<NoticeKind, string> = {
+  comment: "#4DA3FF",
+  like: "#FF4D6D",
+  community: ORANGE,
 };
+
+/** "today", "this week", "earlier": rows are grouped by when they happened. */
+function whenGroup(iso: string) {
+  const d = new Date(iso);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return "today";
+  if (now.getTime() - d.getTime() < 7 * 86_400_000) return "this week";
+  return "earlier";
+}
+
+type Item = { kind: "header"; label: string; key: string } | { kind: "row"; notice: ApiNotification; key: string };
 
 /** A type the app doesn't know yet (the server added one) still gets a row. */
 const kindOf = (type: NotificationType): NoticeKind => KIND_OF[type] ?? "community";
 
 /** `null` is "everything". */
 const FILTERS = [
-  { label: "All", kind: null },
-  { label: "Responses", kind: "comment" },
-  { label: "Activity", kind: "like" },
-  { label: "Community", kind: "community" },
+  { label: "all", kind: null },
+  { label: "replies", kind: "comment" },
+  { label: "likes & follows", kind: "like" },
+  { label: "community", kind: "community" },
 ] as const;
 
 /** Where tapping a notification goes. */
@@ -80,34 +93,41 @@ function destination(n: ApiNotification): Href | null {
   return null;
 }
 
-/** An Inbox "Updates" row: round icon tile, heading and message, time on the right. */
+/** One thing that happened: who did it (with a badge for what), the line, and when. */
 function NoticeRow({ notice, onPress }: { notice: ApiNotification; onPress: () => void }) {
   const unread = !notice.read;
   const kind = kindOf(notice.type);
   const openable = Boolean(destination(notice));
+  const actor = notice.actors[0];
   return (
     <Pressable
       accessibilityRole={openable ? "button" : "text"}
       accessibilityLabel={notice.text}
       accessibilityHint={openable ? "Opens it" : undefined}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && openable && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.row, unread && styles.rowUnread, pressed && openable && { opacity: 0.7 }]}
     >
-      <View style={[styles.tile, kind === "community" && { backgroundColor: ORANGE }]}>
-        <Icon icon={ICONS[kind]} size={22} color={pin.text} strokeWidth={1.7} />
+      <View>
+        {actor ? (
+          <PinAvatar name={actor.displayName} color={actor.avatarColor} url={actor.avatarUrl} size={46} />
+        ) : (
+          <View style={styles.brandTile}>
+            <Text maxFontSizeMultiplier={1} style={styles.brandLetter}>
+              f
+            </Text>
+          </View>
+        )}
+        <View style={[styles.badge, { backgroundColor: BADGE[kind] }]}>
+          <Icon icon={ICONS[kind]} size={11} color="#FFFFFF" strokeWidth={2.4} filled={kind === "like"} />
+        </View>
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text numberOfLines={1} style={[styles.heading, unread && { fontWeight: "600" }]}>
-          {TITLES[kind]}
-        </Text>
-        <Text numberOfLines={3} style={styles.body}>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text numberOfLines={3} style={[styles.body, unread && { color: pin.text }]}>
           {notice.text}
         </Text>
-      </View>
-      <View style={styles.side}>
         <Text style={styles.time}>{relativeTime(notice.createdAt)}</Text>
-        {unread ? <View style={styles.dot} /> : null}
       </View>
+      {unread ? <View style={styles.dot} /> : null}
     </Pressable>
   );
 }
@@ -196,6 +216,19 @@ export default function NotificationsScreen() {
 
   const all = useMemo(() => notices.data?.pages.flatMap((p) => p.notifications) ?? [], [notices.data]);
   const rows = useMemo(() => all.filter((n) => !filter || kindOf(n.type) === filter), [all, filter]);
+  const items = useMemo<Item[]>(() => {
+    const out: Item[] = [];
+    let last = "";
+    for (const n of rows) {
+      const g = whenGroup(n.createdAt);
+      if (g !== last) {
+        out.push({ kind: "header", label: g, key: `h:${g}` });
+        last = g;
+      }
+      out.push({ kind: "row", notice: n, key: n.id });
+    }
+    return out;
+  }, [rows]);
   const unread = useMemo(() => all.filter((n) => !n.read).map((n) => n.id), [all]);
 
   function openNotice(notice: ApiNotification) {
@@ -206,10 +239,27 @@ export default function NotificationsScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="activity" />
-      <FlatList<ApiNotification>
-        data={rows}
-        keyExtractor={(item) => item.id}
+      <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => goBack()} style={styles.round}>
+          <Icon icon={ArrowLeft01Icon} size={22} color={pin.text} strokeWidth={2} />
+        </Pressable>
+        {unread.length ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Mark all ${unread.length} as read`}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => undefined);
+              markRead.mutate(undefined);
+            }}
+            style={({ pressed }) => [styles.markAllPill, pressed && { opacity: 0.8 }]}
+          >
+            <Text style={styles.markAll}>mark all read</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <FlatList<Item>
+        data={items}
+        keyExtractor={(item) => item.key}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
           paddingBottom: insets.bottom + 32,
@@ -222,67 +272,60 @@ export default function NotificationsScreen() {
         onEndReached={() => notices.hasNextPage && !notices.isFetchingNextPage && notices.fetchNextPage()}
         ListHeaderComponent={
           <View>
+            <View style={styles.hero}>
+              <Text accessibilityRole="header" style={styles.title}>
+                activity
+              </Text>
+              <Text style={styles.lede}>{unread.length ? `${unread.length} new since you last looked` : "you're up to date ✨"}</Text>
+            </View>
             {requests.length ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Friend requests, ${requests.length}`}
                 onPress={() => router.push({ pathname: "/connections", params: { tab: "followers" } })}
-                style={({ pressed }) => [styles.requests, pressed && { opacity: 0.8 }]}
+                style={({ pressed }) => [styles.requests, pressed && { opacity: 0.85 }]}
               >
-                <View style={styles.requestsIcon}>
-                  <Icon icon={UserMultipleIcon} size={22} color={pin.text} strokeWidth={1.8} />
-                </View>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={styles.requestsTitle}>friend requests</Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <View style={{ flexDirection: "row" }}>
-                      {requests.slice(0, 3).map((u, i) => (
-                        <View key={u.id} style={i > 0 ? { marginLeft: -6 } : undefined}>
-                          <PinAvatar name={u.displayName} color={u.avatarColor} url={u.avatarUrl} size={18} />
-                        </View>
-                      ))}
+                <View style={styles.requestFaces}>
+                  {requests.slice(0, 3).map((u, i) => (
+                    <View key={u.id} style={[styles.requestFace, i > 0 && { marginLeft: -12 }]}>
+                      <PinAvatar name={u.displayName} color={u.avatarColor} url={u.avatarUrl} size={34} />
                     </View>
-                    <Text numberOfLines={1} style={styles.time}>
-                      {requests
-                        .slice(0, 2)
-                        .map((u) => u.displayName.split(" ")[0])
-                        .join(", ")}
-                      {requests.length > 2 ? ` and ${requests.length - 2} more` : ""}
-                    </Text>
-                  </View>
+                  ))}
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.requestsTitle}>friend requests</Text>
+                  <Text numberOfLines={1} style={styles.requestsText}>
+                    {requests
+                      .slice(0, 2)
+                      .map((u) => u.displayName.split(" ")[0])
+                      .join(", ")}
+                    {requests.length > 2 ? ` and ${requests.length - 2} more` : ""} want to be friends
+                  </Text>
+                </View>
+                <View style={styles.requestCount}>
+                  <Text style={styles.requestCountText}>{requests.length}</Text>
                 </View>
               </Pressable>
             ) : null}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filters}
-            >
-              {FILTERS.map((item) => (
-                <Chip
-                  key={item.label}
-                  label={item.label}
-                  active={filter === item.kind}
-                  onPress={() => setFilter(item.kind)}
-                />
-              ))}
-            </ScrollView>
-            <SectionTitle
-              right={
-                unread.length ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+              {FILTERS.map((item) => {
+                const on = filter === item.kind;
+                return (
                   <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Mark all ${unread.length} notifications as read`}
-                    hitSlop={10}
-                    onPress={() => markRead.mutate(undefined)}
+                    key={item.label}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => undefined);
+                      setFilter(item.kind);
+                    }}
+                    style={[styles.filter, on && styles.filterOn]}
                   >
-                    <Text style={styles.markAll}>Mark all read</Text>
+                    <Text style={[styles.filterText, on && { color: "#000000" }]}>{item.label}</Text>
                   </Pressable>
-                ) : undefined
-              }
-            >
-              {unread.length ? `${unread.length} new` : "All caught up"}
-            </SectionTitle>
+                );
+              })}
+            </ScrollView>
           </View>
         }
         ListEmptyComponent={
@@ -294,25 +337,27 @@ export default function NotificationsScreen() {
             empty={
               <EmptyState
                 illustration={require("@/assets/illustrations/notices-light-3d.png")}
-                title={filter ? "Nothing here yet." : "Nothing stirring yet."}
+                title={filter ? "nothing here yet" : "it's quiet… for now"}
                 detail={
                   filter
                     ? "Try another filter to see more of what has reached you."
-                    : "When someone responds to you, you will hear about it here."
+                    : "Post something, join a foroom or start a circle. When people respond, you'll see it here."
                 }
               />
             }
           />
         }
         renderItem={({ item }) =>
-          item.type === "follow" && item.actors[0] ? (
+          item.kind === "header" ? (
+            <Text style={styles.group}>{item.label}</Text>
+          ) : item.notice.type === "follow" && item.notice.actors[0] ? (
             <FollowRow
-              notice={item}
-              following={iFollow.has(item.actors[0].id) || Boolean(followedNow[item.actors[0].id])}
+              notice={item.notice}
+              following={iFollow.has(item.notice.actors[0].id) || Boolean(followedNow[item.notice.actors[0].id])}
               onFollowBack={followBack}
             />
           ) : (
-            <NoticeRow notice={item} onPress={() => openNotice(item)} />
+            <NoticeRow notice={item.notice} onPress={() => openNotice(item.notice)} />
           )
         }
       />
@@ -322,31 +367,33 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  filters: { gap: 8, paddingHorizontal: 16 },
-  markAll: { color: pin.text, fontSize: 15, fontWeight: "500" },
-  row: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  tile: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: pin.fill,
-  },
-  heading: { color: pin.text, fontSize: 16, fontWeight: "500", marginTop: 2 },
-  body: { color: pin.muted, fontSize: 15, lineHeight: 20 },
-  side: { alignItems: "flex-end", gap: 8, paddingTop: 4 },
-  time: { color: pin.muted, fontSize: 13 },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 },
+  round: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
+  markAllPill: { height: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: "center", backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
+  markAll: { color: pin.text, fontSize: 14, fontWeight: "700" },
+  hero: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6, gap: 2 },
+  title: { color: pin.text, fontSize: 34, fontFamily: "TitanOne", lineHeight: 42 },
+  lede: { color: pin.muted, fontSize: 15 },
+  filters: { gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
+  filter: { height: 36, paddingHorizontal: 15, borderRadius: 18, justifyContent: "center", backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
+  filterOn: { backgroundColor: "#FFFFFF", borderColor: "#FFFFFF" },
+  filterText: { color: pin.text, fontSize: 14, fontFamily: "TitanOne", lineHeight: 19 },
+  group: { color: pin.text, fontSize: 17, fontFamily: "TitanOne", lineHeight: 22, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 6 },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, marginHorizontal: 8, paddingHorizontal: 8, paddingVertical: 10, borderRadius: 18 },
+  rowUnread: { backgroundColor: "rgba(236,88,0,0.07)" },
+  brandTile: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
+  brandLetter: { color: "#FFFFFF", fontSize: 24, fontFamily: "TitanOne", lineHeight: 30 },
+  badge: { position: "absolute", right: -3, bottom: -3, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: pin.bg },
+  body: { color: "#D8D8D2", fontSize: 15, lineHeight: 20 },
+  time: { color: pin.muted, fontSize: 12 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: ORANGE },
-  requests: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginBottom: 6, padding: 14, borderRadius: 20, backgroundColor: "#121212" },
-  requestsIcon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#1A1A1A" },
-  requestsTitle: { color: pin.text, fontSize: 16, fontWeight: "800" },
+  requests: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 22, borderCurve: "continuous", backgroundColor: "rgba(236,88,0,0.1)", borderWidth: 1, borderColor: "rgba(236,88,0,0.3)" },
+  requestFaces: { flexDirection: "row" },
+  requestFace: { borderRadius: 19, borderWidth: 2, borderColor: pin.bg },
+  requestsTitle: { color: pin.text, fontSize: 16, fontFamily: "TitanOne", lineHeight: 21 },
+  requestsText: { color: "#FFB48A", fontSize: 13 },
+  requestCount: { minWidth: 28, height: 28, paddingHorizontal: 8, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
+  requestCountText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
   follow: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
   followLine: { color: pin.muted, fontSize: 15 },
   followCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 20, backgroundColor: "#121212" },

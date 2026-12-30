@@ -1,4 +1,5 @@
-import { Cancel01Icon, Copy01Icon, RefreshIcon, Share03Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, Copy01Icon, GlobeIcon, LockIcon, RefreshIcon, Share03Icon, UserAdd01Icon } from "@hugeicons/core-free-icons";
+import { Image } from "expo-image";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
@@ -8,6 +9,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { PinAvatar } from "@/components/pin-ui";
+import { ChoiceRow } from "@/components/choice-row";
+import { CircleInviteSheet } from "@/components/invite-friends-sheet";
+import { cardFor } from "@/theme/cards";
 import { errorText, useToast } from "@/components/toast";
 import { useAuth } from "@/auth/auth-context";
 import {
@@ -50,6 +54,7 @@ export default function CircleSettingsScreen() {
   const leave = useLeaveCircle(id, owner);
   const [name, setName] = useState<string | null>(null);
   const [about, setAbout] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
 
   if (!c) return <View style={{ flex: 1, backgroundColor: pin.sheet }} />;
 
@@ -133,6 +138,23 @@ export default function CircleSettingsScreen() {
         </Text>
       </View>
       <View style={styles.body}>
+        {/* The circle itself, on its card. */}
+        <View style={styles.hero}>
+          <Image source={cardFor({ id: c.id }).image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.heroShade]} />
+          <View style={styles.heroChip}>
+            <Icon icon={c.visibility === "public" ? GlobeIcon : LockIcon} size={13} color="#FFFFFF" strokeWidth={2} />
+            <Text style={styles.heroChipText}>{c.visibility === "public" ? "public" : "private"}</Text>
+          </View>
+          <Text numberOfLines={2} style={styles.heroName}>
+            {c.name}
+          </Text>
+          <Text style={styles.heroMeta}>
+            {members.length} {members.length === 1 ? "member" : "members"}
+            {owner ? " · you started it" : staff ? " · you're an admin" : ""}
+          </Text>
+        </View>
+
         <Text style={styles.section}>about</Text>
         <View style={styles.card}>
           <TextInput
@@ -169,74 +191,77 @@ export default function CircleSettingsScreen() {
         ) : null}
 
         <Text style={styles.section}>who can find it</Text>
-        <View style={styles.segment}>
+        <View style={{ gap: 4 }}>
           {(["private", "public"] as const).map((v) => {
             const on = (c.visibility ?? "private") === v;
             return (
-              <Pressable
+              <ChoiceRow
                 key={v}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on, disabled: !staff }}
-                disabled={!staff || on}
+                icon={v === "private" ? LockIcon : GlobeIcon}
+                title={v === "private" ? "private circle" : "public circle"}
+                detail={v === "private" ? "invite or link only" : "anyone can find it and join"}
+                selected={on}
                 onPress={() => {
+                  if (!staff || on) return;
                   Haptics.selectionAsync().catch(() => undefined);
                   update.mutate({ visibility: v }, { onError: (e) => toast({ title: "Couldn't change it", detail: errorText(e), tone: "error" }) });
                 }}
-                style={[styles.segmentItem, on && styles.segmentOn]}
-              >
-                <Text style={[styles.segmentTitle, !on && { color: pin.muted }]}>{v}</Text>
-                <Text style={styles.segmentDetail}>{v === "private" ? "invite or link only" : "anyone can find and join"}</Text>
-              </Pressable>
+              />
             );
           })}
         </View>
 
-        <Text style={styles.section}>invite link</Text>
-        <View style={styles.linkRow}>
-          <Text numberOfLines={1} style={styles.linkText}>
-            {url ? url.replace(/^https?:\/\//, "") : "…"}
-          </Text>
+        <Text style={styles.section}>bring people in</Text>
+        {staff || c.visibility === "public" ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Copy invite link"
-            disabled={!url}
-            onPress={async () => {
-              await Clipboard.setStringAsync(url);
-              toast({ title: "Link copied", tone: "success" });
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => undefined);
+              setInviting(true);
             }}
-            style={styles.iconButton}
+            style={({ pressed }) => [styles.inviteBtn, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]}
           >
-            <Icon icon={Copy01Icon} size={18} color={pin.text} strokeWidth={1.8} />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Share invite link"
-            disabled={!url}
-            onPress={() => Share.share({ message: `Join my circle “${c.name}” on forooms: ${url}`, url }).catch(() => undefined)}
-            style={styles.iconButton}
-          >
-            <Icon icon={Share03Icon} size={18} color={pin.text} strokeWidth={1.8} />
-          </Pressable>
-        </View>
-        {staff ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() =>
-              Alert.alert("Reset the invite link?", "The old link will stop working. Anyone who already joined stays in.", [
-                { text: "Cancel", style: "cancel" },
-                { text: "Reset", style: "destructive", onPress: () => reset.mutate() },
-              ])
-            }
-            style={styles.resetRow}
-          >
-            <Icon icon={RefreshIcon} size={16} color={pin.muted} strokeWidth={1.8} />
-            <Text style={styles.resetText}>reset link</Text>
+            <Icon icon={UserAdd01Icon} size={20} color="#FFFFFF" strokeWidth={2} />
+            <Text style={styles.inviteBtnText}>invite friends</Text>
           </Pressable>
         ) : null}
+        <View style={styles.linkCard}>
+          <Text style={styles.linkLabel}>or share the link</Text>
+          <Text numberOfLines={1} selectable style={styles.linkText}>
+            {url ? url.replace(/^https?:\/\//, "") : "…"}
+          </Text>
+          <View style={styles.linkActions}>
+            <LinkAction
+              icon={Copy01Icon}
+              label="copy"
+              disabled={!url}
+              onPress={async () => {
+                await Clipboard.setStringAsync(url);
+                toast({ title: "Link copied", tone: "success" });
+              }}
+            />
+            <LinkAction
+              icon={Share03Icon}
+              label="share"
+              disabled={!url}
+              onPress={() => Share.share({ message: `Join my circle “${c.name}” on forooms: ${url}`, url }).catch(() => undefined)}
+            />
+            {staff ? (
+              <LinkAction
+                icon={RefreshIcon}
+                label="reset"
+                onPress={() =>
+                  Alert.alert("Reset the invite link?", "The old link will stop working. Anyone who already joined stays in.", [
+                    { text: "Cancel", style: "cancel" },
+                    { text: "Reset", style: "destructive", onPress: () => reset.mutate() },
+                  ])
+                }
+              />
+            ) : null}
+          </View>
+        </View>
 
-        <Text style={styles.section}>
-          members · {members.length}
-        </Text>
+        <Text style={styles.section}>people · {members.length}</Text>
         <View style={styles.card}>
           {members.map((m, i) => (
             <Pressable
@@ -287,7 +312,17 @@ export default function CircleSettingsScreen() {
           <Text style={styles.dangerText}>{owner ? "delete circle" : "leave circle"}</Text>
         </Pressable>
       </View>
+      <CircleInviteSheet circle={c} visible={inviting} onClose={() => setInviting(false)} />
     </ScrollView>
+  );
+}
+
+function LinkAction({ icon, label, onPress, disabled }: { icon: typeof Copy01Icon; label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label} invite link`} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.linkAction, pressed && { opacity: 0.75 }]}>
+      <Icon icon={icon} size={17} color={pin.text} strokeWidth={1.9} />
+      <Text style={styles.linkActionText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -296,23 +331,27 @@ const styles = StyleSheet.create({
   sheetClose: { position: "absolute", left: 20, top: 24, width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#262626", zIndex: 2 },
   sheetTitle: { color: pin.text, fontSize: 21, lineHeight: 27, fontFamily: "TitanOne", textAlign: "center" },
   body: { paddingHorizontal: 16, gap: 10 },
-  section: { color: pin.muted, fontSize: 13, fontWeight: "700", marginTop: 14, marginLeft: 4, textTransform: "uppercase", letterSpacing: 0.6 },
+  section: { color: pin.text, fontSize: 18, fontFamily: "TitanOne", lineHeight: 23, marginTop: 18, marginLeft: 2 },
+  hero: { height: 150, borderRadius: 26, borderCurve: "continuous", overflow: "hidden", padding: 16, justifyContent: "flex-end", marginTop: 4 },
+  heroShade: { experimental_backgroundImage: "linear-gradient(to bottom, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.7) 100%)" },
+  heroChip: { position: "absolute", top: 12, left: 12, flexDirection: "row", alignItems: "center", gap: 5, height: 26, paddingHorizontal: 10, borderRadius: 13, backgroundColor: "rgba(0,0,0,0.4)" },
+  heroChipText: { color: "#FFFFFF", fontSize: 12, fontWeight: "700" },
+  heroName: { color: "#FFFFFF", fontSize: 26, fontFamily: "TitanOne", lineHeight: 32 },
+  heroMeta: { color: "rgba(255,255,255,0.8)", fontSize: 13, fontWeight: "600", marginTop: 2 },
+  inviteBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, borderRadius: 25, backgroundColor: ORANGE },
+  inviteBtnText: { color: "#FFFFFF", fontSize: 17, fontFamily: "TitanOne", lineHeight: 22 },
+  linkCard: { gap: 10, padding: 14, borderRadius: 18, borderCurve: "continuous", backgroundColor: FIELD_FILL },
+  linkLabel: { color: pin.muted, fontSize: 13, fontWeight: "600" },
+  linkActions: { flexDirection: "row", gap: 8 },
+  linkAction: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 40, borderRadius: 20, backgroundColor: "#1C1C1C" },
+  linkActionText: { color: pin.text, fontSize: 14, fontWeight: "700" },
   card: { borderRadius: 18, borderCurve: "continuous", backgroundColor: FIELD_FILL, overflow: "hidden" },
   nameInput: { ...fieldInput, minHeight: 50, paddingHorizontal: 16 },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: "#262626", marginLeft: 16 },
   aboutInput: { ...fieldInput, minHeight: 90, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 14, textAlignVertical: "top" },
   save: { height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   saveText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700", lineHeight: 20 },
-  segment: { flexDirection: "row", gap: 10 },
-  segmentItem: { flex: 1, padding: 14, borderRadius: 18, backgroundColor: "#121212", borderWidth: 1.5, borderColor: "transparent", gap: 2 },
-  segmentOn: { borderColor: ORANGE },
-  segmentTitle: { color: pin.text, fontSize: 16, fontWeight: "800" },
-  segmentDetail: { color: pin.muted, fontSize: 12 },
-  linkRow: { flexDirection: "row", alignItems: "center", gap: 8, padding: 10, paddingLeft: 16, borderRadius: 18, backgroundColor: "#121212" },
-  linkText: { flex: 1, color: pin.text, fontSize: 15 },
-  iconButton: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "#1A1A1A" },
-  resetRow: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", marginLeft: 6 },
-  resetText: { color: pin.muted, fontSize: 14, fontWeight: "600" },
+  linkText: { color: pin.text, fontSize: 16, fontWeight: "600" },
   memberRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
   memberRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#262626" },
   memberName: { color: pin.text, fontSize: 16, fontWeight: "700" },

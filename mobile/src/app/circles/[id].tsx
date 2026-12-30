@@ -103,7 +103,7 @@ export default function CircleScreen() {
           />
         ) : null}
         <PeopleGrid
-          people={members.map((m) => ({ ...m, runs: m.role === "owner" || m.role === "admin", party: fresh && m.role === "owner" }))}
+          people={members.map((m) => ({ ...m, runs: m.role === "owner" || m.role === "admin", tag: m.role === "owner" ? "host" : "admin", party: fresh && m.role === "owner" }))}
           onPerson={(personId) => router.push({ pathname: "/person/[id]", params: { id: personId, layers: "1" } })}
           onInvite={canInvite ? () => setInviting(true) : undefined}
         />

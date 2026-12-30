@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { Link, useFocusEffect } from "expo-router";
-import { BubbleChatQuestionIcon, PlayIcon } from "@hugeicons/core-free-icons";
+import { BubbleChatQuestionIcon, Comment01Icon, PlayIcon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type Ref } from "react";
 import {
   ActivityIndicator,
@@ -402,6 +402,13 @@ export function PinCard({
           ) : (
             <View style={{ flex: 1 }} />
           )}
+          {/* Replies show on the tile, so lively conversations stand out. */}
+          {post.counts?.replies ? (
+            <View style={styles.replies} accessibilityLabel={`${post.counts.replies} replies`}>
+              <Icon icon={Comment01Icon} size={14} color={pin.muted} strokeWidth={1.9} />
+              <Text style={styles.repliesText}>{post.counts.replies}</Text>
+            </View>
+          ) : null}
           {onMore ? <MoreButton onPress={() => onMore(post)} /> : null}
         </View>
       )}
@@ -1021,6 +1028,8 @@ const styles = StyleSheet.create({
     paddingLeft: 6,
   },
   title: { flex: 1, color: pin.text, fontSize: 15, fontWeight: "500" },
+  replies: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 4 },
+  repliesText: { color: pin.muted, fontSize: 12, fontWeight: "700" },
   more: { width: 40, height: 40, alignItems: "flex-end", justifyContent: "center" },
   moreInner: {
     flexDirection: "row",
