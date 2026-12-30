@@ -7,6 +7,7 @@ import type { Participant, Room as LKRoom } from "livekit-client";
 import { liveApi, liveKeys, type LiveChat, type LiveJoin, type LiveReaction, type LiveRole, type LiveRoom } from "@/api/live";
 import { errorText, useToast } from "@/components/toast";
 import { useAuth } from "@/auth/auth-context";
+import { ApiError } from "@/lib/api-client";
 
 /**
  * The one live room you're in, kept above every screen so the audio carries
@@ -55,7 +56,9 @@ type LiveValue = {
   micOn: boolean;
   endReason: EndReason | null;
   join: (id: string) => Promise<boolean>;
-  start: (input: { title: string; topic?: string | null }) => Promise<string | null>;
+  start: (input: { title: string; topic?: string | null; forumId?: string; channelId?: string }) => Promise<string | null>;
+  /** You can run the room: its host, or a moderator of its foroom. */
+  manages: boolean;
   leave: () => Promise<void>;
   end: () => Promise<void>;
   toggleMic: () => Promise<void>;
@@ -257,7 +260,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   );
 
   const start = useCallback(
-    async (input: { title: string; topic?: string | null }) => {
+    async (input: { title: string; topic?: string | null; forumId?: string; channelId?: string }) => {
       if (!supported) return null;
       await disconnect();
       setStatus("connecting");
@@ -269,6 +272,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         setStatus("idle");
         await disconnect();
+        // Someone's already live in that room: go to theirs.
+        const existing = e instanceof ApiError && e.code === "live_exists" ? (e.details as { id?: string } | undefined)?.id : undefined;
+        if (existing) {
+          toast({ title: "Someone's already live here", detail: "Taking you to their room." });
+          return existing;
+        }
         toast({ title: "Couldn't go live", detail: errorText(e), tone: "error" });
         return null;
       }
@@ -362,6 +371,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       status,
       room: card,
       role: me?.role ?? card?.role ?? "listener",
+      manages: Boolean(card?.manages) || me?.role === "host",
       people,
       micOn: Boolean(me?.micOn),
       endReason,

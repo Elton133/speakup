@@ -282,7 +282,7 @@ function ForoomRow({ foroom, onOpen }: { foroom: SearchForoom; onOpen?: () => vo
       }}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
     >
-      <ForumMark name={foroom.name} avatarUrl={foroom.avatarUrl} size={46} />
+      <ForumMark name={foroom.name} avatarUrl={foroom.avatarUrl} coverUrl={foroom.coverUrl} size={46} />
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={styles.rowName}>
           {foroom.name}

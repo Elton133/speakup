@@ -8,20 +8,24 @@ import { AppText as Text } from "@/components/app-text";
 export const FORUM_BG = require("@/assets/images/forum-bg.jpg");
 
 /**
- * A forum's square mark: its photo when it has one, otherwise the Forooms
- * gradient with the forum's initial in the wordmark font.
+ * A forum's square mark: its profile photo, else its cover photo, and only
+ * when it has neither the Forooms gradient with its initial (a placeholder,
+ * gone as soon as a photo is set).
  */
 export function ForumMark({
   name,
-  avatarUrl,
+  avatarUrl: avatar,
+  coverUrl,
   size,
   style,
 }: {
   name: string;
   avatarUrl?: string | null;
+  coverUrl?: string | null;
   size: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const avatarUrl = avatar || coverUrl || null;
   return (
     <View style={[styles.mark, { width: size, height: size, borderRadius: size * 0.3 }, style]}>
       <Image source={avatarUrl ? { uri: avatarUrl } : cardFor({ id: name }).image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />

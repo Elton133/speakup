@@ -60,7 +60,7 @@ function LiveForumCard({ forum }: { forum: Forum }) {
       onPress={() => openLive(forum)}
       style={({ pressed }) => [styles.live, pressed && { opacity: 0.8 }]}
     >
-      <ForumMark name={forum.name} avatarUrl={forum.avatarUrl} size={44} />
+      <ForumMark name={forum.name} avatarUrl={forum.avatarUrl} coverUrl={forum.coverUrl} size={44} />
       <View style={{ flex: 1, gap: 3 }}>
         <Text numberOfLines={1} style={styles.liveName}>
           {forum.name}
@@ -103,7 +103,7 @@ function MyForumCard({ forum, pinned, onTogglePin }: { forum: Forum; pinned: boo
     >
       <View style={styles.mineBody}>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <ForumMark name={forum.name} avatarUrl={forum.avatarUrl} size={34} />
+          <ForumMark name={forum.name} avatarUrl={forum.avatarUrl} coverUrl={forum.coverUrl} size={34} />
           {pinned ? <Text style={styles.pin}>📌</Text> : null}
         </View>
         <Text numberOfLines={2} style={styles.mineName}>
@@ -144,7 +144,7 @@ function ForumCard({ forum, categoryName }: { forum: Forum; categoryName?: strin
     >
       <View style={styles.cardBody}>
         <View style={styles.cardHead}>
-          <ForumMark name={forum.name} avatarUrl={forum.avatarUrl} size={48} />
+          <ForumMark name={forum.name} avatarUrl={forum.avatarUrl} coverUrl={forum.coverUrl} size={48} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text numberOfLines={2} style={styles.cardName}>
               {forum.name}

@@ -20,7 +20,15 @@ export type LiveRoom = {
   startedAt: string;
   /** Your role in it. */
   role: LiveRole;
+  /** The foroom and room it's in, when it's in one. */
+  forum?: { id: string; name: string; avatarUrl: string | null; coverUrl: string | null } | null;
+  channel?: { id: string; name: string } | null;
+  /** You can run it: the host, or a moderator of its foroom. Sent on join. */
+  manages?: boolean;
 };
+
+/** Where a live starts: on its own, or in a foroom's room. */
+export type LivePlace = { forumId: string; channelId: string; forumName: string; roomName: string };
 
 export type LiveJoin = { url: string; token: string; role: LiveRole };
 
@@ -31,20 +39,20 @@ export type LiveChat = { id: string; body: string; at: string; author: ApiAuthor
 export const LIVE_REACTIONS = ["❤️", "😂", "👏", "🔥", "💯", "🙌", "👀", "🙏"] as const;
 export type LiveReaction = (typeof LIVE_REACTIONS)[number];
 
-export const liveKeys = { all: ["live"] as const, room: (id: string) => ["live", id] as const };
+export const liveKeys = { all: ["live"] as const, forum: (id: string) => ["live", "forum", id] as const };
 
-/** Rooms live now. Empty for under-18s and when the server has no LiveKit. */
-export function useLiveRooms() {
+/** Rooms live now (one foroom's, with `forumId`). Empty for under-18s and when the server has no LiveKit. */
+export function useLiveRooms(forumId?: string) {
   return useQuery({
-    queryKey: liveKeys.all,
-    queryFn: () => api<{ rooms: LiveRoom[] }>("/live"),
+    queryKey: forumId ? liveKeys.forum(forumId) : liveKeys.all,
+    queryFn: () => api<{ rooms: LiveRoom[] }>("/live", forumId ? { params: { forumId } } : undefined),
     select: (d) => d.rooms,
     refetchInterval: 20_000,
   });
 }
 
 export const liveApi = {
-  create: (input: { title: string; topic?: string | null }) =>
+  create: (input: { title: string; topic?: string | null; forumId?: string; channelId?: string }) =>
     api<{ room: LiveRoom; join: LiveJoin }>("/live", { method: "POST", data: input }),
   join: (id: string) => api<{ room: LiveRoom; join: LiveJoin }>(`/live/${id}/join`, { method: "POST" }),
   hand: (id: string, up: boolean) => api(`/live/${id}/hand`, { method: "POST", data: { up } }),

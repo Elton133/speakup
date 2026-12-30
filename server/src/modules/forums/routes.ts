@@ -574,7 +574,7 @@ forumsRouter.get(
         here: r.here.length,
         lastMessageAt: r.c.lastMessageAt ? r.c.lastMessageAt.toISOString() : null,
         people: faceIds[i]!.map((id) => userById.get(id)).filter(Boolean),
-        forum: { id: String(r.f._id), name: r.f.name, avatarUrl: r.f.avatarUrl ?? null, memberCount: r.f.memberCount, joined: memberOf.has(String(r.f._id)) },
+        forum: { id: String(r.f._id), name: r.f.name, avatarUrl: r.f.avatarUrl ?? null, coverUrl: r.f.coverUrl ?? null, memberCount: r.f.memberCount, joined: memberOf.has(String(r.f._id)) },
       })),
     });
   }),
