@@ -1,4 +1,5 @@
 import { Schema, model, type InferSchemaType, type HydratedDocument } from "mongoose";
+import { messageMediaSchema, reactionSchema } from "../lib/message-media.ts";
 
 /**
  * Every forum sits in one of the twenty Forooms topics (the same list as the
@@ -113,7 +114,10 @@ const messageSchema = new Schema(
     forumId: { type: Schema.Types.ObjectId, ref: "Forum", required: true },
     channelId: { type: Schema.Types.ObjectId, ref: "ForumChannel", required: true },
     authorId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    body: { type: String, required: true, maxlength: 2000 },
+    // Text, or a photo, voice note, video or sticker (media can have a caption).
+    body: { type: String, default: "", maxlength: 2000 },
+    media: { type: messageMediaSchema, default: null },
+    reactions: { type: [reactionSchema], default: [] },
     replyToId: { type: Schema.Types.ObjectId, default: null },
     status: { type: String, enum: ["live", "held", "removed"], default: "live" },
     deletedAt: { type: Date, default: null },

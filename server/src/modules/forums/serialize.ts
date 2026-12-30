@@ -1,3 +1,4 @@
+import { mediaPreview, reactionSummary } from "../../lib/message-media.ts";
 import { Types, trusted } from "mongoose";
 import {
   FORUM_CATEGORIES,
@@ -95,8 +96,18 @@ export async function serializeForum(forum: ForumDoc, viewerId?: string) {
 
 /** Messages in the app's shape, with authors and reply previews resolved per page. */
 export async function serializeMessages(
-  messages: { _id: Types.ObjectId; channelId: Types.ObjectId; authorId: Types.ObjectId; body: string; createdAt: Date; replyToId?: Types.ObjectId | null }[],
-  replyTargets: { _id: Types.ObjectId; authorId: Types.ObjectId; body: string }[],
+  messages: {
+    _id: Types.ObjectId;
+    channelId: Types.ObjectId;
+    authorId: Types.ObjectId;
+    body: string;
+    media?: { kind: string } | null;
+    reactions?: { userId: Types.ObjectId; emoji: string }[] | null;
+    createdAt: Date;
+    replyToId?: Types.ObjectId | null;
+  }[],
+  replyTargets: { _id: Types.ObjectId; authorId: Types.ObjectId; body: string; media?: { kind: string } | null }[],
+  viewerId?: string,
 ) {
   const authorIds = [...new Set([...messages, ...replyTargets].map((m) => String(m.authorId)))];
   const users = await UserModel.find({ _id: trusted({ $in: authorIds.map((id) => new Types.ObjectId(id)) }) });
@@ -112,12 +123,14 @@ export async function serializeMessages(
         channelId: String(m.channelId),
         author: publicUser(author),
         body: m.body,
+        media: m.media ?? null,
+        reactions: reactionSummary(m.reactions, viewerId ?? ""),
         createdAt: m.createdAt.toISOString(),
         replyTo: target
           ? {
               id: String(target._id),
               authorName: byId.get(String(target.authorId))?.displayName ?? "Someone",
-              body: target.body.slice(0, 140),
+              body: mediaPreview(target.body, target.media).slice(0, 140),
             }
           : null,
       };

@@ -26,7 +26,8 @@ import {
 } from "../../models/forum.ts";
 import { registerTarget } from "../reports/targets.ts";
 import { serializeForum, serializeForums, serializeMessages } from "./serialize.ts";
-import { deleteReplacedImage, isOwnImageUpload } from "../media/routes.ts";
+import { deleteReplacedImage, isOwnImageUpload, isOwnMediaUrl } from "../media/routes.ts";
+import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, savedMedia, setReaction } from "../../lib/message-media.ts";
 
 /**
  * Forums: category → forum (made by people, led by moderators) → channels
@@ -664,11 +665,11 @@ forumsRouter.get(
     const page = rows.slice(0, limit);
     const replyIds = page.flatMap((m) => (m.replyToId ? [m.replyToId] : []));
     const targets = replyIds.length
-      ? await ChannelMessageModel.find({ _id: trusted({ $in: replyIds }), deletedAt: null, status: "live" }).select("authorId body").lean()
+      ? await ChannelMessageModel.find({ _id: trusted({ $in: replyIds }), deletedAt: null, status: "live" }).select("authorId body media").lean()
       : [];
     if (req.userId) markActive(`channel:${forumId}:${channelId}`, req.userId);
     res.json({
-      messages: await serializeMessages(page, targets),
+      messages: await serializeMessages(page, targets, req.userId),
       nextCursor: rows.length > limit ? String(page.at(-1)?._id) : null,
     });
   }),
@@ -688,34 +689,38 @@ forumsRouter.post(
   requireAuth,
   handler(async (req, res) => {
     const { forumId, channelId } = await channelOf(req);
-    const input = z
-      .object({
-        body: z.string().trim().min(1).max(2000),
-        replyToId: z.string().refine((v) => Types.ObjectId.isValid(v)).nullish(),
-      })
-      .parse(req.body);
+    const input = messageInput.parse(req.body);
+    const { replyToId } = z.object({ replyToId: z.string().refine((v) => Types.ObjectId.isValid(v)).nullish() }).parse(req.body);
+    const url = mediaUrl(input.media);
+    if (url && !isOwnMediaUrl(url)) throw badRequest("Upload it through Forooms first.");
     const member = await membership(forumId, req.userId);
     if (!member || member.bannedAt) throw forbidden("Join the forum to take part.");
 
     let replyTo = null;
-    if (input.replyToId) {
-      replyTo = await ChannelMessageModel.findOne({ _id: input.replyToId, channelId, deletedAt: null, status: "live" }).lean();
+    if (replyToId) {
+      replyTo = await ChannelMessageModel.findOne({ _id: replyToId, channelId, deletedAt: null, status: "live" }).lean();
       if (!replyTo) throw badRequest("That message is no longer here.");
       if (await isBlockedEitherWay(req.userId!, String(replyTo.authorId))) throw forbidden("You can't reply to them.");
     }
 
-    const check = await screenAfterPublish(input.body, { kind: "message", authorId: req.userId!, youthAudience: true });
+    const check = await screenAfterPublish(input.body, {
+      kind: "message",
+      authorId: req.userId!,
+      youthAudience: true,
+      imageUrls: input.media?.kind === "photo" ? [input.media.url] : [],
+    });
     const message = await ChannelMessageModel.create({
       forumId,
       channelId,
       authorId: req.userId,
       body: input.body,
+      media: savedMedia(input.media),
       replyToId: replyTo?._id ?? null,
       status: check.status,
     });
     await check.afterSave("message", message._id);
 
-    const [serialized] = await serializeMessages([message], replyTo ? [replyTo] : []);
+    const [serialized] = await serializeMessages([message], replyTo ? [replyTo] : [], req.userId);
     if (check.status === "live") {
       await ForumChannelModel.updateOne({ _id: channelId }, { $inc: { messageCount: 1 }, $set: { lastMessageAt: new Date() } });
       await bumpActivity(forumId, 1);
@@ -729,13 +734,68 @@ forumsRouter.post(
             actorId: req.userId,
             forumId,
             channelId,
-            text: input.body.slice(0, 120),
+            text: mediaPreview(input.body, input.media).slice(0, 120),
           });
         }
       }
     }
     markActive(`channel:${forumId}:${channelId}`, req.userId!);
     res.status(201).json({ message: serialized, moderation: { status: check.status, crisis: check.crisis } });
+  }),
+);
+
+/**
+ * POST /forums/:id/channels/:channelId/invite { userIds } → { invited }
+ * Bring friends (people who follow you back) into a room, in the app: they
+ * get a notification that opens the room.
+ */
+forumsRouter.post(
+  "/:id/channels/:channelId/invite",
+  requireAuth,
+  handler(async (req, res) => {
+    const { forumId, channelId, channel } = await channelOf(req);
+    const member = await membership(forumId, req.userId);
+    if (!member || member.bannedAt) throw forbidden("Join the foroom to invite people.");
+    const { userIds } = z.object({ userIds: z.array(z.string().refine((v) => Types.ObjectId.isValid(v))).min(1).max(20) }).parse(req.body);
+    const forum = await ForumModel.findById(forumId).select("name").lean();
+    const me = new Types.ObjectId(req.userId);
+    let invited = 0;
+    for (const id of userIds) {
+      const them = new Types.ObjectId(id);
+      const [iFollow, theyFollow] = await Promise.all([
+        FollowModel.exists({ followerId: me, followeeId: them }),
+        FollowModel.exists({ followerId: them, followeeId: me }),
+      ]);
+      if (!iFollow || !theyFollow) continue; // friends only
+      void notify({
+        userId: them,
+        type: "forum_invite",
+        actorId: req.userId,
+        forumId,
+        channelId,
+        text: `invited you to “${channel.name}” in ${forum?.name ?? "a foroom"}`,
+      });
+      invited += 1;
+    }
+    res.json({ invited });
+  }),
+);
+
+/** A tapback on a room message, for members. One per person; null removes yours. */
+forumsRouter.post(
+  "/:id/channels/:channelId/messages/:messageId/reaction",
+  requireAuth,
+  handler(async (req, res) => {
+    const { forumId, channelId } = await channelOf(req);
+    const member = await membership(forumId, req.userId);
+    if (!member || member.bannedAt) throw forbidden("Join the foroom to take part.");
+    const messageId = oid(req.params.messageId, "message id");
+    const { emoji } = reactionInput.parse(req.body);
+    if (!(await ChannelMessageModel.exists({ _id: messageId, channelId, deletedAt: null, status: "live" }))) throw notFound("Message not found");
+    await setReaction(ChannelMessageModel, messageId, req.userId!, emoji);
+    const m = await ChannelMessageModel.findById(messageId).select("reactions").lean();
+    emitTo(`channel:${forumId}:${channelId}`, "reaction", { id: String(messageId) });
+    res.json({ reactions: reactionSummary(m?.reactions, req.userId!) });
   }),
 );
 
