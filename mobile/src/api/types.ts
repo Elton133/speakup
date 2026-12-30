@@ -134,14 +134,31 @@ export type ApiProfile = ApiAuthor & {
 /** In follower lists the server also says whether you follow each person. */
 export type UserPage = { users: (ApiAuthor & { viewerFollowing?: boolean })[]; nextCursor: string | null };
 
+/**
+ * Media as sent when posting. A Cloudflare Stream video goes by `streamUid`
+ * alone; the server fills in its URLs.
+ */
+export type PostMediaInput = {
+  kind: ApiMedia["kind"];
+  url?: string;
+  streamUid?: string;
+  posterUrl?: string | null;
+  width?: number | null;
+  height?: number | null;
+  durationMs?: number | null;
+  alt?: string;
+};
+
 export type CreatePostInput = {
+  /** "gallery" lets a post carry up to ten photos and videos (otherwise four). */
+  format?: "gallery" | null;
   kind?: PostKind;
   body?: string;
   topic?: string | null;
   scripture?: string | null;
   isAnonymous?: boolean;
   replyAudience?: ReplyAudience;
-  media?: Omit<ApiMedia, "status">[];
+  media?: PostMediaInput[];
   pollOptions?: string[];
   pollEndsAt?: string | null;
   parentId?: string | null;

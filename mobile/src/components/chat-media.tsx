@@ -24,7 +24,7 @@ const clockOf = (ms: number) => {
 const VIDEO_MAX_S = 180;
 
 /**
- * Pick a photo or video from the library, or take a photo with the camera,
+ * Pick a photo or video from the library, or take one with the camera,
  * and upload it (photos are shrunk on the phone first; videos are capped at
  * three minutes). Resolves to the media to send, or null if cancelled.
  */
@@ -43,12 +43,19 @@ export function usePhotoSender() {
     }
     const result =
       source === "camera"
-        ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 1 })
+        ? await ImagePicker.launchCameraAsync({
+            mediaTypes: ["images", "videos"],
+            quality: 1,
+            videoMaxDuration: VIDEO_MAX_S,
+            videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+          })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ["images", "videos"],
             quality: 1,
             videoMaxDuration: VIDEO_MAX_S,
             videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+            // JPEG and H.264 rather than HEIC/HEVC, which some phones can't show.
+            preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
           });
     if (result.canceled) return null;
     const asset = result.assets[0];
