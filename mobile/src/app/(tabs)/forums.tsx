@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
   pin: { fontSize: 14 },
   pinHint: { color: pin.muted, fontSize: 12, paddingHorizontal: 16, paddingTop: 8 },
   fabWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  fab: { height: 54, paddingHorizontal: 28, borderRadius: 27, alignItems: "center", justifyContent: "center", backgroundColor: "#EC5800", boxShadow: "0 8px 24px rgba(236,88,0,0.35)" },
+  fab: { height: 54, paddingHorizontal: 28, borderRadius: 27, alignItems: "center", justifyContent: "center", backgroundColor: "#EC5800" },
   fabText: { color: "#FFFFFF", fontSize: 20, fontFamily: "TitanOne", lineHeight: 26 },
   mineName: { color: pin.text, fontSize: 15, fontWeight: "600", lineHeight: 20 },
   meta: { color: pin.muted, fontSize: 13 },

@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { ApiAuthor } from "./types";
+import { withMyReaction, type MessageMedia, type MessageReaction } from "./social";
 
 /**
  * Forums: system categories → forums (created by people, led by moderators)
@@ -102,8 +103,11 @@ export type ChannelMessage = {
   channelId: string;
   author: ApiAuthor;
   body: string;
+  media?: MessageMedia | null;
+  reactions?: MessageReaction[];
   createdAt: string;
   replyTo: { id: string; authorName: string; body: string } | null;
+  held?: boolean;
 };
 
 type ForumPage = { forums: Forum[]; nextCursor: string | null };
@@ -260,8 +264,8 @@ export function useSendMessage(forumId: string, channelId: string) {
   const client = useQueryClient();
   const key = fk.messages(forumId, channelId);
   return useMutation({
-    mutationFn: (input: { body: string; replyToId?: string }) =>
-      api<{ message: ChannelMessage }>(`/forums/${forumId}/channels/${channelId}/messages`, {
+    mutationFn: (input: { body?: string; media?: MessageMedia; replyToId?: string }) =>
+      api<{ message: ChannelMessage; moderation?: { status: string } }>(`/forums/${forumId}/channels/${channelId}/messages`, {
         method: "POST",
         data: input,
       }),
@@ -372,5 +376,22 @@ export function useLiveRooms(enabled = true) {
     select: (data) => data.rooms,
     enabled,
     refetchInterval: 20_000,
+  });
+}
+
+/** A tapback on a room message. Shows at once; the server's answer settles it. */
+export function useReactChannelMessage(forumId: string, channelId: string) {
+  const client = useQueryClient();
+  const key = fk.messages(forumId, channelId);
+  const patch = (messageId: string, fn: (r: MessageReaction[] | undefined) => MessageReaction[]) =>
+    client.setQueryData<{ pages: MessagePage[]; pageParams: unknown[] }>(key, (d) =>
+      d ? { ...d, pages: d.pages.map((p) => ({ ...p, messages: p.messages.map((m) => (m.id === messageId ? { ...m, reactions: fn(m.reactions) } : m)) })) } : d,
+    );
+  return useMutation({
+    mutationFn: ({ messageId, emoji }: { messageId: string; emoji: string | null }) =>
+      api<{ reactions: MessageReaction[] }>(`/forums/${forumId}/channels/${channelId}/messages/${messageId}/reaction`, { method: "POST", data: { emoji } }),
+    onMutate: ({ messageId, emoji }) => patch(messageId, (r) => withMyReaction(r, emoji)),
+    onSuccess: ({ reactions }, { messageId }) => patch(messageId, () => reactions),
+    onError: () => client.invalidateQueries({ queryKey: key }),
   });
 }

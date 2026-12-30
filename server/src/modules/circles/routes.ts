@@ -25,7 +25,7 @@ import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, s
  *   GET    /circles/:id                     → { circle }      (members only)
  *   PATCH  /circles/:id { name?, description? }        → { circle }   (owner)
  *   DELETE /circles/:id                     → 204             (owner)
- *   POST   /circles/:id/invites { userIds } → { invited }     (owner)
+ *   POST   /circles/:id/invites { userIds } → { invited }     (owner/admins; any member if public)
  *   POST   /circles/:id/accept              → { circle }
  *   POST   /circles/:id/decline             → 204
  *   DELETE /circles/:id/membership          → 204             (leave)
@@ -300,7 +300,9 @@ circlesRouter.post(
   requireAuth,
   handler(async (req, res) => {
     const circle = await liveCircle(oid(req.params.id));
-    await requireStaff(circle._id, req.userId!);
+    // Anyone in a public circle can bring friends in; a private one is up to its owner and admins.
+    if (circle.visibility === "public") await requireMember(circle._id, req.userId!);
+    else await requireStaff(circle._id, req.userId!);
     const { userIds } = z.object({ userIds: z.array(z.string().refine((v) => Types.ObjectId.isValid(v))).min(1).max(CIRCLE_MAX) }).parse(req.body);
     const current = await CircleMemberModel.countDocuments({ circleId: circle._id });
     if (current + userIds.length > CIRCLE_MAX) throw badRequest(`A circle can have up to ${CIRCLE_MAX} people.`);

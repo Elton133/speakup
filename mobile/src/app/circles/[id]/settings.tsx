@@ -1,4 +1,4 @@
-import { Copy01Icon, RefreshIcon, Share03Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, Copy01Icon, RefreshIcon, Share03Icon } from "@hugeicons/core-free-icons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
@@ -7,7 +7,7 @@ import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, Share, StyleShe
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
-import { PinAvatar, PinHeader } from "@/components/pin-ui";
+import { PinAvatar } from "@/components/pin-ui";
 import { errorText, useToast } from "@/components/toast";
 import { useAuth } from "@/auth/auth-context";
 import {
@@ -50,7 +50,7 @@ export default function CircleSettingsScreen() {
   const [name, setName] = useState<string | null>(null);
   const [about, setAbout] = useState<string | null>(null);
 
-  if (!c) return <View style={{ flex: 1, backgroundColor: pin.bg }}><PinHeader title="circle settings" /></View>;
+  if (!c) return <View style={{ flex: 1, backgroundColor: pin.sheet }} />;
 
   const url = link.data ? `${WEB}/c/${link.data}` : "";
   const nameValue = name ?? c.name;
@@ -111,8 +111,16 @@ export default function CircleSettingsScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PinHeader title="circle settings" />
+    <View style={{ flex: 1, backgroundColor: pin.sheet }}>
+      {/* A sheet over the circle: a bold title and a round close, as in the other sheets. */}
+      <View style={styles.sheetHead}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} onPress={() => router.back()} style={styles.sheetClose}>
+          <Icon icon={Cancel01Icon} size={22} color={pin.text} strokeWidth={2} />
+        </Pressable>
+        <Text accessibilityRole="header" style={styles.sheetTitle}>
+          circle settings
+        </Text>
+      </View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 40 }]}>
         <Text style={styles.section}>about</Text>
         <View style={styles.card}>
@@ -224,7 +232,7 @@ export default function CircleSettingsScreen() {
               key={m.id}
               accessibilityRole="button"
               accessibilityLabel={`${m.displayName}, ${m.role}`}
-              onPress={() => (staff ? memberMenu(m) : router.push({ pathname: "/person/[id]", params: { id: m.id } }))}
+              onPress={() => (staff ? memberMenu(m) : router.push({ pathname: "/person/[id]", params: { id: m.id, layers: "2" } }))}
               style={({ pressed }) => [styles.memberRow, i > 0 && styles.memberRule, pressed && { opacity: 0.7 }]}
             >
               <PinAvatar name={m.displayName} color={m.avatarColor} url={m.avatarUrl} size={40} />
@@ -273,6 +281,9 @@ export default function CircleSettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  sheetHead: { height: 76, justifyContent: "center", paddingTop: 14 },
+  sheetClose: { position: "absolute", left: 20, top: 24, width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#3A3A37", zIndex: 2 },
+  sheetTitle: { color: pin.text, fontSize: 21, fontWeight: "800", textAlign: "center" },
   body: { paddingHorizontal: 16, gap: 10 },
   section: { color: pin.muted, fontSize: 13, fontWeight: "700", marginTop: 14, marginLeft: 4, textTransform: "uppercase", letterSpacing: 0.6 },
   card: { borderRadius: 20, backgroundColor: "#1C1C1A", overflow: "hidden" },

@@ -1,10 +1,11 @@
-import { ArrowLeft01Icon, ArrowRight01Icon, CheckmarkCircle02Icon, GlobeIcon, LockIcon, PinIcon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, GlobeIcon, LockIcon, PinIcon } from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
 import { AppText as Text } from "@/components/app-text";
+import { ChoiceRow } from "@/components/choice-row";
 import { Icon } from "@/components/icon";
 import { PinSheet } from "@/components/pin-sheet";
 import { errorText, useToast } from "@/components/toast";
@@ -64,12 +65,16 @@ export function HostRoomSheet({ forumId, visible, onClose }: { forumId: string; 
   const out = reduced ? undefined : FadeOut.duration(120);
 
   return (
-    <PinSheet visible={visible} onClose={close} grabber>
+    <PinSheet
+      visible={visible}
+      onClose={close}
+      grabber
+      round
+      title={step === "main" ? "host a room" : step === "type" ? "who's it for?" : "pinned item"}
+      onBack={step === "main" ? undefined : () => setStep("main")}
+    >
       {step === "main" ? (
         <Animated.View key="main" entering={fade} exiting={out} style={styles.body}>
-          <Text accessibilityRole="header" style={styles.title}>
-            host a room
-          </Text>
           <Row icon={type.icon} title={type.title} detail={type.detail} onPress={() => setStep("type")} />
           <TextInput
             value={title}
@@ -99,35 +104,24 @@ export function HostRoomSheet({ forumId, visible, onClose }: { forumId: string; 
           </Pressable>
         </Animated.View>
       ) : step === "type" ? (
-        <Animated.View key="type" entering={fade} exiting={out} style={styles.body}>
-          <Head title="who's it for?" onBack={() => setStep("main")} />
-          {ACCESS.map((a) => {
-            const on = a.key === access;
-            return (
-              <Pressable
-                key={a.key}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => undefined);
-                  setAccess(a.key);
-                  setStep("main");
-                }}
-                style={({ pressed }) => [styles.row, on && styles.rowOn, pressed && { opacity: 0.8 }]}
-              >
-                <Icon icon={a.icon} size={22} color={pin.text} strokeWidth={1.8} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowTitle}>{a.title}</Text>
-                  <Text style={styles.rowDetail}>{a.detail}</Text>
-                </View>
-                {on ? <Icon icon={CheckmarkCircle02Icon} size={22} color={ORANGE} strokeWidth={1.8} /> : null}
-              </Pressable>
-            );
-          })}
+        <Animated.View key="type" entering={fade} exiting={out} style={styles.choices}>
+          {ACCESS.map((a) => (
+            <ChoiceRow
+              key={a.key}
+              icon={a.icon}
+              title={a.title}
+              detail={a.detail}
+              selected={a.key === access}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => undefined);
+                setAccess(a.key);
+                setStep("main");
+              }}
+            />
+          ))}
         </Animated.View>
       ) : (
         <Animated.View key="pin" entering={fade} exiting={out} style={styles.body}>
-          <Head title="pinned item" onBack={() => setStep("main")} />
           <View style={styles.tabs}>
             {(["banner", "link"] as const).map((k) => (
               <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: pinKind === k }} onPress={() => setPinKind(k)} style={[styles.tab, pinKind === k && styles.tabOn]}>
@@ -193,36 +187,20 @@ function Row({ icon, title, detail, onPress }: { icon: typeof GlobeIcon; title: 
   );
 }
 
-function Head({ title, onBack }: { title: string; onBack: () => void }) {
-  return (
-    <View style={styles.head}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={onBack} style={styles.back}>
-        <Icon icon={ArrowLeft01Icon} size={22} color={pin.text} strokeWidth={1.8} />
-      </Pressable>
-      <Text accessibilityRole="header" style={styles.title}>
-        {title}
-      </Text>
-      <View style={{ width: 40 }} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingTop: 4, gap: 14 },
-  title: { color: pin.text, fontSize: 18, fontWeight: "800", textAlign: "center" },
-  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  back: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "#2A2A28" },
+  body: { paddingHorizontal: 22, paddingTop: 6, gap: 14 },
+  choices: { paddingHorizontal: 22, paddingTop: 14, gap: 5 },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: "#262624", borderWidth: 1, borderColor: "#34342F" },
   rowOn: { borderColor: ORANGE },
   rowTitle: { color: pin.text, fontSize: 16, fontWeight: "700" },
   rowDetail: { color: pin.muted, fontSize: 13, marginTop: 2 },
   input: { minHeight: 56, paddingHorizontal: 18, paddingVertical: 14, borderRadius: 18, backgroundColor: "#262624", color: pin.text, fontSize: 17, fontFamily: "GoogleSansFlex" },
-  banner: { minHeight: 150, textAlignVertical: "top", fontSize: 15, lineHeight: 21 },
+  banner: { minHeight: 170, borderRadius: 20, padding: 22, paddingTop: 22, backgroundColor: "#2C2C2A", textAlignVertical: "top", fontSize: 19, lineHeight: 26 },
   tabs: { flexDirection: "row", gap: 8 },
-  tab: { paddingHorizontal: 16, height: 38, borderRadius: 19, justifyContent: "center", borderWidth: 1, borderColor: "#3A3A36" },
-  tabOn: { backgroundColor: "#3A3A36" },
-  tabText: { color: pin.muted, fontSize: 15, fontWeight: "700" },
+  tab: { paddingHorizontal: 15, height: 39, borderRadius: 20, justifyContent: "center", borderWidth: 1.5, borderColor: "#3A3A37" },
+  tabOn: { backgroundColor: "#3A3A37", borderColor: "#E6E6E0" },
+  tabText: { color: pin.text, fontSize: 18, fontWeight: "800" },
   hint: { color: pin.muted, fontSize: 13, lineHeight: 18 },
-  go: { height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE, marginTop: 4 },
-  goText: { color: "#FFFFFF", fontSize: 17, fontWeight: "800", lineHeight: 21 },
+  go: { height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE, marginTop: 4 },
+  goText: { color: "#FFFFFF", fontSize: 20, fontWeight: "800", lineHeight: 24 },
 });

@@ -1,14 +1,16 @@
-import { Add01Icon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, GlobeIcon, LockIcon, MoreHorizontalIcon, Share03Icon } from "@hugeicons/core-free-icons";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useMemo, useState } from "react";
-import { Pressable, Share, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { useAuth } from "@/auth/auth-context";
-import { Chat, PrivateChatHeader } from "@/components/chat";
+import { Chat, SheetGrabber } from "@/components/chat";
+import { CircleInviteSheet } from "@/components/invite-friends-sheet";
+import { PeopleGrid, StageNudge, StagePrompt } from "@/components/stage-people";
 import { Icon } from "@/components/icon";
-import { PinAvatar } from "@/components/pin-ui";
 import { useCircle, useCircleLink, useCircleMessages, useReactCircleMessage, useSendCircleMessage, type Circle } from "@/api/social";
 import { errorText } from "@/components/toast";
+import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
 
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
@@ -52,19 +54,41 @@ export default function CircleScreen() {
     onError: (err: Error) => setNote(errorText(err)),
   };
 
+  const openSettings = member ? () => router.push({ pathname: "/circles/[id]/settings", params: { id } } as unknown as Href) : undefined;
+  const canRun = c?.viewerRole === "owner" || c?.viewerRole === "admin";
+  // Anyone in a public circle can bring friends in; a private one is up to its owner and admins.
+  const canInvite = canRun || (member && c?.visibility === "public");
+  const [inviting, setInviting] = useState(false);
+  const [noteDismissed, setNoteDismissed] = useState(false);
+  const members = (c?.members ?? []).filter((m) => m.status === "active");
+  const me = members.find((m) => m.id === user?.id);
+  const fresh = !messages.isPending && lines.length === 0;
+
   return (
-    <View style={{ flex: 1, backgroundColor: pin.bg }}>
-      <PrivateChatHeader
-        title={c?.name ?? name ?? "Circle"}
-        subtitle={c ? `${c.visibility === "public" ? "public" : "private"} · ${c.memberCount} ${c.memberCount === 1 ? "member" : "members"}` : undefined}
-        onShare={member ? () => shareCircle(c, link.data) : undefined}
-        onMore={member ? () => router.push({ pathname: "/circles/[id]/settings", params: { id } } as unknown as Href) : undefined}
-      />
+    <View style={{ flex: 1, backgroundColor: pin.sheet }}>
+      <CircleTop circle={c} fallbackName={name} onShare={member ? () => shareCircle(c, link.data) : undefined} onMore={openSettings} />
+      {/* The main screen is the circle's people; the chat lives in the drawer. */}
+      <ScrollView contentContainerStyle={styles.stage}>
+        {canRun && !noteDismissed && c && !c.description && openSettings ? (
+          <StageNudge
+            person={me}
+            title="add a welcome note?"
+            detail="tell people what this circle is for"
+            onPress={openSettings}
+            onDismiss={() => setNoteDismissed(true)}
+          />
+        ) : null}
+        <PeopleGrid
+          people={members.map((m) => ({ ...m, runs: m.role === "owner" || m.role === "admin", party: fresh && m.role === "owner" }))}
+          onPerson={(personId) => router.push({ pathname: "/person/[id]", params: { id: personId, layers: "1" } })}
+          onInvite={canInvite ? () => setInviting(true) : undefined}
+        />
+        {members.length < 3 ? <StagePrompt /> : null}
+      </ScrollView>
       <Chat
+        stage={{ hint: "be the first to post in the chat" }}
         lines={lines}
         loading={member && messages.isPending}
-        empty={<CircleWelcome circle={c} onInvite={() => shareCircle(c, link.data)} />}
-        starters={["Hi everyone 👋", "What's everyone up to?", "Glad to be here"]}
         showNames
         sending={send.isPending}
         placeholder={`Message ${c?.name ?? ""}`}
@@ -74,47 +98,82 @@ export default function CircleScreen() {
         onSendMedia={(media) => send.mutate({ media }, handlers)}
         onReact={(line, emoji) => react.mutate({ messageId: line.id, emoji })}
       />
+      <CircleInviteSheet circle={c} visible={inviting} onClose={() => setInviting(false)} />
     </View>
   );
 }
 
+/* ---------------------------------------------------------------- top ---- */
+
 /**
- * The start of a circle: who's in, a dashed "invite friend" tile that shares
- * the link, and a nudge to bring people in.
+ * The top of the circle sheet, as in a Clubhouse room (IMG_9299): ⌄ to close,
+ * share and "✌️ leave" on the right; then public/private with ••• for
+ * settings, and the circle's name.
  */
-function CircleWelcome({ circle, onInvite }: { circle: Circle | undefined; onInvite: () => void }) {
-  const members = (circle?.members ?? []).filter((m) => m.status === "active");
+function CircleTop({
+  circle,
+  fallbackName,
+  onShare,
+  onMore,
+}: {
+  circle: Circle | undefined;
+  fallbackName?: string;
+  onShare?: () => void;
+  onMore?: () => void;
+}) {
+  const isPublic = circle?.visibility === "public";
   return (
-    <View style={styles.welcome}>
-      <View style={styles.grid}>
-        {members.slice(0, 7).map((m) => (
-          <View key={m.id} style={styles.member}>
-            <PinAvatar name={m.displayName} color={m.avatarColor} url={m.avatarUrl} size={76} />
-            <Text numberOfLines={1} style={styles.memberName}>
-              {m.role === "owner" ? "★ " : m.role === "admin" ? "✦ " : ""}
-              {m.displayName.split(" ")[0]}
-            </Text>
-          </View>
-        ))}
-        <Pressable accessibilityRole="button" accessibilityLabel="Invite a friend" onPress={onInvite} style={styles.member}>
-          <View style={styles.inviteTile}>
-            <Icon icon={Add01Icon} size={28} color={pin.muted} strokeWidth={1.6} />
-          </View>
-          <Text style={[styles.memberName, { color: pin.muted }]}>invite friend</Text>
+    <View style={styles.top}>
+      <SheetGrabber />
+      <View style={styles.bar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} onPress={() => goBack()} style={styles.round}>
+          <Icon icon={ArrowDown01Icon} size={24} color={pin.text} strokeWidth={2} />
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        {onShare ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Share invite link" hitSlop={6} onPress={onShare} style={styles.round}>
+            <Icon icon={Share03Icon} size={21} color={pin.text} strokeWidth={1.9} />
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" accessibilityLabel="Leave for now" onPress={() => goBack()} style={({ pressed }) => [styles.leave, pressed && { opacity: 0.8 }]}>
+          <Text style={styles.leaveText}>✌️ leave</Text>
         </Pressable>
       </View>
-      <Text style={styles.title}>invite friends in whenever you&apos;re ready!</Text>
-      <Text style={styles.detail}>bring a few friends in to get things going.</Text>
+      <View style={styles.kindRow}>
+        <Icon icon={isPublic ? GlobeIcon : LockIcon} size={18} color={pin.text} strokeWidth={1.8} />
+        <Text style={styles.kindText}>{isPublic ? "public" : "private"}</Text>
+        <View style={{ flex: 1 }} />
+        {onMore ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Circle settings" hitSlop={12} onPress={onMore}>
+            <Icon icon={MoreHorizontalIcon} size={24} color={pin.text} strokeWidth={2.2} />
+          </Pressable>
+        ) : null}
+      </View>
+      <Pressable accessibilityRole={onMore ? "button" : "header"} disabled={!onMore} onPress={onMore} style={styles.nameRow}>
+        <Text numberOfLines={2} style={styles.name}>
+          {circle?.name ?? fallbackName ?? "circle"}
+        </Text>
+        {circle ? (
+          <Text style={styles.count}>
+            {circle.memberCount} {circle.memberCount === 1 ? "member" : "members"}
+          </Text>
+        ) : null}
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  welcome: { alignItems: "center", gap: 10, paddingHorizontal: 12 },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 18, marginBottom: 18 },
-  member: { width: 84, alignItems: "center", gap: 6 },
-  memberName: { color: pin.text, fontSize: 13, fontWeight: "700", maxWidth: 84 },
-  inviteTile: { width: 76, height: 76, borderRadius: 38, borderWidth: 2, borderStyle: "dashed", borderColor: "#5A5A55", alignItems: "center", justifyContent: "center" },
-  title: { color: pin.text, fontSize: 18, fontWeight: "800", textAlign: "center" },
-  detail: { color: pin.muted, fontSize: 15, textAlign: "center" },
+  top: { backgroundColor: pin.sheet, paddingTop: 8, paddingBottom: 6 },
+  bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, marginTop: 4 },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#262624", borderWidth: 1, borderColor: "#3A3A37" },
+  leave: { height: 44, paddingHorizontal: 18, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#262624", borderWidth: 1, borderColor: "#3A3A37" },
+  leaveText: { color: "#FF5A2E", fontSize: 18, fontWeight: "700" },
+  kindRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 26, marginTop: 20 },
+  kindText: { color: pin.text, fontSize: 18 },
+  nameRow: { paddingHorizontal: 26, marginTop: 8, gap: 2 },
+  name: { color: pin.text, fontSize: 22, fontWeight: "800" },
+  count: { color: "#4DA3FF", fontSize: 16 },
+  // Room at the bottom for the folded chat drawer.
+  stage: { paddingTop: 18, paddingBottom: 220 },
 });

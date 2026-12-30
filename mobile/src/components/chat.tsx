@@ -1,9 +1,9 @@
-import { ArrowLeft01Icon, ArrowUp02Icon, Camera01Icon, Cancel01Icon, Clock01Icon, Copy01Icon, Image01Icon, LockIcon, Mic01Icon, MoreHorizontalIcon, Share03Icon, SmileIcon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowLeft01Icon, ArrowTurnBackwardIcon, Cancel01Icon, GlobeIcon, ArrowUp02Icon, Camera01Icon, Clock01Icon, Copy01Icon, Image01Icon, LockIcon, Mic01Icon, MoreHorizontalIcon, Share03Icon, SmileIcon } from "@hugeicons/core-free-icons";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { FORUM_BG } from "@/components/forum-art";
 import * as Haptics from "expo-haptics";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn, ZoomOut, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -14,6 +14,8 @@ import type { ApiAuthor } from "@/api/types";
 import { TAPBACKS, type MessageMedia, type MessageReaction } from "@/api/social";
 import { PhotoBubble, RecordingBar, VideoBubble, VoiceBubble, usePhotoSender, useVoiceRecorder } from "@/components/chat-media";
 import { Sticker, StickerSheet } from "@/components/stickers";
+import { DRAWER_FILL, StageDrawer } from "@/components/stage-drawer";
+import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
 
@@ -31,6 +33,8 @@ export type ChatLine = {
   mine: boolean;
   author?: ApiAuthor | null;
   held?: boolean;
+  /** The message this one answers (rooms). */
+  replyTo?: { authorName: string; body: string } | null;
 };
 
 /* ------------------------------------------------------------ header ---- */
@@ -83,50 +87,133 @@ export function ChatHeader({
 }
 
 /**
- * The top of a DM or circle: close, a "private" lock, a ••• menu, and who
- * it's with in large type underneath. Tapping the name opens their profile.
+ * The top of a DM or circle, WhatsApp-style: back, a small photo, the name
+ * with a quiet second line, and actions on the right. Tapping the name opens
+ * their profile (or the circle's info). `locked` marks a DM with someone who
+ * doesn't follow you back.
  */
 export function PrivateChatHeader({
   title,
   subtitle,
+  avatar,
   onPressTitle,
   onMore,
   onShare,
+  locked = false,
 }: {
   title: string;
   subtitle?: string;
+  avatar?: ReactNode;
   onPressTitle?: () => void;
   onMore?: () => void;
   onShare?: () => void;
+  locked?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const second = locked ? "private · they don't follow you back" : subtitle;
   return (
-    <View style={[styles.privateTop, { paddingTop: insets.top + 6 }]}>
-      <View style={styles.privateBar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} onPress={() => goBack()} style={styles.circleButton}>
-          <Icon icon={Cancel01Icon} size={22} color={pin.text} strokeWidth={2} />
-        </Pressable>
-        <View style={styles.privateLabel}>
-          <Icon icon={LockIcon} size={14} color={pin.text} strokeWidth={2} />
-          <Text style={styles.privateText}>private</Text>
+    <View style={[styles.chatBar, { paddingTop: insets.top + 4 }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={10} onPress={() => goBack()} style={styles.chatBack}>
+        <Icon icon={ArrowLeft01Icon} size={28} color={pin.text} strokeWidth={1.8} />
+      </Pressable>
+      <Pressable
+        accessibilityRole={onPressTitle ? "button" : "header"}
+        accessibilityLabel={second ? `${title}, ${second}` : title}
+        accessibilityHint={onPressTitle ? "Opens info" : undefined}
+        disabled={!onPressTitle}
+        onPress={onPressTitle}
+        style={({ pressed }) => [styles.chatWho, pressed && { opacity: 0.6 }]}
+      >
+        {avatar}
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={styles.chatName}>
+            {title}
+          </Text>
+          {second ? (
+            <View style={styles.chatSubRow}>
+              {locked ? <Icon icon={LockIcon} size={11} color={pin.muted} strokeWidth={2} /> : null}
+              <Text numberOfLines={1} style={styles.chatSub}>
+                {second}
+              </Text>
+            </View>
+          ) : null}
         </View>
+      </Pressable>
+      {onShare ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Share invite link" hitSlop={8} onPress={onShare} style={styles.chatAction}>
+          <Icon icon={Share03Icon} size={22} color={pin.text} strokeWidth={1.7} />
+        </Pressable>
+      ) : null}
+      {onMore ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="More" hitSlop={8} onPress={onMore} style={styles.chatAction}>
+          <Icon icon={MoreHorizontalIcon} size={24} color={pin.text} strokeWidth={1.9} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** The little handle at the top of a sheet-style screen. */
+export function SheetGrabber() {
+  return <View accessible={false} style={styles.grabber} />;
+}
+
+/**
+ * The top of a circle, which opens as a sheet: a grabber, ⌄ to close, share
+ * and ••• on the right, then public/private with the member count and the
+ * name large underneath. Tapping the name opens the circle's info.
+ */
+export function SheetChatHeader({
+  title,
+  isPrivate,
+  detail,
+  onPressTitle,
+  onShare,
+  onMore,
+}: {
+  title: string;
+  isPrivate: boolean;
+  detail?: string;
+  onPressTitle?: () => void;
+  onShare?: () => void;
+  onMore?: () => void;
+}) {
+  return (
+    <View style={styles.sheetTop}>
+      <SheetGrabber />
+      <View style={styles.sheetBar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} onPress={() => goBack()} style={styles.round}>
+          <Icon icon={ArrowDown01Icon} size={22} color={pin.text} strokeWidth={2} />
+        </Pressable>
         <View style={{ flex: 1 }} />
         {onShare ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Share invite link" hitSlop={8} onPress={onShare} style={styles.circleButton}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Share invite link" hitSlop={8} onPress={onShare} style={styles.round}>
             <Icon icon={Share03Icon} size={19} color={pin.text} strokeWidth={1.9} />
           </Pressable>
         ) : null}
         {onMore ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="More" hitSlop={8} onPress={onMore} style={styles.circleButton}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Circle settings" hitSlop={8} onPress={onMore} style={styles.round}>
             <Icon icon={MoreHorizontalIcon} size={20} color={pin.text} strokeWidth={2} />
           </Pressable>
         ) : null}
       </View>
-      <Pressable accessibilityRole={onPressTitle ? "button" : "header"} disabled={!onPressTitle} onPress={onPressTitle} style={{ paddingHorizontal: 20 }}>
-        <Text numberOfLines={1} style={styles.privateTitle}>
+      <Pressable
+        accessibilityRole={onPressTitle ? "button" : "header"}
+        accessibilityHint={onPressTitle ? "Opens circle info" : undefined}
+        disabled={!onPressTitle}
+        onPress={onPressTitle}
+        style={({ pressed }) => [styles.sheetWho, pressed && { opacity: 0.7 }]}
+      >
+        <View style={styles.sheetWhere}>
+          <Icon icon={isPrivate ? LockIcon : GlobeIcon} size={15} color={pin.text} strokeWidth={1.9} />
+          <Text numberOfLines={1} style={styles.sheetWhereText}>
+            {isPrivate ? "private" : "public"}
+            {detail ? <Text style={{ color: pin.muted }}> · {detail}</Text> : null}
+          </Text>
+        </View>
+        <Text numberOfLines={2} style={styles.sheetTitle}>
           {title}
         </Text>
-        {subtitle ? <Text style={styles.headerSub}>{subtitle}</Text> : null}
       </Pressable>
     </View>
   );
@@ -194,10 +281,12 @@ function TapbackMenu({
   target,
   onClose,
   onReact,
+  onReply,
 }: {
   target: { line: ChatLine; y: number } | null;
   onClose: () => void;
   onReact?: (line: ChatLine, emoji: string | null) => void;
+  onReply?: (line: ChatLine) => void;
 }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -238,6 +327,20 @@ function TapbackMenu({
                 );
               })}
             </View>
+          ) : null}
+          {onReply && !line.held ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => undefined);
+                onReply(line);
+                onClose();
+              }}
+              style={({ pressed }) => [styles.menuAction, line.mine ? { alignSelf: "flex-end" } : { alignSelf: "flex-start" }, pressed && { opacity: 0.7 }]}
+            >
+              <Icon icon={ArrowTurnBackwardIcon} size={17} color={pin.text} strokeWidth={1.8} />
+              <Text style={styles.menuActionText}>Reply</Text>
+            </Pressable>
           ) : null}
           {line.body ? (
             <Pressable
@@ -283,6 +386,11 @@ export function Chat({
   footer,
   onReact,
   seenAt,
+  stage,
+  onReply,
+  replyingTo,
+  onCancelReply,
+  onTyping,
 }: {
   lines: ChatLine[];
   onSend: (body: string) => void;
@@ -305,6 +413,18 @@ export function Chat({
   onReact?: (line: ChatLine, emoji: string | null) => void;
   /** DMs: when the other person last opened the chat, for "Seen" / "Delivered". */
   seenAt?: string | null;
+  /**
+   * The Clubhouse-room layout (circles): a plain sheet, what's above the
+   * messages starts at the top, and the composer sits in its own rounded
+   * panel with a grabber and, while empty, a "be the first to post" line.
+   */
+  stage?: { hint: string };
+  /** Rooms: long-press → Reply, with the reply shown above the message box. */
+  onReply?: (line: ChatLine) => void;
+  replyingTo?: ChatLine | null;
+  onCancelReply?: () => void;
+  /** Called as you type (for "… is typing"). */
+  onTyping?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
@@ -322,8 +442,19 @@ export function Chat({
     setDraft("");
   };
   const ready = draft.trim().length > 0 && !sending;
+  const keyboard = useKeyboardHeight();
+  const [open, setOpen] = useState(false);
+  const bottomPad = stage && keyboard ? 10 : Math.max(insets.bottom, 10);
   const [pressed, setPressed] = useState<{ line: ChatLine; y: number } | null>(null);
   const [stickers, setStickers] = useState(false);
+  const frameRef = useRef<View>(null);
+  const [windowTop, setWindowTop] = useState(0);
+  const measureTop = () => frameRef.current?.measureInWindow((_x, y) => setWindowTop(Math.max(0, Math.round(y))));
+  // Again once a sheet has finished sliding up (the first measure can land mid-slide).
+  useEffect(() => {
+    const t = setTimeout(measureTop, 650);
+    return () => clearTimeout(t);
+  }, []);
   // Your newest delivered message carries "Seen" or "Delivered" (DMs only).
   const lastMineId = seenAt === undefined ? null : (lines.find((l) => l.mine && !l.held)?.id ?? null);
   const photos = usePhotoSender();
@@ -341,21 +472,26 @@ export function Chat({
     await voice.start();
   }
 
-  return (
-    <KeyboardAvoidingView behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-      {/* The Forooms gradient, dimmed far down so bubbles stay easy to read. */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Image source={FORUM_BG} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(11,11,10,0.86)" }]} />
-      </View>
+  const latest = lines.find((l) => !l.held);
+  const peek = latest
+    ? `${latest.mine ? "You" : (latest.author?.displayName.split(" ")[0] ?? "Someone")}: ${latest.body || (latest.media?.kind === "photo" ? "📷 Photo" : latest.media?.kind === "video" ? "🎬 Video" : latest.media?.kind === "sticker" ? "Sent a sticker" : "🎤 Voice message")}`
+    : (stage?.hint ?? "");
+  const messages = (
+    <>
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={pin.muted} />
         </View>
       ) : lines.length === 0 ? (
-        <ScrollView contentContainerStyle={styles.center} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
-          {empty}
-        </ScrollView>
+        stage ? (
+          <View style={styles.center}>
+            <Text style={styles.panelHintText}>{stage.hint}</Text>
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={styles.center} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+            {empty}
+          </ScrollView>
+        )
       ) : (
         <FlatList
           data={lines}
@@ -365,7 +501,7 @@ export function Chat({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 14 }}
           onEndReached={onEndReached}
-          ListFooterComponent={header}
+          ListFooterComponent={stage ? undefined : header}
           renderItem={({ item, index }) => {
             // The list is newest-first: index - 1 is newer, index + 1 older.
             const newer = lines[index - 1];
@@ -393,7 +529,7 @@ export function Chat({
                     </View>
                   ) : null}
                   <Pressable
-                    accessibilityHint="Long press to react or copy"
+                    accessibilityHint={onReply ? "Long press to react, reply or copy" : "Long press to react or copy"}
                     delayLongPress={280}
                     onLongPress={(e) => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
@@ -415,6 +551,16 @@ export function Chat({
                       <Text numberOfLines={1} style={styles.name}>
                         {item.author.displayName}
                       </Text>
+                    ) : null}
+                    {item.replyTo ? (
+                      <View style={[styles.quote, { borderLeftColor: item.mine ? "#FFFFFF" : ORANGE }]}>
+                        <Text numberOfLines={1} style={styles.quoteName}>
+                          {item.replyTo.authorName}
+                        </Text>
+                        <Text numberOfLines={2} style={styles.quoteBody}>
+                          {item.replyTo.body}
+                        </Text>
+                      </View>
                     ) : null}
                     {item.media?.kind === "photo" ? <PhotoBubble media={item.media} /> : null}
                     {item.media?.kind === "voice" ? <VoiceBubble media={item.media} mine={item.mine} /> : null}
@@ -449,9 +595,28 @@ export function Chat({
         />
       )}
 
+    </>
+  );
+  const composer = (
+    <>
       {note ? <Text style={styles.note}>{note}</Text> : null}
 
-      {!loading && lines.length === 0 && starters?.length ? (
+      {replyingTo ? (
+        <View style={styles.replyBar}>
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={styles.replyLabel}>
+              Replying to {replyingTo.mine ? "yourself" : (replyingTo.author?.displayName ?? "them")}
+            </Text>
+            <Text numberOfLines={1} style={styles.replyBody}>
+              {replyingTo.body || "Attachment"}
+            </Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply" hitSlop={10} onPress={onCancelReply}>
+            <Icon icon={Cancel01Icon} size={20} color={pin.muted} strokeWidth={1.8} />
+          </Pressable>
+        </View>
+      ) : null}
+      {!stage && !loading && lines.length === 0 && starters?.length ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.starters}>
           {starters.map((s) => (
             <Pressable
@@ -468,31 +633,35 @@ export function Chat({
       ) : null}
 
       {footer ? (
-        <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 10) }]}>{footer}</View>
+        <View style={[styles.composer, { paddingBottom: bottomPad }]}>{footer}</View>
       ) : (
-        <View style={[styles.composer, styles.composerRow, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+        <View style={[styles.composer, styles.composerRow, { paddingBottom: bottomPad }]}>
           {onSendMedia ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={voice.recording ? "Send voice note" : "Record a voice note"}
               disabled={voice.busy || photos.busy}
               onPress={micPress}
-              style={({ pressed }) => [styles.mic, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.mic, { borderColor: stage ? DRAWER_FILL : "#0B0B0A" }, pressed && { opacity: 0.85 }]}
             >
               {voice.busy || photos.busy ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Icon icon={voice.recording ? ArrowUp02Icon : Mic01Icon} size={24} color="#FFFFFF" strokeWidth={2} />
+                <Icon icon={voice.recording ? ArrowUp02Icon : Mic01Icon} size={26} color="#FFFFFF" strokeWidth={2} />
               )}
             </Pressable>
           ) : null}
           {voice.recording ? (
             <RecordingBar durationMs={voice.durationMs} onCancel={() => void voice.cancel()} />
           ) : (
-            <View style={styles.inputWrap}>
+            <View style={[styles.inputWrap, onSendMedia && styles.inputUnderMic, stage && { backgroundColor: "#3A3A37" }]}>
               <TextInput
                 value={draft}
-                onChangeText={setDraft}
+                onChangeText={(t) => {
+                  setDraft(t);
+                  if (t) onTyping?.();
+                }}
+                onFocus={stage ? () => setOpen(true) : undefined}
                 placeholder={onSendMedia ? "Aa" : placeholder}
                 placeholderTextColor={pin.muted}
                 multiline
@@ -511,13 +680,13 @@ export function Chat({
               ) : onSendMedia ? (
                 <View style={styles.mediaButtons}>
                   <Pressable accessibilityRole="button" accessibilityLabel="Stickers" hitSlop={6} onPress={() => setStickers(true)}>
-                    <Icon icon={SmileIcon} size={23} color={pin.text} strokeWidth={1.7} />
+                    <Icon icon={SmileIcon} size={25} color={pin.text} strokeWidth={1.8} />
                   </Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel="Send a photo or video" hitSlop={6} onPress={() => void sendPhoto("library")}>
-                    <Icon icon={Image01Icon} size={23} color={pin.text} strokeWidth={1.7} />
+                    <Icon icon={Image01Icon} size={26} color={pin.text} strokeWidth={1.8} />
                   </Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel="Take a photo" hitSlop={6} onPress={() => void sendPhoto("camera")}>
-                    <Icon icon={Camera01Icon} size={23} color={pin.text} strokeWidth={1.7} />
+                    <Icon icon={Camera01Icon} size={26} color={pin.text} strokeWidth={1.8} />
                   </Pressable>
                 </View>
               ) : null}
@@ -525,7 +694,11 @@ export function Chat({
           )}
         </View>
       )}
-      <TapbackMenu target={pressed} onClose={() => setPressed(null)} onReact={onReact} />
+    </>
+  );
+  const overlays = (
+    <>
+      <TapbackMenu target={pressed} onClose={() => setPressed(null)} onReact={onReact} onReply={onReply} />
       {onSendMedia ? (
         <StickerSheet
           visible={stickers}
@@ -536,7 +709,53 @@ export function Chat({
           }}
         />
       ) : null}
-    </KeyboardAvoidingView>
+    </>
+  );
+
+  if (stage) {
+    return (
+      <>
+        <StageDrawer
+          expanded={open}
+          onExpandedChange={setOpen}
+          head={
+            open ? (
+              <Text style={styles.drawerTitle}>chat</Text>
+            ) : (
+              <View style={styles.panelHint}>
+                <Text maxFontSizeMultiplier={1.2} style={styles.panelHintEmoji}>
+                  💬
+                </Text>
+                <Text numberOfLines={1} style={styles.panelHintText}>
+                  {peek}
+                </Text>
+              </View>
+            )
+          }
+          composer={composer}
+        >
+          {messages}
+        </StageDrawer>
+        {overlays}
+      </>
+    );
+  }
+
+  return (
+    // Measured against the window, not the parent: inside a sheet the chat
+    // doesn't start at the top of the screen, and the keyboard maths must know.
+    <View ref={frameRef} style={{ flex: 1 }} onLayout={measureTop}>
+      <KeyboardAvoidingView behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={windowTop} style={{ flex: 1 }}>
+        {/* The Forooms gradient, dimmed far down so bubbles stay easy to read. */}
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Image source={FORUM_BG} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(11,11,10,0.86)" }]} />
+        </View>
+        {messages}
+        {composer}
+        {overlays}
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -553,15 +772,47 @@ export function ChatIntro({ avatar, title, detail }: { avatar: ReactNode; title:
 }
 
 const styles = StyleSheet.create({
-  privateTop: { backgroundColor: pin.bg, paddingBottom: 10, gap: 14 },
-  privateBar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14 },
-  circleButton: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#1F1F1D", borderWidth: StyleSheet.hairlineWidth, borderColor: "#3A3A36" },
-  privateLabel: { flexDirection: "row", alignItems: "center", gap: 6 },
-  privateText: { color: pin.text, fontSize: 15, fontWeight: "700" },
-  privateTitle: { color: pin.text, fontSize: 24, fontWeight: "800" },
-  composerRow: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
-  mic: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
-  mediaButtons: { flexDirection: "row", alignItems: "center", gap: 14, paddingRight: 8, height: 36 },
+  panelHint: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingBottom: 12 },
+  drawerTitle: { color: pin.text, fontSize: 17, fontWeight: "800", textAlign: "center", paddingBottom: 10 },
+  quote: { borderLeftWidth: 3, paddingLeft: 8, paddingVertical: 2, marginBottom: 4, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.15)" },
+  quoteName: { color: pin.text, fontSize: 12, fontWeight: "700" },
+  quoteBody: { color: pin.text, opacity: 0.85, fontSize: 13, lineHeight: 17 },
+  replyBar: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginBottom: 6, paddingLeft: 10, paddingVertical: 4, borderLeftWidth: 3, borderLeftColor: ORANGE },
+  replyLabel: { color: pin.text, fontSize: 13, fontWeight: "700" },
+  replyBody: { color: pin.muted, fontSize: 13 },
+  panelHintEmoji: { fontSize: 22 },
+  panelHintText: { color: pin.muted, fontSize: 17, flexShrink: 1 },
+  grabber: { alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: "#4A4A46", marginBottom: 8 },
+  sheetTop: { backgroundColor: pin.bg, paddingTop: 8, paddingHorizontal: 14, paddingBottom: 12, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#2A2A27" },
+  sheetBar: { flexDirection: "row", alignItems: "center", gap: 10 },
+  round: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#1F1F1D", borderWidth: StyleSheet.hairlineWidth, borderColor: "#3A3A36" },
+  sheetWho: { gap: 4, paddingHorizontal: 4 },
+  sheetWhere: { flexDirection: "row", alignItems: "center", gap: 7 },
+  sheetWhereText: { color: pin.text, fontSize: 15, fontWeight: "600", flexShrink: 1 },
+  sheetTitle: { color: pin.text, fontSize: 24, fontWeight: "800" },
+  chatBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    paddingLeft: 4,
+    paddingRight: 8,
+    paddingBottom: 8,
+    backgroundColor: "#121211",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#2A2A27",
+  },
+  chatBack: { width: 38, height: 44, alignItems: "center", justifyContent: "center" },
+  chatWho: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 2 },
+  chatName: { color: pin.text, fontSize: 17, fontWeight: "700" },
+  chatSubRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 1 },
+  chatSub: { color: pin.muted, fontSize: 13, flexShrink: 1 },
+  chatAction: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
+  composerRow: { flexDirection: "row", alignItems: "flex-end" },
+  // IMG_9315: a 54pt mic in a ring of the background colour, overlapping the
+  // left end of the message pill.
+  mic: { width: 62, height: 62, borderRadius: 31, borderWidth: 4, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE, zIndex: 2 },
+  inputUnderMic: { marginLeft: -20, paddingLeft: 30, marginBottom: 4 },
+  mediaButtons: { flexDirection: "row", alignItems: "center", gap: 18, paddingRight: 10, height: 36 },
   photoOnly: { padding: 0, backgroundColor: "transparent" },
   header: {
     flexDirection: "row",
@@ -610,23 +861,21 @@ const styles = StyleSheet.create({
   starter: { height: 38, paddingHorizontal: 16, justifyContent: "center", borderRadius: 19, borderWidth: 1.5, borderColor: "rgba(236,88,0,0.5)", backgroundColor: "rgba(236,88,0,0.1)" },
   starterLabel: { color: "#FFB48A", fontSize: 15, fontWeight: "600" },
   // Transparent, so the chat's background runs behind it.
-  composer: { paddingHorizontal: 12, paddingTop: 8 },
+  composer: { paddingLeft: 8, paddingRight: 13, paddingTop: 8 },
   inputWrap: {
     flex: 1,
     flexDirection: "row",
     alignItems: "flex-end",
     gap: 8,
-    minHeight: 46,
-    paddingLeft: 16,
-    paddingRight: 5,
-    paddingVertical: 5,
-    borderRadius: 23,
+    minHeight: 54,
+    paddingLeft: 18,
+    paddingRight: 6,
+    paddingVertical: 9,
+    borderRadius: 27,
     borderCurve: "continuous",
-    backgroundColor: "#1C1C1A",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "#34342F",
+    backgroundColor: "#2B2B29",
   },
-  input: { flex: 1, maxHeight: 120, paddingTop: 7, paddingBottom: 7, color: pin.text, fontSize: 16, fontFamily: "GoogleSansFlex" },
+  input: { flex: 1, maxHeight: 120, paddingTop: 6, paddingBottom: 6, color: pin.text, fontSize: 19, fontFamily: "GoogleSansFlex" },
   send: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   intro: { alignItems: "center", gap: 10, maxWidth: 300 },
   introTitle: { color: pin.text, fontSize: 20, fontWeight: "700", textAlign: "center", marginTop: 8 },

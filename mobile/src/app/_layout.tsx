@@ -125,8 +125,17 @@ function RootNavigator() {
         />
         <Stack.Screen name="notifications" options={{ presentation: "card" }} />
         <Stack.Screen name="circles" options={{ presentation: "card" }} />
-        <Stack.Screen name="circles/[id]" options={{ presentation: "card" }} />
-        <Stack.Screen name="circles/[id]/settings" options={{ presentation: "card" }} />
+        {/* A circle or a foroom room slides up as a full-height sheet over
+            where you were (swipe down or ⌄ to leave), like a Clubhouse room.
+            DMs stay full pages. */}
+        <Stack.Screen name="circles/[id]" options={{ presentation: "modal", gestureEnabled: true }} />
+        <Stack.Screen name="forum/[id]/channel/[channelId]" options={{ presentation: "modal", gestureEnabled: true }} />
+        {/* Opened from inside the circle sheet, so it comes up as a sheet on top
+            rather than pushing the circle back. */}
+        <Stack.Screen
+          name="circles/[id]/settings"
+          options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: [0.92], sheetCornerRadius: 28 }}
+        />
         <Stack.Screen name="c/[code]" options={{ presentation: "card" }} />
         <Stack.Screen name="edit-profile" options={{ presentation: "card" }} />
         <Stack.Screen name="connections" options={{ presentation: "card" }} />

@@ -1,15 +1,14 @@
-import { Add01Icon, ArrowDown01Icon, Cancel01Icon, GlobeIcon, Link01Icon, LockIcon, PinIcon, Share03Icon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, Cancel01Icon, GlobeIcon, Link01Icon, LockIcon, PinIcon, Share03Icon } from "@hugeicons/core-free-icons";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
-import { PinAvatar } from "@/components/pin-ui";
+import { SheetGrabber } from "@/components/chat";
 import { PinSheet } from "@/components/pin-sheet";
 import { errorText, useToast } from "@/components/toast";
-import { useRoomPeople, useUpdateRoom, type Forum, type ForumChannel } from "@/api/forums";
+import { useUpdateRoom, type Forum, type ForumChannel } from "@/api/forums";
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
 
@@ -18,7 +17,7 @@ const ORANGE = "#EC5800";
 /**
  * The top of a foroom room, Clubhouse style: back, share, leave; who it's
  * for; the room's title; what's pinned (or, for the host, a nudge to pin a
- * banner); and the people here right now, with an invite tile.
+ * banner). The people are on the room's main screen, below.
  */
 export function RoomTop({
   forum,
@@ -31,15 +30,14 @@ export function RoomTop({
   canManage: boolean;
   onInvite: () => void;
 }) {
-  const insets = useSafeAreaInsets();
-  const people = useRoomPeople(forum?.id, room?.id);
   const [dismissed, setDismissed] = useState(false);
   const [editing, setEditing] = useState(false);
   const members = room?.access === "members";
   const pinned = room?.pinned ?? null;
 
   return (
-    <View style={[styles.wrap, { paddingTop: insets.top + 6 }]}>
+    <View style={[styles.wrap, { paddingTop: 8 }]}>
+      <SheetGrabber />
       <View style={styles.bar}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => goBack()} style={styles.round}>
           <Icon icon={ArrowDown01Icon} size={22} color={pin.text} strokeWidth={2} />
@@ -95,31 +93,6 @@ export function RoomTop({
         </Pressable>
       ) : null}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.people}>
-        {(people.data ?? []).map((p) => (
-          <Pressable
-            key={p.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${p.displayName}${p.host ? ", host" : p.role ? `, ${p.role === "owner" ? "super moderator" : "moderator"}` : ""}`}
-            onPress={() => router.push({ pathname: "/person/[id]", params: { id: p.id } })}
-            style={styles.person}
-          >
-            <View style={[styles.face, p.host && styles.hostRing, !p.here && { opacity: 0.55 }]}>
-              <PinAvatar name={p.displayName} color={p.avatarColor} url={p.avatarUrl} size={58} />
-            </View>
-            <Text numberOfLines={1} style={styles.personName}>
-              {p.host ? "★ " : ""}
-              {p.displayName.split(" ")[0]}
-            </Text>
-          </Pressable>
-        ))}
-        <Pressable accessibilityRole="button" accessibilityLabel="Invite people" onPress={onInvite} style={styles.person}>
-          <View style={styles.invite}>
-            <Icon icon={Add01Icon} size={24} color={pin.muted} strokeWidth={1.6} />
-          </View>
-          <Text style={[styles.personName, { color: pin.muted }]}>invite</Text>
-        </Pressable>
-      </ScrollView>
 
       {forum && room ? <EditPinSheet forumId={forum.id} room={room} visible={editing} onClose={() => setEditing(false)} /> : null}
     </View>
@@ -189,12 +162,6 @@ const styles = StyleSheet.create({
   pinPrompt: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 18, backgroundColor: "#1F1F1D" },
   promptTitle: { color: pin.text, fontSize: 15, fontWeight: "800" },
   promptText: { color: pin.muted, fontSize: 13 },
-  people: { gap: 14, paddingVertical: 4 },
-  person: { width: 66, alignItems: "center", gap: 5 },
-  face: { padding: 2, borderRadius: 33, borderWidth: 2, borderColor: "transparent" },
-  hostRing: { borderColor: ORANGE },
-  personName: { color: pin.text, fontSize: 12, fontWeight: "700", maxWidth: 66 },
-  invite: { width: 62, height: 62, borderRadius: 31, borderWidth: 2, borderStyle: "dashed", borderColor: "#5A5A55", alignItems: "center", justifyContent: "center" },
   pinInput: { minHeight: 140, padding: 16, borderRadius: 18, backgroundColor: "#262624", color: pin.text, fontSize: 16, lineHeight: 22, textAlignVertical: "top", fontFamily: "GoogleSansFlex" },
   publish: { height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   publishText: { color: "#FFFFFF", fontSize: 17, fontWeight: "800", lineHeight: 21 },
