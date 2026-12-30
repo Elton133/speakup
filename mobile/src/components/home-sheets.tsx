@@ -6,6 +6,7 @@ import {
   FavouriteIcon,
   Flag02Icon,
   PencilEdit02Icon,
+  Radio01Icon,
   Image01Icon,
   Message01Icon,
   MoreHorizontalIcon,
@@ -41,6 +42,8 @@ import { pin } from "@/theme/pin";
 import { CardBackdrop } from "@/components/card-backdrop";
 import { UnionCircleIcon } from "@/components/custom-icons";
 import { StartCircleSheet } from "@/components/start-circle-sheet";
+import { GoLiveSheet } from "@/components/go-live-sheet";
+import { useAuth } from "@/auth/auth-context";
 import { StartForoomSheet } from "@/components/start-foroom-sheet";
 import { cardFor } from "@/theme/cards";
 
@@ -443,19 +446,24 @@ const CREATE_OPTIONS = [
   { key: "post", label: "post", icon: PencilEdit02Icon },
   { key: "circle", label: "circle", icon: UnionCircleIcon },
   { key: "foroom", label: "foroom", icon: UserGroupIcon },
+  { key: "live", label: "go live", icon: Radio01Icon },
 ] as const;
 
 export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const [next, setNext] = useState<"circle" | "foroom" | null>(null);
+  const [next, setNext] = useState<"circle" | "foroom" | "live" | null>(null);
+  const { user } = useAuth();
+  // Live rooms are for adults (the server enforces it too).
+  const adult = user?.ageGroup === "adults" || user?.ageGroup === "young_adults";
+  const options = CREATE_OPTIONS.filter((o) => o.key !== "live" || adult);
   return (
     <>
       <PinSheet visible={visible} onClose={onClose} title="start creating">
         <View style={styles.createRow}>
-          {CREATE_OPTIONS.map((option) => (
+          {options.map((option) => (
             <Pressable
               key={option.key}
               accessibilityRole="button"
-              accessibilityLabel={option.key === "post" ? "Write a post" : `Start a ${option.label}`}
+              accessibilityLabel={option.key === "post" ? "Write a post" : option.key === "live" ? "Go live" : `Start a ${option.label}`}
               onPress={() => {
                 onClose();
                 if (option.key === "post") {
@@ -477,6 +485,7 @@ export function CreateSheet({ visible, onClose }: { visible: boolean; onClose: (
       </PinSheet>
       <StartCircleSheet visible={next === "circle"} onClose={() => setNext(null)} />
       <StartForoomSheet visible={next === "foroom"} onClose={() => setNext(null)} />
+      <GoLiveSheet visible={next === "live"} onClose={() => setNext(null)} />
     </>
   );
 }

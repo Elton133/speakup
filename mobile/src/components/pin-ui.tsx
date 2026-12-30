@@ -133,13 +133,16 @@ export function PinAvatar({
   color,
   url,
   size = 46,
+  radius,
 }: {
   name: string;
   color: string;
   url?: string | null;
   size?: number;
+  /** Corner radius; a circle when left out. */
+  radius?: number;
 }) {
-  const box = { width: size, height: size, borderRadius: size / 2 };
+  const box = { width: size, height: size, borderRadius: radius ?? size / 2, borderCurve: "continuous" as const };
   if (url) return <Image source={{ uri: url }} alt="" style={box} contentFit="cover" />;
   return (
     <View style={[box, { backgroundColor: color, alignItems: "center", justifyContent: "center" }]}>

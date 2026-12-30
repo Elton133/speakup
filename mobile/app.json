@@ -70,7 +70,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow Forooms to record the audio reflections you choose to share."
+          "microphonePermission": "Allow Forooms to use your microphone for voice notes, videos and live rooms."
         }
       ],
       "expo-video",
@@ -79,7 +79,7 @@
         {
           "photosPermission": "Allow Forooms to choose photos and videos you want to share with the community.",
           "cameraPermission": "Allow Forooms to take photos and videos you choose to share with the community.",
-          "microphonePermission": "Allow Forooms to record sound for the videos and voice notes you choose to share."
+          "microphonePermission": "Allow Forooms to use your microphone for voice notes, videos and live rooms."
         }
       ],
       "expo-secure-store",
@@ -107,7 +107,9 @@
             }
           ]
         }
-      ]
+      ],
+      "@livekit/react-native-expo-plugin",
+      "@config-plugins/react-native-webrtc"
     ],
     "experiments": {
       "typedRoutes": true,

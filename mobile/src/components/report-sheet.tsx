@@ -30,7 +30,7 @@ import { Icon } from "@/components/icon";
 import { ACCENT, OptionList, type SheetOption } from "@/components/option-sheet";
 import { PinSheet } from "@/components/pin-sheet";
 import type { ApiPost } from "@/api/types";
-import { report } from "@/api/account";
+import { report, type ReportTarget } from "@/api/account";
 import { pin } from "@/theme/pin";
 
 /** The same ten reasons as the post-actions route. */
@@ -89,13 +89,17 @@ const REASONS: SheetOption[] = [
  */
 export function ReportSheet({
   post,
+  target,
   visible,
   onClose,
 }: {
   post: ApiPost | null;
+  /** Something other than a post (a live room, a chat line); `noun` names it in the title. */
+  target?: { type: ReportTarget; id: string; noun: string } | null;
   visible: boolean;
   onClose: () => void;
 }) {
+  const subject = target ?? (post ? { type: "post" as const, id: post.id, noun: "post" } : null);
   const { height } = useWindowDimensions();
   const [reason, setReason] = useState<string | null>(null);
 
@@ -109,9 +113,9 @@ export function ReportSheet({
 
   return (
     <PinSheet
-      visible={visible && Boolean(post)}
+      visible={visible && Boolean(subject)}
       onClose={onClose}
-      title={reason ? undefined : "Report post"}
+      title={reason ? undefined : `Report ${subject?.noun ?? "post"}`}
     >
       {reason ? (
         <Thanks reason={reason} onDone={onClose} />
@@ -133,8 +137,8 @@ export function ReportSheet({
                 setReason(key);
                 // Sent in the background; the thank-you shows either way. A
                 // failed report is retried once, then left to the next one.
-                if (post) {
-                  const send = () => report({ targetType: "post", targetId: post.id, reason: key });
+                if (subject) {
+                  const send = () => report({ targetType: subject.type, targetId: subject.id, reason: key });
                   send().catch(() => setTimeout(() => send().catch(() => undefined), 3000));
                 }
               }}

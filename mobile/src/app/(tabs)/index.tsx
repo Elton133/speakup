@@ -15,6 +15,7 @@ import { MomentsRow } from "@/components/moments-row";
 import { LiveRooms } from "@/components/live-rooms";
 import { CreateSheet, PostActionsSheet } from "@/components/home-sheets";
 import { EmptyState, ListState } from "@/components/screen-state";
+import { LiveStrip } from "@/components/live-strip";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { flattenPages, useFeed, useTopicPosts } from "@/api/posts";
 import { TOPICS } from "@/data/topics";
@@ -116,6 +117,7 @@ export default function TopicsScreen() {
         subheader={
           // The rail ends flush with its cards; this gap separates it from the feed.
           <View style={{ paddingBottom: 20 }}>
+            <LiveStrip />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               <Pressable accessibilityRole="button" accessibilityLabel="Search" style={styles.chip} onPress={() => router.push("/search" as never)}>
                 <Icon icon={Search01Icon} size={18} color={pin.text} strokeWidth={1.8} />
