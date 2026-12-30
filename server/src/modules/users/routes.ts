@@ -342,6 +342,19 @@ usersRouter.delete(
 
 /* ------------------------------------------------------- follow lists ---- */
 
+/**
+ * Whether the viewer follows each listed person, and whether each follows the
+ * viewer: Follow, "follow back" and "friends" buttons all need both.
+ */
+async function viewerEdges(viewerId: string | undefined, ids: Types.ObjectId[]) {
+  if (!viewerId || !ids.length) return { followed: new Set<string>(), followsViewer: new Set<string>() };
+  const [out, inbound] = await Promise.all([
+    FollowModel.find({ followerId: viewerId, followeeId: trusted({ $in: ids }) }).select("followeeId").lean(),
+    FollowModel.find({ followeeId: viewerId, followerId: trusted({ $in: ids }) }).select("followerId").lean(),
+  ]);
+  return { followed: new Set(out.map((f) => String(f.followeeId))), followsViewer: new Set(inbound.map((f) => String(f.followerId))) };
+}
+
 /** Shared by followers and following; `key` picks which side of the edge. */
 function listRoute(path: string, key: "followeeId" | "followerId", other: "followerId" | "followeeId") {
   usersRouter.get(
@@ -369,17 +382,12 @@ function listRoute(path: string, key: "followeeId" | "followerId", other: "follo
       });
       const byId = new Map(users.map((u) => [String(u._id), u]));
 
-      // Whether the viewer follows each listed person, for Follow buttons.
-      const followed = req.userId
-        ? new Set(
-            (await FollowModel.find({ followerId: req.userId, followeeId: trusted({ $in: users.map((u) => u._id) }) }).select("followeeId").lean()).map((f) => String(f.followeeId)),
-          )
-        : new Set<string>();
+      const { followed, followsViewer } = await viewerEdges(req.userId, users.map((u) => u._id));
       res.json({
         users: page
           .map((e) => byId.get(String(e[other])))
           .filter(Boolean)
-          .map((u) => ({ ...publicUser(u!), viewerFollowing: followed.has(String(u!._id)) })),
+          .map((u) => ({ ...publicUser(u!), viewerFollowing: followed.has(String(u!._id)), followsViewer: followsViewer.has(String(u!._id)) })),
         nextCursor: edges.length > limit ? page.at(-1)?.createdAt.toISOString() : null,
       });
     }),
@@ -388,3 +396,37 @@ function listRoute(path: string, key: "followeeId" | "followerId", other: "follo
 
 listRoute("/:handle/followers", "followeeId", "followerId");
 listRoute("/:handle/following", "followerId", "followeeId");
+
+/**
+ * GET /users/:handle/friends?cursor= → { users, nextCursor }: people who
+ * follow them and whom they follow back, most recent first (by when that
+ * person followed them). Same shape as the follower lists.
+ */
+usersRouter.get(
+  "/:handle/friends",
+  optionalAuth,
+  handler(async (req, res) => {
+    const { cursor, limit } = pageSchema.parse(req.query);
+    const user = await findByHandle(String(req.params.handle));
+    const theyFollow = await FollowModel.find({ followerId: user.id }).select("followeeId").lean();
+    const edges = await FollowModel.find({
+      followeeId: user.id,
+      followerId: trusted({ $in: theyFollow.map((f) => f.followeeId) }),
+      ...(cursor ? { createdAt: trusted({ $lt: new Date(cursor) }) } : {}),
+    })
+      .sort({ createdAt: -1 })
+      .limit(limit + 1)
+      .lean();
+    const page = edges.slice(0, limit);
+    const users = await UserModel.find({ _id: trusted({ $in: page.map((e) => e.followerId) }), deletedAt: null });
+    const byId = new Map(users.map((u) => [String(u._id), u]));
+    const { followed, followsViewer } = await viewerEdges(req.userId, users.map((u) => u._id));
+    res.json({
+      users: page
+        .map((e) => byId.get(String(e.followerId)))
+        .filter(Boolean)
+        .map((u) => ({ ...publicUser(u!), viewerFollowing: followed.has(String(u!._id)), followsViewer: followsViewer.has(String(u!._id)) })),
+      nextCursor: edges.length > limit ? page.at(-1)?.createdAt.toISOString() : null,
+    });
+  }),
+);
