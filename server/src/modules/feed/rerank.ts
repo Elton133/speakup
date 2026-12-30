@@ -67,37 +67,52 @@ export const DEFAULT_RERANK: RerankOptions = {
   kindPenalty: 0.12,
 };
 
-export function rerank<T extends Ranked>(items: T[], opts: Partial<RerankOptions> = {}): T[] {
+export function rerank<T extends Ranked>(items: T[], opts: Partial<RerankOptions> & { limit?: number } = {}): T[] {
   const o = { ...DEFAULT_RERANK, ...opts };
   const pool = [...items].sort((a, b) => b.score - a.score);
   const out: T[] = [];
   const top = pool[0]?.score || 1;
+  // Greedy and in order, so stopping early gives the same first `limit` items.
+  const limit = opts.limit ?? Infinity;
 
-  while (pool.length) {
+  while (pool.length && out.length < limit) {
+    // Everything about the picks so far is worked out once per slot, not once
+    // per candidate: with a few hundred candidates the per-candidate slicing
+    // and filtering was most of the cost of building a feed.
     const block = out.slice(out.length - (out.length % 10));
     const slotsLeft = 10 - block.length;
-    const inBlock = (b: Bucket) => block.filter((i) => i.bucket === b).length;
-    const available = (b: Bucket) => pool.some((i) => i.bucket === b);
+    const blockCount = new Map<Bucket, number>();
+    for (const i of block) blockCount.set(i.bucket, (blockCount.get(i.bucket) ?? 0) + 1);
+    const inBlock = (b: Bucket) => blockCount.get(b) ?? 0;
+    const inPool = new Set<Bucket>();
+    for (const i of pool) inPool.add(i.bucket);
     const need = Object.fromEntries(
-      BUCKETS.map((b) => [b, available(b) ? Math.max(0, o.mix[b].min - inBlock(b)) : 0]),
+      BUCKETS.map((b) => [b, inPool.has(b) ? Math.max(0, o.mix[b].min - inBlock(b)) : 0]),
     ) as Record<Bucket, number>;
     const totalNeed = BUCKETS.reduce((n, b) => n + need[b], 0);
+
+    const lastAuthor = out.at(-1)?.authorId;
+    const recentAuthors = new Map<string, number>();
+    for (const r of out.slice(-o.authorWindow)) recentAuthors.set(r.authorId, (recentAuthors.get(r.authorId) ?? 0) + 1);
+    const recentTopics = new Map<string, number>();
+    for (const r of out.slice(-o.topicWindow)) if (r.topic) recentTopics.set(r.topic, (recentTopics.get(r.topic) ?? 0) + 1);
+    const run = out.slice(-o.kindRun);
+    // The kind that's had a run of `kindRun` in a row, if any.
+    const runKind = run.length === o.kindRun && run.every((r) => r.kind === run[0]!.kind) ? run[0]!.kind : null;
 
     let bestIndex = -1;
     let bestValue = -Infinity;
     for (let i = 0; i < pool.length; i++) {
       const item = pool[i]!;
-      const recent = out.slice(-o.authorWindow);
       if (pool.length > 1) {
-        if (out.at(-1)?.authorId === item.authorId) continue;
-        if (recent.filter((r) => r.authorId === item.authorId).length >= o.authorCap) continue;
+        if (lastAuthor === item.authorId) continue;
+        if ((recentAuthors.get(item.authorId) ?? 0) >= o.authorCap) continue;
       }
 
       let value = item.score;
-      const topicRepeats = item.topic ? out.slice(-o.topicWindow).filter((r) => r.topic === item.topic).length : 0;
+      const topicRepeats = item.topic ? (recentTopics.get(item.topic) ?? 0) : 0;
       value -= topicRepeats * o.topicPenalty * top;
-      const run = out.slice(-o.kindRun);
-      if (run.length === o.kindRun && run.every((r) => r.kind === item.kind)) value -= o.kindPenalty * top;
+      if (runKind !== null && item.kind === runKind) value -= o.kindPenalty * top;
 
       if (inBlock(item.bucket) >= o.mix[item.bucket].max) value -= 2 * top;
       // Running out of room to meet the minimums: the kinds still owed come
