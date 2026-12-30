@@ -14,7 +14,9 @@ import { BookmarkIcon, ChevronDownIcon, ChevronUpIcon, CommentIcon, HeartIcon, M
 import { useAuthPrompt } from "./providers";
 import { CommentsPanel } from "./comments";
 import { PostMenu } from "./post-menu";
+import { ReactionChip, ReactionPicker, useReactionTrigger } from "./reactions";
 import { Sparks, softSpring, spring, useHeartBurst, useToast } from "./motion";
+import { OfficialBadge } from "./official-badge";
 
 /**
  * The full-screen vertical feed: one post per screen, snapping, with the
@@ -26,18 +28,22 @@ export function Feed({
   query,
   empty,
   overlay,
+  lead: Lead,
 }: {
   query: UseInfiniteQueryResult<InfiniteData<PostPage>>;
   empty: React.ReactNode;
   /** Floats over the top of the feed (the topic row). */
   overlay?: React.ReactNode;
+  /** A first screen before the posts (Home's "today"); gets a way to move on to the first post. */
+  lead?: React.ComponentType<{ onNext: () => void }>;
 }) {
   const posts = useMemo(() => {
     const seen = new Set<string>();
     return (query.data?.pages.flatMap((p) => p.posts) ?? []).filter((p) => !seen.has(p.id) && seen.add(p.id));
   }, [query.data]);
   const scroller = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
+  // -1 while the lead screen is showing.
+  const [active, setActive] = useState(Lead ? -1 : 0);
   const [comments, setComments] = useState<Post | null>(null);
   const dwell = useRef(new Dwell());
 
@@ -78,6 +84,8 @@ export function Feed({
     root.scrollBy({ top: delta * root.clientHeight, behavior: "smooth" });
   }, []);
 
+  const next = useCallback(() => go(1), [go]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -110,6 +118,11 @@ export function Feed({
     <div className={`fx-feedwrap ${comments ? "has-panel" : ""}`}>
       {overlay}
       <div className="fx-feed" ref={scroller}>
+        {Lead ? (
+          <section className="fx-slide hm-slide" data-index={-1} aria-label="Today">
+            <Lead onNext={next} />
+          </section>
+        ) : null}
         {posts.map((post, i) => (
           <section className="fx-slide" key={post.id} data-index={i} aria-label={`Post ${i + 1}`}>
             <Slide post={post} active={i === active} onComments={() => setComments(post)} />
@@ -132,7 +145,7 @@ export function Feed({
         </section>
       </div>
       <div className="fx-stepper">
-        <button className="fx-icon-btn fx-icon-btn--round" aria-label="Previous post" disabled={active === 0} onClick={() => go(-1)}>
+        <button className="fx-icon-btn fx-icon-btn--round" aria-label="Previous post" disabled={active <= (Lead ? -1 : 0)} onClick={() => go(-1)}>
           <ChevronUpIcon />
         </button>
         <button className="fx-icon-btn fx-icon-btn--round" aria-label="Next post" disabled={active >= posts.length} onClick={() => go(1)}>
@@ -194,7 +207,7 @@ function Slide({ post, active, onComments }: { post: Post; active: boolean; onCo
     >
       <div className="fx-stage">
         <div className="fx-stage__media" role="link" tabIndex={0} aria-label="Open post" onClick={onMediaClick} onDoubleClick={onMediaDoubleClick} onKeyDown={(e) => e.key === "Enter" && router.push(`/post/${post.id}`)}>
-          <PostVisual post={post} active={active} />
+          <PostVisual post={post} active={active} open="button" />
           {layer}
         </div>
         <motion.div
@@ -205,7 +218,8 @@ function Slide({ post, active, onComments }: { post: Post; active: boolean; onCo
         >
           {post.author ? (
             <Link href={`/@${post.author.handle}`} className="fx-caption__who" onClick={() => trackPost("profile_tap", post)}>
-              {post.author.displayName} <span>@{post.author.handle}</span>
+              {post.author.displayName}
+              <OfficialBadge size={14} show={post.author.official} /> <span>@{post.author.handle}</span>
             </Link>
           ) : (
             <span className="fx-caption__who">Anonymous</span>
@@ -246,6 +260,7 @@ export function ActionRail({ post, onComments, active = true }: { post: Post; on
   const save = useToggle("save");
   const [menu, setMenu] = useState(false);
   const [sparkKey, setSparkKey] = useState(0);
+  const reactions = useReactionTrigger();
   const toast = useToast();
   const signedIn = session.status === "signedIn";
   const liked = Boolean(post.viewer?.liked);
@@ -278,25 +293,32 @@ export function ActionRail({ post, onComments, active = true }: { post: Post; on
       ) : (
         <motion.span variants={railItem} className="fx-rail__avatar"><Avatar author={null} size={48} /></motion.span>
       )}
-      <motion.button
-        variants={railItem}
-        className={`fx-rail__btn ${liked ? "is-liked" : ""}`}
-        aria-pressed={liked}
-        aria-label={liked ? "Unlike" : "Like"}
-        onClick={() => {
-          if (!signedIn) return prompt("Sign in to like posts.");
-          if (!liked) setSparkKey((k) => k + 1);
-          like.mutate({ post, on: !liked });
-        }}
-      >
-        <motion.span className="fx-rail__circle" whileTap={{ scale: 0.85 }}>
-          <motion.span key={liked ? "on" : "off"} initial={{ scale: liked ? 0.4 : 1 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 14 }} style={{ display: "grid" }}>
-            <HeartIcon filled={liked} />
+      {/* The heart, with the reactions beside it: hover or long-press the
+          heart, or use the small chip under it. */}
+      <motion.div variants={railItem} className="fp-heartwrap">
+        <button
+          className={`fx-rail__btn ${liked ? "is-liked" : ""}`}
+          aria-pressed={liked}
+          aria-label={liked ? "Unlike" : "Like"}
+          {...reactions.bind}
+          onClick={() => {
+            if (reactions.swallowClick()) return;
+            if (!signedIn) return prompt("Sign in to like posts.");
+            if (!liked) setSparkKey((k) => k + 1);
+            like.mutate({ post, on: !liked });
+          }}
+        >
+          <motion.span className="fx-rail__circle" whileTap={{ scale: 0.85 }}>
+            <motion.span key={liked ? "on" : "off"} initial={{ scale: liked ? 0.4 : 1 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 14 }} style={{ display: "grid" }}>
+              <HeartIcon filled={liked} />
+            </motion.span>
+            {sparkKey ? <Sparks key={sparkKey} on /> : null}
           </motion.span>
-          {sparkKey ? <Sparks key={sparkKey} on /> : null}
-        </motion.span>
-        <Count value={compact(post.counts.likes)} />
-      </motion.button>
+          <Count value={compact(post.counts.likes)} />
+        </button>
+        <ReactionChip post={post} onClick={() => reactions.setOpen(!reactions.open)} />
+        <AnimatePresence>{reactions.open ? <ReactionPicker key="react" post={post} onClose={() => reactions.setOpen(false)} /> : null}</AnimatePresence>
+      </motion.div>
       <motion.button variants={railItem} className="fx-rail__btn" aria-label="Comments" onClick={onComments}>
         <motion.span className="fx-rail__circle" whileTap={{ scale: 0.85 }}><CommentIcon /></motion.span>
         <Count value={compact(post.counts.replies)} />

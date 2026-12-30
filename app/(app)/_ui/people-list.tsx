@@ -2,50 +2,125 @@
 
 import Link from "next/link";
 import { notFound, useParams } from "next/navigation";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { api, useSession } from "../../lib/forooms-api";
-import type { Author } from "../../lib/types";
-import { Avatar } from "./post-bits";
+import { useSession } from "../../lib/forooms-api";
+import { useProfile } from "../../lib/queries";
+import { useFriends, useMyFollowerIds, usePeople, type Person } from "../../lib/profile";
+import { compact } from "./post-bits";
 import { FollowButton } from "./follow-button";
-import { softSpring } from "./motion";
+import { OfficialBadge } from "./official-badge";
+import { Face } from "./profile-bits";
+import { ChevronLeftIcon } from "./icons";
+import { softSpring, spring } from "./motion";
 
-type Page = { users: (Author & { viewerFollowing?: boolean })[]; nextCursor: string | null };
+type Kind = "followers" | "following" | "friends";
 
-/** /@handle/followers and /@handle/following. */
-export function PeopleList({ kind }: { kind: "followers" | "following" }) {
+/** /@handle/followers, /following and /friends: the app's connections screen. */
+export function PeopleList({ kind }: { kind: Kind }) {
   const raw = decodeURIComponent(useParams<{ handle: string }>().handle);
   if (!raw.startsWith("@")) notFound();
   const handle = raw.slice(1);
+  return <People key={kind} handle={handle} kind={kind} />;
+}
+
+function People({ handle, kind }: { handle: string; kind: Kind }) {
   const session = useSession();
-  // Follow buttons depend on who is looking, so wait for the session.
-  const list = useInfiniteQuery({
-    queryKey: ["profile", handle.toLowerCase(), kind, session.user?.id ?? "anon"],
-    enabled: session.status !== "loading",
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => api<Page>(`/users/${encodeURIComponent(handle)}/${kind}${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ""}`),
-    getNextPageParam: (l: Page) => l.nextCursor ?? undefined,
-  });
-  const people = list.data?.pages.flatMap((p) => p.users) ?? [];
+  const profile = useProfile(handle);
+  const paged = usePeople(handle, kind === "following" ? "following" : "followers", kind !== "friends");
+  const friends = useFriends(handle, kind === "friends");
+  const myFollowers = useMyFollowerIds();
+  const [query, setQuery] = useState("");
+
+  const isOwner = session.user?.handle.toLowerCase() === handle.toLowerCase();
+  const all: Person[] = kind === "friends" ? (friends.data ?? []) : (paged.data?.pages.flatMap((p) => p.users) ?? []);
+  const pending = kind === "friends" ? friends.isPending : paged.isPending;
+  const needle = query.trim().toLowerCase().replace(/^@/, "");
+  const people = all.filter((p) => !needle || p.displayName.toLowerCase().includes(needle) || p.handle.toLowerCase().includes(needle));
+  const counts = profile.data?.counts;
+  const name = profile.data?.displayName;
+
+  const segs: { key: Kind; label: string; count?: number }[] = [
+    { key: "followers", label: "followers", count: counts?.followers },
+    { key: "following", label: "following", count: counts?.following },
+    { key: "friends", label: "friends", count: counts?.friends },
+  ];
+
   return (
-    <div className="fx-page fx-page--narrow">
-      <Link href={`/@${handle}`} className="fx-muted">← @{handle}</Link>
-      <h1 style={{ marginTop: 8 }}>{kind === "followers" ? "Followers" : "Following"}</h1>
-      {list.isPending ? <div className="fx-spinner" /> : null}
-      {!list.isPending && !people.length ? <p className="fx-muted">{kind === "followers" ? "No followers yet." : "Not following anyone yet."}</p> : null}
-      {people.map((p, i) => (
-        <motion.div key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: Math.min(i, 10) * 0.03 }}>
-          <Link href={`/@${p.handle}`} className="fx-list-row">
-            <Avatar author={p} size={48} />
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <strong>{p.displayName}</strong>
-              <span className="fx-muted">@{p.handle}</span>
+    <div className="pf pf--narrow">
+      <div className="pf-bar">
+        <Link className="pf-round" href={`/@${handle}`} aria-label={`Back to @${handle}`}>
+          <ChevronLeftIcon size={22} />
+        </Link>
+        <h1>{isOwner ? "connections" : (name ?? `@${handle}`)}</h1>
+      </div>
+
+      <nav className="pf-segs" aria-label="Connections">
+        {segs.map((s) => (
+          <Link key={s.key} href={`/@${handle}/${s.key}`} className={`pf-tab ${kind === s.key ? "is-on" : ""}`} aria-current={kind === s.key ? "page" : undefined}>
+            {kind === s.key ? <motion.span layoutId="pf-seg" className="pf-tab__bg" transition={spring} /> : null}
+            <span>
+              {s.label}
+              {typeof s.count === "number" ? ` ${compact(s.count)}` : ""}
             </span>
-            <FollowButton userId={p.id} name={p.displayName} following={Boolean(p.viewerFollowing)} size="sm" />
           </Link>
-        </motion.div>
-      ))}
-      {list.hasNextPage ? <div className="fx-row" style={{ marginTop: 16 }}><button className="fx-btn" onClick={() => list.fetchNextPage()}>Load more</button></div> : null}
+        ))}
+      </nav>
+
+      <input
+        className="pf-search"
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={kind === "followers" ? "search followers" : kind === "following" ? "search who they follow" : "search friends"}
+        aria-label="Search this list"
+      />
+
+      {pending ? <div className="fx-spinner" /> : null}
+      {!pending && !people.length ? (
+        <p className="pf-empty">
+          {needle
+            ? `Nobody matches “${query.trim()}”.`
+            : kind === "followers"
+              ? "No followers yet."
+              : kind === "following"
+                ? "Not following anyone yet."
+                : "No friends yet. Friends are people who follow each other."}
+        </p>
+      ) : null}
+
+      {people.map((p, i) => {
+        // On your own followers list everyone follows you; elsewhere we check your followers.
+        // The server says whether each person follows you; older servers don't, so fall back.
+        const followsYou = p.followsViewer ?? ((isOwner && kind !== "following") || myFollowers.has(p.id));
+        const iFollow = isOwner && kind !== "followers" ? (p.viewerFollowing ?? true) : Boolean(p.viewerFollowing);
+        return (
+          <motion.div key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: Math.min(i, 10) * 0.03 }}>
+            <Link href={`/@${p.handle}`} className="pf-row">
+              <Face person={p} size={50} radius={0.5} />
+              <span className="pf-row__who">
+                <span className="pf-row__name">
+                  <span>{p.displayName}</span>
+                  <OfficialBadge size={15} show={p.official} />
+                </span>
+                <span className="pf-row__meta">
+                  @{p.handle}
+                  {p.bio ? ` · ${p.bio}` : ""}
+                </span>
+              </span>
+              <FollowButton key={`${iFollow}:${followsYou}`} look="pill" size="sm" userId={p.id} name={p.displayName} following={iFollow} followsYou={followsYou} />
+            </Link>
+          </motion.div>
+        );
+      })}
+
+      {kind !== "friends" && paged.hasNextPage ? (
+        <div className="fx-row" style={{ marginTop: 16 }}>
+          <button className="pf-pill pf-pill--ghost" disabled={paged.isFetchingNextPage} onClick={() => paged.fetchNextPage()}>
+            {paged.isFetchingNextPage ? "loading…" : "load more"}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

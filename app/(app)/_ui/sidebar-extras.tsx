@@ -9,12 +9,13 @@ import type { Author, Forum } from "../../lib/types";
 import { Avatar } from "./post-bits";
 import { FollowButton } from "./follow-button";
 import { BellIcon, BookmarkIcon, CircleIcon, CommentIcon, MenuIcon } from "./icons";
+import { LiveStrip } from "./live/live-strip";
 
 type Suggested = Author & { followedByYourFollows: number };
 
 /**
  * Desktop-only extras under the main nav (hidden by CSS below 1180px):
- * shortcuts with unread markers, your forums, and people to follow.
+ * shortcuts with unread markers, rooms live now, your forums, and people to follow.
  * The queries share keys with the top bar and profile, so nothing is fetched twice.
  */
 export function SidebarExtras() {
@@ -52,6 +53,9 @@ export function SidebarExtras() {
           </Link>
         ))}
       </section>
+
+      {/* Live audio rooms on now; nothing when none are (or for under-18s). */}
+      <LiveStrip stacked title="Live now" />
 
       <section className="fx-extras__group">
         <header className="fx-extras__head">

@@ -7,6 +7,8 @@ export type Author = {
   bio: string;
   avatarUrl: string | null;
   avatarColor: string;
+  /** The official @forooms account: gets the official badge everywhere. */
+  official?: boolean;
 };
 
 export type Media = {
@@ -18,6 +20,38 @@ export type Media = {
   durationMs: number | null;
   status: "processing" | "ready" | "failed";
   alt: string;
+  /** Audio tracks only. */
+  title?: string | null;
+  artist?: string | null;
+  artworkUrl?: string | null;
+};
+
+/** Media as sent when posting. A Cloudflare Stream video goes by `streamUid` alone. */
+export type PostMediaInput = {
+  kind: Media["kind"];
+  url?: string;
+  streamUid?: string;
+  posterUrl?: string | null;
+  width?: number | null;
+  height?: number | null;
+  durationMs?: number | null;
+  alt?: string;
+};
+
+export type CreatePostInput = {
+  kind?: string;
+  body?: string;
+  topic?: string | null;
+  scripture?: string | null;
+  isAnonymous?: boolean;
+  replyAudience?: "everyone" | "following" | "mentioned";
+  media?: PostMediaInput[];
+  /** "gallery" lets a post carry up to ten photos and videos (otherwise four). */
+  format?: "gallery" | null;
+  card?: string | null;
+  pollOptions?: string[];
+  pollEndsAt?: string | null;
+  parentId?: string | null;
 };
 
 export type ReactionType = "with_you" | "helped" | "needed";
@@ -32,6 +66,10 @@ export type Post = {
   scripture: string | null;
   media: Media[];
   format: string | null;
+  /** The art card a text post wears (lib/cards.ts ids). */
+  card?: string | null;
+  premiereAt?: string | null;
+  rootId?: string | null;
   poll: { options: { id: string; text: string; votes: number }[]; endsAt: string | null } | null;
   parentId: string | null;
   replyAudience: string;
@@ -47,7 +85,15 @@ export type Post = {
 export type PostPage = { posts: Post[]; nextCursor: string | null };
 
 export type Profile = Author & {
-  counts: { followers: number; following: number; posts: number };
+  counts: { followers: number; following: number; posts: number; friends?: number };
+  pronouns?: string;
+  location?: string;
+  link?: string;
+  vibe?: string;
+  profileCard?: string | null;
+  coverUrl?: string | null;
+  forums?: { id: string; name: string; avatarUrl: string | null; coverUrl: string | null; role?: "owner" | "moderator" | "member" }[];
+  circles?: { id: string; name: string; color: string; memberCount: number; visibility: string }[];
   viewer: { isMe: boolean; isFollowing: boolean; followsYou: boolean; isBlocked: boolean } | null;
 };
 
@@ -64,7 +110,22 @@ export type Notification = {
   createdAt: string;
 };
 
-export type ForumChannel = { id: string; forumId: string; name: string; topic: string; lastMessageAt: string | null; messageCount: number; activeNow: number; typing: string[] };
+export type RoomPin = { kind: "banner" | "link"; text: string; url: string | null };
+
+export type ForumChannel = {
+  id: string;
+  forumId: string;
+  name: string;
+  topic: string;
+  lastMessageAt: string | null;
+  messageCount: number;
+  activeNow: number;
+  typing: string[];
+  /** "members": only the foroom's members can read it. */
+  access?: "everyone" | "members";
+  pinned?: RoomPin | null;
+  hostId?: string | null;
+};
 
 export type Forum = {
   id: string;
@@ -72,6 +133,7 @@ export type Forum = {
   name: string;
   description: string;
   color: string;
+  avatarUrl?: string | null;
   coverUrl: string | null;
   memberCount: number;
   moderators: (Author & { role: "owner" | "moderator" })[];
@@ -89,4 +151,24 @@ export type ChannelMessage = {
   body: string;
   createdAt: string;
   replyTo: { id: string; authorName: string; body: string } | null;
+  media?: MessageMedia | null;
+  reactions?: MessageReaction[];
+  held?: boolean;
 };
+
+/**
+ * What a chat message (DMs, circles, foroom rooms) can carry besides text.
+ * Same union as the server (server/src/lib/message-media.ts).
+ */
+export type MessageMedia =
+  | { kind: "photo" | "voice" | "video"; url: string; width?: number | null; height?: number | null; durationMs?: number | null; sticker?: null; source?: null }
+  /** The Forooms pack, drawn from its id. */
+  | { kind: "sticker"; sticker: string; source?: "pack" | null; url?: null; width?: null; height?: null; durationMs?: null }
+  /** A sticker by its picture: animated emoji, GIPHY, or one someone made. */
+  | { kind: "sticker"; source: "emoji" | "giphy" | "custom"; url: string; width?: number | null; height?: number | null; sticker?: string | null; durationMs?: null }
+  /** A GIF from GIPHY. */
+  | { kind: "gif"; url: string; width?: number | null; height?: number | null; source?: "giphy" | null; sticker?: null; durationMs?: null };
+
+/** Tapbacks the server accepts on chat messages. */
+export const TAPBACKS = ["❤️", "👍", "👎", "😂", "‼️", "❓"] as const;
+export type MessageReaction = { emoji: string; count: number; mine: boolean };

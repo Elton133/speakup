@@ -1,0 +1,5 @@
+/* The follow pill (follow-pill.tsx): white with black Titan One when you
+   can follow, dark #121212 once you do. Used on search, activity, onboarding. */
+.sr-follow { flex: none; height: 34px; min-width: 92px; padding: 0 16px; border-radius: 999px; border: 1px solid #fff; background: #fff; color: #000; font-family: var(--font-wordmark), sans-serif; font-size: 14px; text-transform: lowercase; letter-spacing: .01em; cursor: pointer; white-space: nowrap; }
+.sr-follow.is-on { background: #121212; color: #fff; border-color: #262626; }
+.sr-follow:focus-visible { outline: 2px solid #EC5800; outline-offset: 2px; }

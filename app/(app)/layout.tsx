@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Providers } from "./_ui/providers";
 import { Sidebar } from "./_ui/sidebar";
 import { TopBar } from "./_ui/topbar";
+import { LiveMiniBar } from "./_ui/live/live-mini-bar";
 import "./app.css";
 
 export const metadata: Metadata = {
@@ -20,6 +21,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <TopBar />
           {children}
         </main>
+        {/* Back into the live room you're in, from any other page. */}
+        <LiveMiniBar />
       </Providers>
     </div>
   );

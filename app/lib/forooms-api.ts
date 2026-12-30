@@ -29,15 +29,29 @@ export type Me = {
   role?: "member" | "moderator" | "admin";
   ageGroup?: "kids" | "teens" | "young_adults" | "adults";
   needsAge?: boolean;
+  /** New accounts go through onboarding (topics, photo, people) once. */
+  needsOnboarding?: boolean;
+  bio?: string;
+  official?: boolean;
+  isDiscoverable?: boolean;
+  pronouns?: string;
+  location?: string;
+  link?: string;
+  vibe?: string;
+  profileCard?: string | null;
+  coverUrl?: string | null;
 };
 
 export class ApiError extends Error {
   status: number;
   code: string;
-  constructor(status: number, code: string, message: string) {
+  /** Extra detail some errors carry, e.g. the running live room's id on `live_exists`. */
+  details?: unknown;
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -95,7 +109,7 @@ async function raw(path: string, init: RequestInit & { json?: unknown } = {}) {
   const body = text ? JSON.parse(text) : null;
   if (!res.ok) {
     const err = body?.error ?? {};
-    throw new ApiError(res.status, err.code ?? "error", err.message ?? "Something went wrong. Please try again.");
+    throw new ApiError(res.status, err.code ?? "error", err.message ?? "Something went wrong. Please try again.", err.details);
   }
   return body;
 }
@@ -163,6 +177,13 @@ export async function bootstrap() {
   } catch {
     set({ status: "signedOut", user: null });
   }
+}
+
+/** Re-reads the signed-in account (after editing the profile) so every page shows the change. */
+export async function refreshUser() {
+  const { user } = await api<{ user: Me }>("/users/me");
+  set({ status: "signedIn", user });
+  return user;
 }
 
 function adopt(body: { user: Me; accessToken: string }) {

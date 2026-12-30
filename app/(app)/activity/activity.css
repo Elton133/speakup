@@ -1,0 +1,75 @@
+/* Activity (activity/page.tsx), like the app's notifications screen. Black
+   page, #121212 surfaces with #262626 borders, Titan One headings and pills
+   in lowercase, white pills with black text, orange for what's new.
+   Prefixed ac-. */
+
+
+.ac-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.ac-top__actions { display: flex; align-items: center; gap: 8px; padding-top: 4px; }
+.fx-page .ac-title, .ac-title { font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 34px; line-height: 1.2; letter-spacing: .01em; text-transform: lowercase; margin: 0; }
+.ac-lede { margin: 2px 0 0; color: #8b8b8b; font-size: 15px; }
+
+.ac-pill { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border-radius: 999px; border: 0; background: #fff; color: #000 !important; font-family: var(--font-wordmark), sans-serif; font-size: 15px; text-transform: lowercase; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.ac-pill:disabled { opacity: .6; cursor: default; }
+.ac-pill--dark { background: #121212; color: #fff !important; border: 1px solid #262626; height: 36px; font-size: 14px; }
+.ac-round { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: #121212; border: 1px solid #262626; color: #fff; }
+.ac-round:hover { background: #1a1a1a; }
+
+/* --------------------------------------------------------- follow back ---- */
+.ac-requests { margin: 12px 0 4px; padding: 14px; border-radius: 22px; background: rgba(236,88,0,.1); border: 1px solid rgba(236,88,0,.3); display: grid; gap: 4px; }
+.ac-requests__head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.ac-requests__title { font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 16px; text-transform: lowercase; }
+.ac-requests__text { margin: 2px 0 0; color: #FFB48A; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-requests__all { justify-self: start; margin-top: 4px; color: #FFB48A; font-weight: 700; font-size: 14px; }
+.ac-faces { display: flex; flex: none; }
+.ac-face { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 2px #000; }
+.ac-face + .ac-face { margin-left: -12px; }
+.ac-count { flex: none; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 14px; display: grid; place-items: center; background: #EC5800; color: #fff; font-size: 13px; font-weight: 800; }
+
+.ac-person { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 16px; color: inherit; text-decoration: none; }
+.ac-person:hover { background: rgba(255,255,255,.04); }
+.ac-person--card { background: #121212; border: 1px solid #262626; padding: 12px; border-radius: 20px; }
+.ac-person--card:hover { background: #161616; }
+.ac-person__name { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.ac-person__name strong { display: flex; align-items: center; font-size: 15px; font-weight: 800; overflow: hidden; white-space: nowrap; }
+.ac-person__name > span { color: #8b8b8b; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-friends { flex: none; height: 34px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; background: #1a1a1a; color: #fff; font-family: var(--font-wordmark), sans-serif; font-size: 14px; }
+
+/* ------------------------------------------------------------- filters ---- */
+.ac-filters { display: flex; gap: 8px; overflow-x: auto; padding: 14px 0 4px; scrollbar-width: none; }
+.ac-filters::-webkit-scrollbar { display: none; }
+.ac-filter { flex: none; height: 36px; padding: 0 15px; border-radius: 999px; border: 1px solid #262626; background: #121212; color: #fff; font-family: var(--font-wordmark), sans-serif; font-size: 14px; text-transform: lowercase; cursor: pointer; transition: background .15s, color .15s; }
+.ac-filter.is-on { background: #fff; color: #000; border-color: #fff; }
+
+.fx-page .ac-group, .ac-group { font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 17px; text-transform: lowercase; margin: 20px 0 6px; }
+
+/* ---------------------------------------------------------------- rows ---- */
+.ac-row { display: flex; align-items: center; gap: 14px; margin: 0 -8px; padding: 10px 8px; border-radius: 18px; color: inherit; text-decoration: none; transition: background .15s; }
+a.ac-row:hover { background: #121212; }
+.ac-row.is-unread { background: rgba(236,88,0,.07); }
+a.ac-row.is-unread:hover { background: rgba(236,88,0,.12); }
+.ac-who { position: relative; flex: none; display: inline-flex; }
+.ac-brand { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #EC5800; color: #fff; font-family: var(--font-wordmark), sans-serif; font-size: 24px; line-height: 1; }
+.ac-badge { position: absolute; right: -3px; bottom: -3px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; box-shadow: 0 0 0 2px #000; }
+.ac-badge--comment { background: #4DA3FF; }
+.ac-badge--like { background: #FF4D6D; }
+.ac-badge--community { background: #EC5800; }
+.ac-body { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.ac-text { color: #D8D8D2; font-size: 15px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.is-unread .ac-text { color: #fff; }
+.ac-time { color: #8b8b8b; font-size: 12px; }
+.ac-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #EC5800; }
+
+.ac-follow { display: grid; gap: 8px; padding: 8px 0; }
+.ac-follow__line { margin: 0; color: #8b8b8b; font-size: 15px; }
+.ac-follow__line strong { color: #fff; font-weight: 800; }
+
+.ac-moreWrap { display: flex; justify-content: center; padding: 18px 0; }
+
+.ac-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 48px 16px; color: #8b8b8b; }
+.ac-empty strong { color: #fff; font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 20px; text-transform: lowercase; }
+.ac-empty p { margin: 0 0 8px; max-width: 360px; }
+
+@media (max-width: 720px) {
+  .fx-page .ac-title, .ac-title { font-size: 28px; }
+}
