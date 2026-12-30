@@ -1,3 +1,4 @@
+import { cardFor } from "@/theme/cards";
 import { Asset } from "expo-asset";
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
@@ -40,16 +41,17 @@ export async function syncTodayWidget() {
 
 /**
  * The widget can only read files in the app group it shares with the app, so
- * the Forooms gradient is copied there once. Returns its file:// address, or
- * null if that isn't possible (the widget then shows a plain dark background).
+ * today's card (a different one of the Forooms cards each day) is copied
+ * there. Returns its file:// address, or null if that isn't possible (the
+ * widget then shows a plain dark background).
  */
 async function widgetBackground() {
   try {
     const { widgetsDirectory } = await import("expo-widgets");
-    const target = new File(`${widgetsDirectory.replace(/\/$/, "")}/forooms-bg.jpg`);
+    const card = cardFor({ id: new Date().toDateString() });
+    const target = new File(`${widgetsDirectory.replace(/\/$/, "")}/forooms-card-${card.id}.jpg`);
     if (!target.exists) {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const asset = Asset.fromModule(require("@/assets/images/forum-bg.jpg"));
+      const asset = Asset.fromModule(card.image as number);
       await asset.downloadAsync();
       if (!asset.localUri) return null;
       new File(asset.localUri).copy(target);

@@ -7,6 +7,7 @@ import { PinSheet } from "@/components/pin-sheet";
 import { errorText, useToast } from "@/components/toast";
 import { useCreateForum, useForumCategories } from "@/api/forums";
 import { pin } from "@/theme/pin";
+import { field, fieldMultiline } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 
@@ -141,17 +142,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingHorizontal: 8,
   },
-  input: {
-    minHeight: 54,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderRadius: 18,
-    backgroundColor: "#141414",
-    color: pin.text,
-    fontSize: 17,
-    fontFamily: "GoogleSansFlex",
-  },
-  about: { minHeight: 84, textAlignVertical: "top", fontSize: 15 },
+  input: { ...field },
+  about: { ...fieldMultiline },
   label: {
     color: pin.muted,
     fontSize: 13,

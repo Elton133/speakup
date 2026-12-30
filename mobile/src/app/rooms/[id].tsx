@@ -151,6 +151,7 @@ export default function RoomScreen() {
         onSendMedia={(media) => send.mutate({ media }, handlers)}
         onReact={(line, emoji) => react.mutate({ messageId: line.id, emoji })}
         seenAt={messages.data?.pages[0]?.seenAt ?? null}
+        backgroundSeed={id}
       />
     </View>
   );

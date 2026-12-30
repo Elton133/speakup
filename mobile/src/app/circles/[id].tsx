@@ -1,4 +1,5 @@
 import { ArrowDown01Icon, GlobeIcon, LockIcon, MoreHorizontalIcon, Share03Icon } from "@hugeicons/core-free-icons";
+import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
@@ -8,7 +9,7 @@ import { Chat, SheetGrabber } from "@/components/chat";
 import { CircleInviteSheet } from "@/components/invite-friends-sheet";
 import { PeopleGrid, StageNudge, StagePrompt } from "@/components/stage-people";
 import { Icon } from "@/components/icon";
-import { useCircle, useCircleLink, useCircleMessages, useReactCircleMessage, useSendCircleMessage, type Circle } from "@/api/social";
+import { useCircle, useCircleLink, useCircleMessages, useJoinPublicCircle, useReactCircleMessage, useRespondToCircle, useSendCircleMessage, type Circle } from "@/api/social";
 import { errorText } from "@/components/toast";
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
@@ -32,6 +33,8 @@ export default function CircleScreen() {
   const messages = useCircleMessages(id, member);
   const send = useSendCircleMessage(id);
   const react = useReactCircleMessage(id);
+  const join = useJoinPublicCircle(id);
+  const respond = useRespondToCircle();
   const [note, setNote] = useState<string | null>(null);
   const lines = useMemo(
     () =>
@@ -63,6 +66,27 @@ export default function CircleScreen() {
   const members = (c?.members ?? []).filter((m) => m.status === "active");
   const me = members.find((m) => m.id === user?.id);
   const fresh = !messages.isPending && lines.length === 0;
+  // Someone looking into a public circle (from search), or invited to one.
+  const invited = !member && members.length > 0 && (c?.members ?? []).some((m) => m.id === user?.id && m.status === "invited");
+  const joinBar =
+    c && !member ? (
+      <View style={styles.joinBar}>
+        <Text style={styles.joinText}>{invited ? "you're invited to this circle" : "join to read and post in the chat"}</Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={join.isPending || respond.isPending}
+          onPress={() => {
+            Haptics.selectionAsync().catch(() => undefined);
+            const done = { onError: (e: Error) => setNote(errorText(e)) };
+            if (invited) respond.mutate({ id, accept: true }, { ...done, onSuccess: () => void circle.refetch() });
+            else join.mutate(undefined, done);
+          }}
+          style={({ pressed }) => [styles.joinBtn, pressed && { opacity: 0.85 }]}
+        >
+          <Text style={styles.joinBtnText}>{join.isPending || respond.isPending ? "joining…" : "join circle"}</Text>
+        </Pressable>
+      </View>
+    ) : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.sheet }}>
@@ -86,7 +110,8 @@ export default function CircleScreen() {
         {members.length < 3 ? <StagePrompt /> : null}
       </ScrollView>
       <Chat
-        stage={{ hint: "be the first to post in the chat" }}
+        stage={{ hint: member ? "be the first to post in the chat" : "the chat is for members" }}
+        footer={joinBar}
         lines={lines}
         loading={member && messages.isPending}
         showNames
@@ -174,6 +199,10 @@ const styles = StyleSheet.create({
   nameRow: { paddingHorizontal: 26, marginTop: 8, gap: 2 },
   name: { color: pin.text, fontSize: 22, fontWeight: "800" },
   count: { color: "#4DA3FF", fontSize: 16 },
+  joinBar: { gap: 10, paddingHorizontal: 16, paddingTop: 4 },
+  joinText: { color: pin.muted, fontSize: 14, textAlign: "center" },
+  joinBtn: { height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", backgroundColor: "#EC5800" },
+  joinBtnText: { color: "#FFFFFF", fontSize: 18, fontFamily: "TitanOne", lineHeight: 23 },
   // Room at the bottom for the folded chat drawer.
   stage: { paddingTop: 18, paddingBottom: 220 },
 });

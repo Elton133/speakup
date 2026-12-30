@@ -3,7 +3,13 @@ import { api } from "@/lib/api-client";
 import type { ApiAuthor, ApiPost } from "./types";
 
 export type SearchPerson = ApiAuthor & { viewerFollowing: boolean };
+export type SearchForoom = { id: string; name: string; description: string; avatarUrl: string | null; memberCount: number; joined: boolean };
+export type SearchCircle = { id: string; name: string; description: string; color: string; memberCount: number; joined: boolean };
 export type SearchResults = {
+  /** Public circles. Absent from servers that predate circle search. */
+  circles?: SearchCircle[];
+  /** Absent from servers that predate foroom search. */
+  forums?: SearchForoom[];
   people: SearchPerson[];
   topics: { topic: string; count: number }[];
   posts: ApiPost[];

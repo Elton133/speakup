@@ -4,6 +4,7 @@ import {
   SparklesIcon, Share03Icon } from "@hugeicons/core-free-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { Image } from "expo-image";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
@@ -19,6 +20,7 @@ import { useProfileById, useToggleFollow } from "@/api/users";
 import { useCreatorByHandle, type CreatorProfile } from "@/api/creators";
 import { shareProfile } from "@/lib/share-profile";
 import { pin } from "@/theme/pin";
+import { cardById, cardFor } from "@/theme/cards";
 
 type Tab = "Created" | "Saved";
 
@@ -131,13 +133,26 @@ export default function ProfileScreen() {
           />
         }
       />
+      {/* Their card, set in Edit profile (or one picked from their id). */}
+      <View style={styles.banner}>
+        <Image source={(cardById(person.profileCard) ?? cardFor({ id: person.id })).image} alt="" contentFit="cover" style={StyleSheet.absoluteFill} />
+      </View>
       <View style={styles.identity}>
-        <PinAvatar
-          name={person.displayName}
-          color={person.avatarColor}
-          url={person.avatarUrl}
-          size={64}
-        />
+        <View>
+          <PinAvatar
+            name={person.displayName}
+            color={person.avatarColor}
+            url={person.avatarUrl}
+            size={64}
+          />
+          {person.vibe ? (
+            <View style={styles.vibe}>
+              <Text maxFontSizeMultiplier={1} style={{ fontSize: 13 }}>
+                {person.vibe}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         <View style={{ flex: 1 }}>
           <View style={styles.nameRow}>
             <Text numberOfLines={1} style={styles.name}>
@@ -148,6 +163,7 @@ export default function ProfileScreen() {
           <Text numberOfLines={1} style={styles.handle}>
             @{person.handle}
             {creator ? " · Creator" : ""}
+            {person.pronouns ? ` · ${person.pronouns}` : ""}
           </Text>
         </View>
       </View>
@@ -166,6 +182,19 @@ export default function ProfileScreen() {
                 <CraftChip key={craft} craft={craft} />
               ))}
             </View>
+          </View>
+        ) : null}
+
+        {person.location || person.link ? (
+          <View style={styles.extras}>
+            {person.location ? <Text style={styles.extra}>📍 {person.location}</Text> : null}
+            {person.link ? (
+              <Pressable accessibilityRole="link" hitSlop={6} onPress={() => WebBrowser.openBrowserAsync(person.link!).catch(() => undefined)}>
+                <Text numberOfLines={1} style={[styles.extra, styles.extraLink]}>
+                  🔗 {person.link.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
 
@@ -351,6 +380,11 @@ const styles = StyleSheet.create({
   },
   linkLabel: { color: pin.text, fontSize: 15, fontWeight: "500" },
   handle: { color: pin.muted, fontSize: 15, marginTop: 2 },
+  banner: { height: 110, marginHorizontal: 16, marginBottom: 12, borderRadius: 24, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#121212" },
+  vibe: { position: "absolute", right: -4, bottom: -4, width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "#121212", borderWidth: 2, borderColor: pin.bg },
+  extras: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
+  extra: { color: pin.text, fontSize: 14 },
+  extraLink: { color: "#FF9A5C", fontWeight: "600" },
   body: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
   counts: { color: pin.text, fontSize: 15 },
   bio: { color: pin.text, fontSize: 15, lineHeight: 21 },

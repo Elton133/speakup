@@ -1,14 +1,16 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { AppText as Text } from "@/components/app-text";
 import { SERIF } from "@/components/pin-grid";
 import { getTodaysPrompt } from "@/data/daily-prompts";
 import { useLightStreak } from "@/hooks/use-light-streak";
-import { pin, pinRadius } from "@/theme/pin";
+import { pinRadius } from "@/theme/pin";
 
 /**
- * Today on forooms as the first card on Home: dark, with a warm glow and the
- * day's prompt in serif. Nothing in the feed looks like it.
+ * Today on forooms as the first card on Home: the same warm gold as the
+ * invite-friends card, dark ink, the day's prompt in serif. Nothing in the
+ * feed looks like it.
  */
 export function TodayLightCard({ width }: { width: number }) {
   const today = getTodaysPrompt();
@@ -22,10 +24,22 @@ export function TodayLightCard({ width }: { width: number }) {
       onPress={() => router.push("/today-light")}
       style={({ pressed }) => [styles.card, { width, opacity: pressed ? 0.85 : 1 }]}
     >
-      <View style={styles.glow} />
+      <Svg style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="todayGold" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor="#FFE58A" />
+            <Stop offset="0.55" stopColor="#FFC94A" />
+            <Stop offset="1" stopColor="#F59E1B" />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#todayGold)" />
+      </Svg>
+      <Text style={styles.sun} accessibilityElementsHidden importantForAccessibility="no">
+        ☀️
+      </Text>
       <View style={styles.label}>
         <View style={styles.dot} />
-        <Text style={styles.labelText}>Today on forooms</Text>
+        <Text style={styles.labelText}>today on forooms</Text>
       </View>
       <Text numberOfLines={7} style={styles.verse}>
         {today.prompt}
@@ -41,6 +55,8 @@ export function TodayLightCard({ width }: { width: number }) {
   );
 }
 
+const INK = "#1A1205";
+
 const styles = StyleSheet.create({
   card: {
     minHeight: 220,
@@ -50,32 +66,14 @@ const styles = StyleSheet.create({
     borderRadius: pinRadius.card,
     borderCurve: "continuous",
     overflow: "hidden",
-    backgroundColor: "#17120E",
+    backgroundColor: "#FFC94A",
   },
-  glow: {
-    position: "absolute",
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    top: -110,
-    right: -90,
-    backgroundColor: "#EC5800",
-    opacity: 0.28,
-  },
+  sun: { position: "absolute", right: -14, top: -16, fontSize: 92, opacity: 0.35 },
   label: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: "#EC5800",
-    shadowColor: "#EC5800",
-    shadowOpacity: 0.9,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 0 },
-  },
-  labelText: { color: "#FFB48A", fontSize: 12, fontWeight: "600" },
-  verse: { color: pin.text, fontFamily: SERIF, fontSize: 18, lineHeight: 24 },
-  reference: { flexShrink: 1, color: pin.muted, fontSize: 12, fontWeight: "500" },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#EC5800" },
+  labelText: { color: INK, fontSize: 13, fontFamily: "TitanOne", lineHeight: 17 },
+  verse: { color: INK, fontFamily: SERIF, fontSize: 18, lineHeight: 24 },
+  reference: { flexShrink: 1, color: "#5A4210", fontSize: 12, fontWeight: "600" },
   footer: {
     flexDirection: "row",
     alignItems: "center",
@@ -87,19 +85,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 11,
     borderCurve: "continuous",
-    backgroundColor: "rgba(236, 88, 0, 0.14)",
+    backgroundColor: "rgba(26,18,5,0.12)",
   },
-  streakDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#FF8A4C",
-    boxShadow: "0 0 6px #EC5800",
-  },
-  streakDotIdle: { backgroundColor: "#8A5A40", boxShadow: "none" },
-  streakText: { color: "#FFB48A", fontSize: 12, fontWeight: "600" },
+  streakDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#EC5800" },
+  streakDotIdle: { backgroundColor: "#8A6A30" },
+  streakText: { color: INK, fontSize: 12, fontWeight: "700" },
 });

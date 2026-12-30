@@ -7,6 +7,7 @@ import { PinSheet } from "@/components/pin-sheet";
 import { errorText, useToast } from "@/components/toast";
 import { useForumMembers, useSetModerator } from "@/api/forums";
 import { pin } from "@/theme/pin";
+import { field } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 const ROLE_LABEL = { owner: "super moderator", moderator: "moderator", member: "member" } as const;
@@ -73,7 +74,7 @@ export function ModeratorsSheet({ forumId, visible, onClose }: { forumId: string
 
 const styles = StyleSheet.create({
   lede: { color: pin.muted, fontSize: 14, paddingHorizontal: 16, paddingBottom: 10 },
-  search: { marginHorizontal: 16, marginBottom: 8, height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: "#141414", color: pin.text, fontSize: 15, fontFamily: "GoogleSansFlex" },
+  search: { ...field, marginHorizontal: 16, marginBottom: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 9 },
   name: { color: pin.text, fontSize: 16, fontWeight: "700" },
   role: { color: pin.muted, fontSize: 13 },

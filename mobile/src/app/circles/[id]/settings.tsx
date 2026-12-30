@@ -21,6 +21,7 @@ import {
   type Circle,
 } from "@/api/social";
 import { pin } from "@/theme/pin";
+import { FIELD_FILL, fieldInput } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
@@ -296,10 +297,10 @@ const styles = StyleSheet.create({
   sheetTitle: { color: pin.text, fontSize: 21, lineHeight: 27, fontFamily: "TitanOne", textAlign: "center" },
   body: { paddingHorizontal: 16, gap: 10 },
   section: { color: pin.muted, fontSize: 13, fontWeight: "700", marginTop: 14, marginLeft: 4, textTransform: "uppercase", letterSpacing: 0.6 },
-  card: { borderRadius: 20, backgroundColor: "#121212", overflow: "hidden" },
-  nameInput: { color: pin.text, fontSize: 18, fontWeight: "700", paddingHorizontal: 16, paddingVertical: 14, fontFamily: "GoogleSansFlex" },
+  card: { borderRadius: 18, borderCurve: "continuous", backgroundColor: FIELD_FILL, overflow: "hidden" },
+  nameInput: { ...fieldInput, minHeight: 50, paddingHorizontal: 16 },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: "#262626", marginLeft: 16 },
-  aboutInput: { color: pin.text, fontSize: 15, lineHeight: 21, minHeight: 70, paddingHorizontal: 16, paddingVertical: 12, textAlignVertical: "top", fontFamily: "GoogleSansFlex" },
+  aboutInput: { ...fieldInput, minHeight: 90, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 14, textAlignVertical: "top" },
   save: { height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   saveText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700", lineHeight: 20 },
   segment: { flexDirection: "row", gap: 10 },

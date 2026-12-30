@@ -1,16 +1,16 @@
-import { ArrowRight01Icon, GlobeIcon, LockIcon } from "@hugeicons/core-free-icons";
+import { GlobeIcon, LockIcon } from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
 import { router, type Href } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
-import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
 import { AppText as Text } from "@/components/app-text";
 import { ChoiceRow } from "@/components/choice-row";
-import { Icon } from "@/components/icon";
 import { PinSheet } from "@/components/pin-sheet";
+import { SheetStack, SheetStep, useSheetSteps, useStepSheetRatio } from "@/components/sheet-steps";
 import { errorText, useToast } from "@/components/toast";
 import { useCreateCircle } from "@/api/social";
 import { pin } from "@/theme/pin";
+import { field } from "@/theme/field";
 
 const ORANGE = "#EC5800";
 
@@ -26,9 +26,9 @@ const TYPES: { key: Visibility; title: string; detail: string; icon: typeof Glob
  */
 export function StartCircleSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const toast = useToast();
-  const reduced = useReducedMotion();
   const create = useCreateCircle();
-  const [step, setStep] = useState<"main" | "type">("main");
+  const steps = useSheetSteps<"main" | "type">("main");
+  const ratio = useStepSheetRatio();
   const [visibility, setVisibility] = useState<Visibility>("private");
   const [name, setName] = useState("");
   const type = TYPES.find((t) => t.key === visibility)!;
@@ -36,7 +36,7 @@ export function StartCircleSheet({ visible, onClose }: { visible: boolean; onClo
 
   function close() {
     onClose();
-    setStep("main");
+    steps.reset();
   }
 
   function start() {
@@ -55,90 +55,90 @@ export function StartCircleSheet({ visible, onClose }: { visible: boolean; onClo
     );
   }
 
-  const fade = reduced ? undefined : FadeIn.duration(180);
-  const out = reduced ? undefined : FadeOut.duration(120);
-
   return (
     <PinSheet
       visible={visible}
       onClose={close}
       grabber
       round
-      title={step === "main" ? "start a circle" : "select circle type"}
-      onBack={step === "main" ? undefined : () => setStep("main")}
+      heightRatio={ratio}
+      title={steps.step === "main" ? "start a circle" : "select circle type"}
+      onBack={steps.step === "main" ? undefined : () => steps.back()}
     >
-      {step === "main" ? (
-        <Animated.View key="main" entering={fade} exiting={out} style={styles.body}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${type.title}, ${type.detail}. Change`}
-            onPress={() => setStep("type")}
-            style={({ pressed }) => [styles.typeRow, pressed && { opacity: 0.8 }]}
-          >
-            <Icon icon={type.icon} size={22} color={pin.text} strokeWidth={1.8} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.typeTitle}>{type.title}</Text>
-              <Text style={styles.typeDetail}>{type.detail}</Text>
+      <SheetStack>
+        {steps.step === "main" ? (
+          <SheetStep id="main" dir={steps.dir}>
+            <View style={styles.body}>
+              <ChoiceRow
+                icon={type.icon}
+                title={type.title}
+                detail={type.detail}
+                selected
+                chevron
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => undefined);
+                  steps.forward("type");
+                }}
+              />
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                placeholder="give it a name"
+                placeholderTextColor={pin.muted}
+                maxLength={40}
+                keyboardAppearance="dark"
+                selectionColor={ORANGE}
+                returnKeyType="go"
+                onSubmitEditing={start}
+                accessibilityLabel="Circle name"
+                style={styles.input}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !ready, busy: create.isPending }}
+                disabled={!ready}
+                onPress={start}
+                style={({ pressed }) => [styles.go, { backgroundColor: ready ? ORANGE : "#1A1A1A" }, pressed && { opacity: 0.85 }]}
+              >
+                {create.isPending ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={[styles.goText, !ready && { color: pin.muted }]}>start a circle</Text>
+                )}
+              </Pressable>
             </View>
-            <Icon icon={ArrowRight01Icon} size={20} color={pin.muted} strokeWidth={1.8} />
-          </Pressable>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="give it a name"
-            placeholderTextColor={pin.muted}
-            maxLength={40}
-            keyboardAppearance="dark"
-            selectionColor={ORANGE}
-            returnKeyType="go"
-            onSubmitEditing={start}
-            accessibilityLabel="Circle name"
-            style={styles.input}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !ready, busy: create.isPending }}
-            disabled={!ready}
-            onPress={start}
-            style={({ pressed }) => [styles.go, { backgroundColor: ready ? ORANGE : "#1A1A1A" }, pressed && { opacity: 0.85 }]}
-          >
-            {create.isPending ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={[styles.goText, !ready && { color: pin.muted }]}>start a circle</Text>
-            )}
-          </Pressable>
-        </Animated.View>
-      ) : (
-        <Animated.View key="type" entering={fade} exiting={out} style={styles.choices}>
-          {TYPES.map((t) => (
-            <ChoiceRow
-              key={t.key}
-              icon={t.icon}
-              title={t.title}
-              detail={t.detail}
-              selected={t.key === visibility}
-              onPress={() => {
-                Haptics.selectionAsync().catch(() => undefined);
-                setVisibility(t.key);
-                setStep("main");
-              }}
-            />
-          ))}
-        </Animated.View>
-      )}
+          </SheetStep>
+        ) : (
+          <SheetStep id="type" dir={steps.dir}>
+            <View style={styles.choices}>
+              {TYPES.map((t) => (
+                <ChoiceRow
+                  key={t.key}
+                  icon={t.icon}
+                  title={t.title}
+                  detail={t.detail}
+                  selected={t.key === visibility}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => undefined);
+                    setVisibility(t.key);
+                    steps.back();
+                  }}
+                />
+              ))}
+            </View>
+          </SheetStep>
+        )}
+      </SheetStack>
     </PinSheet>
   );
 }
 
+// Measured off IMG_9295 (at 3x): 23pt sides, options from 74pt below the
+// sheet's top edge (12pt under the header), rows 74pt apart.
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 22, paddingTop: 6, gap: 14 },
-  choices: { paddingHorizontal: 22, paddingTop: 14, gap: 5 },
-  typeRow: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 18, backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
-  typeOn: { borderColor: ORANGE },
-  typeTitle: { color: pin.text, fontSize: 16, fontWeight: "700" },
-  typeDetail: { color: pin.muted, fontSize: 13, marginTop: 2 },
-  input: { height: 56, paddingHorizontal: 18, borderRadius: 18, backgroundColor: "#141414", color: pin.text, fontSize: 17, fontFamily: "GoogleSansFlex" },
-  go: { height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", marginTop: 4 },
-  goText: { color: "#FFFFFF", fontSize: 17, fontWeight: "800", lineHeight: 21 },
+  body: { paddingHorizontal: 23, paddingTop: 12, gap: 14 },
+  choices: { paddingHorizontal: 23, paddingTop: 12, gap: 5 },
+  input: { ...field },
+  go: { height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", marginTop: 4 },
+  goText: { color: "#FFFFFF", fontSize: 18, fontFamily: "TitanOne", lineHeight: 23 },
 });

@@ -5,20 +5,12 @@
  */
 
 /**
- * Two circles merged into one outline: Circles. Stands in for Hugeicons Pro's
- * UnionCircleIcon (swap it in here if the Pro set is added).
+ * Circles: two interlocking rings, both drawn whole so the lens in the middle
+ * shows. Stands in for Hugeicons Pro's UnionCircleIcon (swap it in here if the
+ * Pro set is added).
  */
+const RING = { stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5" } as const;
 export const UnionCircleIcon = [
-  [
-    "path",
-    {
-      // Circles of radius 6.5 at (8.5, 12) and (15.5, 12) meet at x = 12.
-      d: "M12 6.523A6.5 6.5 0 1 0 12 17.477A6.5 6.5 0 1 0 12 6.523Z",
-      stroke: "currentColor",
-      strokeLinecap: "round",
-      strokeLinejoin: "round",
-      strokeWidth: "1.5",
-      key: "0",
-    },
-  ],
+  ["circle", { cx: "8.75", cy: "12", r: "6.25", ...RING, key: "0" }],
+  ["circle", { cx: "15.25", cy: "12", r: "6.25", ...RING, key: "1" }],
 ] as const;
