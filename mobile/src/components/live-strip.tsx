@@ -33,6 +33,11 @@ export function LiveStrip() {
             <Text numberOfLines={2} maxFontSizeMultiplier={1.2} style={styles.title}>
               {room.title}
             </Text>
+            {room.forum && room.channel ? (
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.place}>
+                {room.forum.name} · #{room.channel.name}
+              </Text>
+            ) : null}
             <View style={styles.bottom}>
               <View style={styles.faces}>
                 {faces.map((f, i) => (
@@ -63,4 +68,5 @@ const styles = StyleSheet.create({
   faces: { flexDirection: "row" },
   face: { borderRadius: 11, borderWidth: 2, borderColor: "#121212" },
   count: { color: pin.muted, fontSize: 13, fontWeight: "600" },
+  place: { color: "#D4D4D4", fontSize: 12, fontWeight: "700", marginTop: -4 },
 });

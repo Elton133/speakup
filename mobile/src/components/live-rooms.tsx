@@ -67,7 +67,7 @@ function RoomCard({ room, width }: { room: LiveRoom; width: number }) {
         onPress={() => router.push({ pathname: "/forum/[id]", params: { id: room.forum.id } })}
         style={styles.forumRow}
       >
-        <ForumMark name={room.forum.name} avatarUrl={room.forum.avatarUrl} size={22} />
+        <ForumMark name={room.forum.name} avatarUrl={room.forum.avatarUrl} coverUrl={room.forum.coverUrl} size={22} />
         <Text numberOfLines={1} style={styles.forumName}>
           {room.forum.name}
         </Text>

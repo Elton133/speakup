@@ -6,6 +6,7 @@ import { AppText as Text } from "@/components/app-text";
 import { PinSheet } from "@/components/pin-sheet";
 import { TOPICS } from "@/data/topics";
 import { useLive } from "@/live/session";
+import type { LivePlace } from "@/api/live";
 import { field } from "@/theme/field";
 import { pin } from "@/theme/pin";
 
@@ -15,7 +16,7 @@ const ORANGE = "#EC5800";
  * Go live: a title, an optional topic, and you're on stage. You land in the
  * room as its host, muted until you tap the mic.
  */
-export function GoLiveSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function GoLiveSheet({ visible, onClose, place }: { visible: boolean; onClose: () => void; place?: LivePlace }) {
   const live = useLive();
   const [title, setTitle] = useState("");
   const [topic, setTopic] = useState<string | null>(null);
@@ -25,7 +26,7 @@ export function GoLiveSheet({ visible, onClose }: { visible: boolean; onClose: (
   async function go() {
     if (!ready) return;
     setBusy(true);
-    const id = await live.start({ title: title.trim(), topic });
+    const id = await live.start({ title: title.trim(), topic, ...(place ? { forumId: place.forumId, channelId: place.channelId } : {}) });
     setBusy(false);
     if (!id) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
@@ -39,7 +40,15 @@ export function GoLiveSheet({ visible, onClose }: { visible: boolean; onClose: (
     <PinSheet visible={visible} onClose={onClose} grabber round title="go live">
       {live.supported ? (
         <View style={styles.body}>
-          <Text style={styles.lead}>Start a live audio room. People can listen in, and you invite them up to talk.</Text>
+          <Text style={styles.lead}>
+            {place ? (
+              <>
+                Go live in <Text style={styles.place}>#{place.roomName}</Text> · {place.forumName}. Members can listen in, and you invite them up to talk.
+              </>
+            ) : (
+              "Start a live audio room. People can listen in, and you invite them up to talk."
+            )}
+          </Text>
           <TextInput
             value={title}
             onChangeText={setTitle}
@@ -101,6 +110,7 @@ export function GoLiveSheet({ visible, onClose }: { visible: boolean; onClose: (
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 23, paddingTop: 8, paddingBottom: 24, gap: 14 },
   lead: { color: pin.muted, fontSize: 15, lineHeight: 21 },
+  place: { color: pin.text, fontFamily: "TitanOne" },
   input: { ...field },
   topics: { gap: 8 },
   chip: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },

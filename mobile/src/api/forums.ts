@@ -365,7 +365,7 @@ export type LiveRoom = {
   here: number;
   lastMessageAt: string | null;
   people: ApiAuthor[];
-  forum: { id: string; name: string; avatarUrl: string | null; memberCount: number; joined: boolean };
+  forum: { id: string; name: string; avatarUrl: string | null; coverUrl?: string | null; memberCount: number; joined: boolean };
 };
 
 /** Rooms with people in them now (or talking in the last half hour), busiest first. For Home. */

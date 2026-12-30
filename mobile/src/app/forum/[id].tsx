@@ -9,6 +9,8 @@ import {
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
+import { useLiveRooms } from "@/api/live";
+import { LiveNowCard } from "@/components/room-live";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -105,6 +107,9 @@ export default function ForumScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const forum = useForum(id, { live: true });
+  // Lives happening in this foroom's rooms right now.
+  const lives = useLiveRooms(id);
+  const liveIn = new Map((lives.data ?? []).filter((l) => l.channel).map((l) => [l.channel!.id, l]));
   const categories = useForumCategories();
   const [creating, setCreating] = useState(false);
   const [managing, setManaging] = useState(false);
@@ -239,6 +244,19 @@ export default function ForumScreen() {
           </>
         ) : null}
 
+        {lives.data?.length ? (
+          <>
+            <Text accessibilityRole="header" style={[styles.section, styles.liveHead]}>
+              live now
+            </Text>
+            <View style={{ gap: 10, paddingHorizontal: 16 }}>
+              {lives.data.map((l) => (
+                <LiveNowCard key={l.id} room={l} />
+              ))}
+            </View>
+          </>
+        ) : null}
+
         {/* Rooms */}
         <View style={styles.roomsHead}>
           <Text accessibilityRole="header" style={[styles.section, { paddingHorizontal: 0, marginTop: 0 }]}>
@@ -289,7 +307,12 @@ export default function ForumScreen() {
                   </Text>
                 ) : null}
               </View>
-              {ch.activeNow > 0 ? (
+              {liveIn.has(ch.id) ? (
+                <View style={styles.roomLivePill}>
+                  <View style={styles.roomLiveDot} />
+                  <Text style={styles.roomLiveText}>live</Text>
+                </View>
+              ) : ch.activeNow > 0 ? (
                 <View style={styles.channelLive}>
                   <LiveDot size={6} />
                   <Text style={styles.channelLiveText}>
@@ -327,6 +350,10 @@ export default function ForumScreen() {
 }
 
 const styles = StyleSheet.create({
+  liveHead: { paddingHorizontal: 16, marginTop: 24, marginBottom: 12, color: "#EC5800" },
+  roomLivePill: { flexDirection: "row", alignItems: "center", gap: 5, height: 24, paddingHorizontal: 9, borderRadius: 12, backgroundColor: "rgba(236,88,0,0.16)" },
+  roomLiveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#EC5800" },
+  roomLiveText: { color: "#EC5800", fontFamily: "TitanOne", fontSize: 12, lineHeight: 15 },
   roomsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, marginTop: 24, marginBottom: 12 },
   hostButton: { flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: ORANGE },
   manage: { color: ORANGE, fontSize: 15, fontWeight: "700" },

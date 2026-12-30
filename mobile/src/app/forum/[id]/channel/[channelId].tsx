@@ -5,6 +5,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { Chat, type ChatLine } from "@/components/chat";
 import { RoomTop } from "@/components/room-top";
+import { RoomLive } from "@/components/room-live";
 import { InviteSheet } from "@/components/invite-sheet";
 import { RoomInviteSheet } from "@/components/invite-friends-sheet";
 import { PeopleGrid, StagePrompt } from "@/components/stage-people";
@@ -109,6 +110,7 @@ export default function RoomScreen() {
       />
       {/* The main screen is who's here; the chat lives in the drawer. */}
       <ScrollView contentContainerStyle={styles.stage}>
+        {f && room ? <RoomLive forumId={f.id} forumName={f.name} channelId={room.id} roomName={room.name} member={member} /> : null}
         <PeopleGrid
           people={here.map((p) => ({ ...p, runs: p.host, away: !p.here }))}
           onPerson={(personId) => router.push({ pathname: "/person/[id]", params: { id: personId, layers: "1" } })}

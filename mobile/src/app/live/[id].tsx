@@ -17,6 +17,7 @@ import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { PinAvatar } from "@/components/pin-ui";
 import { PinSheet } from "@/components/pin-sheet";
+import { ForumMark } from "@/components/forum-art";
 import { ReportSheet } from "@/components/report-sheet";
 import { LIVE_REACTIONS } from "@/api/live";
 import { useLive, type FloatingReaction, type LivePerson } from "@/live/session";
@@ -101,6 +102,8 @@ export default function LiveRoomScreen() {
   const audience = live.people.filter((p) => p.role === "listener");
   const hands = audience.filter((p) => p.hand);
   const isHost = live.role === "host";
+  // The host, or a moderator of the foroom the live is in.
+  const runs = live.manages;
   const onStage = live.role !== "listener";
   const me = live.people.find((p) => p.me);
   const speakerW = (width - 32 - 2 * 16) / 3;
@@ -117,7 +120,7 @@ export default function LiveRoomScreen() {
   }
 
   function manage(person: LivePerson) {
-    if (person.me || !isHost || person.role === "host") {
+    if (person.me || !runs || person.role === "host") {
       if (!person.me) openPerson(person);
       return;
     }
@@ -191,6 +194,19 @@ export default function LiveRoomScreen() {
           <Text accessibilityRole="header" style={styles.title}>
             {room.title}
           </Text>
+          {room.forum && room.channel ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`In ${room.forum.name}, room ${room.channel.name}. Open the foroom`}
+              onPress={() => router.push({ pathname: "/forum/[id]", params: { id: room.forum!.id } })}
+              style={styles.placeRow}
+            >
+              <ForumMark name={room.forum.name} avatarUrl={room.forum.avatarUrl} coverUrl={room.forum.coverUrl} size={22} />
+              <Text numberOfLines={1} style={styles.placeText}>
+                {room.forum.name} · #{room.channel.name}
+              </Text>
+            </Pressable>
+          ) : null}
         </Animated.View>
 
         <View style={[styles.grid, { gap: 16, marginTop: 22 }]}>
@@ -201,7 +217,7 @@ export default function LiveRoomScreen() {
           ))}
         </View>
 
-        {isHost && hands.length ? (
+        {runs && hands.length ? (
           <>
             <Text style={styles.section}>hands up · {hands.length}</Text>
             <View style={{ gap: 8 }}>
@@ -327,7 +343,7 @@ export default function LiveRoomScreen() {
             {live.role === "speaker" && me ? <Row label="move back to listening" onPress={() => (setDetails(false), void live.setSpeaker(me.id, false))} /> : null}
             {!isHost ? <Row label="report room" onPress={() => (setDetails(false), setTimeout(() => setReporting(true), 300))} /> : null}
           </View>
-          {isHost ? (
+          {runs ? (
             <View style={styles.group}>
               <Row label="end room for everyone" danger onPress={() => (setDetails(false), endRoom())} />
             </View>
@@ -463,6 +479,8 @@ const styles = StyleSheet.create({
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: ORANGE },
   liveTagText: { color: ORANGE, fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   count: { color: pin.muted, fontSize: 13, fontWeight: "600" },
+  placeRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, alignSelf: "flex-start" },
+  placeText: { color: "#D4D4D4", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   title: { color: pin.text, fontFamily: "TitanOne", fontSize: 28, lineHeight: 36, paddingTop: 2, marginTop: 6 },
   section: { color: pin.muted, fontFamily: "TitanOne", fontSize: 15, lineHeight: 19, marginTop: 28, marginBottom: 12 },
   grid: { flexDirection: "row", flexWrap: "wrap" },
