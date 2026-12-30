@@ -14,6 +14,7 @@ import { BookmarkIcon, ChevronDownIcon, ChevronUpIcon, CommentIcon, HeartIcon, M
 import { useAuthPrompt } from "./providers";
 import { CommentsPanel } from "./comments";
 import { PostMenu } from "./post-menu";
+import { ReactionChip, ReactionPicker, useReactionTrigger } from "./reactions";
 import { Sparks, softSpring, spring, useHeartBurst, useToast } from "./motion";
 
 /**
@@ -194,7 +195,7 @@ function Slide({ post, active, onComments }: { post: Post; active: boolean; onCo
     >
       <div className="fx-stage">
         <div className="fx-stage__media" role="link" tabIndex={0} aria-label="Open post" onClick={onMediaClick} onDoubleClick={onMediaDoubleClick} onKeyDown={(e) => e.key === "Enter" && router.push(`/post/${post.id}`)}>
-          <PostVisual post={post} active={active} />
+          <PostVisual post={post} active={active} open="button" />
           {layer}
         </div>
         <motion.div
@@ -246,6 +247,7 @@ export function ActionRail({ post, onComments, active = true }: { post: Post; on
   const save = useToggle("save");
   const [menu, setMenu] = useState(false);
   const [sparkKey, setSparkKey] = useState(0);
+  const reactions = useReactionTrigger();
   const toast = useToast();
   const signedIn = session.status === "signedIn";
   const liked = Boolean(post.viewer?.liked);
@@ -278,25 +280,32 @@ export function ActionRail({ post, onComments, active = true }: { post: Post; on
       ) : (
         <motion.span variants={railItem} className="fx-rail__avatar"><Avatar author={null} size={48} /></motion.span>
       )}
-      <motion.button
-        variants={railItem}
-        className={`fx-rail__btn ${liked ? "is-liked" : ""}`}
-        aria-pressed={liked}
-        aria-label={liked ? "Unlike" : "Like"}
-        onClick={() => {
-          if (!signedIn) return prompt("Sign in to like posts.");
-          if (!liked) setSparkKey((k) => k + 1);
-          like.mutate({ post, on: !liked });
-        }}
-      >
-        <motion.span className="fx-rail__circle" whileTap={{ scale: 0.85 }}>
-          <motion.span key={liked ? "on" : "off"} initial={{ scale: liked ? 0.4 : 1 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 14 }} style={{ display: "grid" }}>
-            <HeartIcon filled={liked} />
+      {/* The heart, with the reactions beside it: hover or long-press the
+          heart, or use the small chip under it. */}
+      <motion.div variants={railItem} className="fp-heartwrap">
+        <button
+          className={`fx-rail__btn ${liked ? "is-liked" : ""}`}
+          aria-pressed={liked}
+          aria-label={liked ? "Unlike" : "Like"}
+          {...reactions.bind}
+          onClick={() => {
+            if (reactions.swallowClick()) return;
+            if (!signedIn) return prompt("Sign in to like posts.");
+            if (!liked) setSparkKey((k) => k + 1);
+            like.mutate({ post, on: !liked });
+          }}
+        >
+          <motion.span className="fx-rail__circle" whileTap={{ scale: 0.85 }}>
+            <motion.span key={liked ? "on" : "off"} initial={{ scale: liked ? 0.4 : 1 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 600, damping: 14 }} style={{ display: "grid" }}>
+              <HeartIcon filled={liked} />
+            </motion.span>
+            {sparkKey ? <Sparks key={sparkKey} on /> : null}
           </motion.span>
-          {sparkKey ? <Sparks key={sparkKey} on /> : null}
-        </motion.span>
-        <Count value={compact(post.counts.likes)} />
-      </motion.button>
+          <Count value={compact(post.counts.likes)} />
+        </button>
+        <ReactionChip post={post} onClick={() => reactions.setOpen(!reactions.open)} />
+        <AnimatePresence>{reactions.open ? <ReactionPicker key="react" post={post} onClose={() => reactions.setOpen(false)} /> : null}</AnimatePresence>
+      </motion.div>
       <motion.button variants={railItem} className="fx-rail__btn" aria-label="Comments" onClick={onComments}>
         <motion.span className="fx-rail__circle" whileTap={{ scale: 0.85 }}><CommentIcon /></motion.span>
         <Count value={compact(post.counts.replies)} />

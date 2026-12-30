@@ -10,6 +10,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { CloseIcon } from "./icons";
 import { ToastProvider, spring } from "./motion";
 import { refreshPushSubscription } from "../../lib/web-push";
+import { LiveProvider } from "../../lib/live";
 
 /**
  * App-wide state for the web app: the data cache, the restored session, and
@@ -80,7 +81,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <MotionConfig reducedMotion="user">
       <ToastProvider>
       <AuthPromptContext value={openAuth}>
-        {children}
+        {/* The live room you're in, kept across pages so the audio carries on. */}
+        <LiveProvider>{children}</LiveProvider>
         <AnimatePresence>
           {auth ? (
             <motion.div

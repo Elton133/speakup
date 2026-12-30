@@ -8,6 +8,7 @@ import { useCreatePost, useReplies } from "../../lib/queries";
 import { Avatar, ago } from "./post-bits";
 import { CloseIcon } from "./icons";
 import { useAuthPrompt } from "./providers";
+import "./post.css";
 
 /**
  * Replies to a post, as a column: the list, then a composer pinned at the
@@ -56,6 +57,8 @@ export function CommentsPanel({ post, onClose, inline = false }: { post: Post; o
   );
 }
 
+const QUICK_REPLIES = ["So true", "Tell me more", "Same here", "Thanks for sharing"];
+
 function Composer({ post }: { post: Post }) {
   const session = useSession();
   const prompt = useAuthPrompt();
@@ -71,26 +74,40 @@ function Composer({ post }: { post: Post }) {
     );
   }
 
+  function send(text: string) {
+    if (!text.trim() || create.isPending) return;
+    setNote(null);
+    create.mutate(
+      { parentId: post.id, body: text.trim() },
+      {
+        onSuccess: (r) => {
+          setBody("");
+          if (r.moderation.status === "held") setNote("Thanks. Your reply will appear once it's been checked.");
+        },
+        onError: (err) => setNote(err instanceof Error ? err.message : "Couldn't post that."),
+      },
+    );
+  }
+
   return (
     <form
       className="fx-composer"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!body.trim()) return;
-        setNote(null);
-        create.mutate(
-          { parentId: post.id, body: body.trim() },
-          {
-            onSuccess: (r) => {
-              setBody("");
-              if (r.moderation.status === "held") setNote("Thanks. Your reply will appear once it's been checked.");
-            },
-            onError: (err) => setNote(err instanceof Error ? err.message : "Couldn't post that."),
-          },
-        );
+        send(body);
       }}
     >
       {note ? <p className="fx-composer__note">{note}</p> : null}
+      {/* One tap sends a short, kind reply, as in the app. */}
+      {!body ? (
+        <div className="fp-quick" role="group" aria-label="Quick replies">
+          {QUICK_REPLIES.map((text) => (
+            <button type="button" key={text} className="fp-quick__btn" disabled={create.isPending} onClick={() => send(text)}>
+              {text}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="fx-composer__row">
         <input value={body} maxLength={600} onChange={(e) => setBody(e.target.value)} placeholder="Add a reply…" aria-label="Reply" />
         <button className="fx-btn fx-btn--primary" disabled={!body.trim() || create.isPending}>Post</button>

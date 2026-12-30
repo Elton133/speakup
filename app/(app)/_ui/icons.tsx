@@ -28,6 +28,30 @@ import {
   ViewOffSlashIcon,
   VolumeHighIcon,
   VolumeOffIcon,
+  Mic01Icon,
+  MicOff01Icon,
+  Camera01Icon,
+  StickerIcon,
+  LockIcon,
+  GlobeIcon,
+  Radio01Icon,
+  PlayIcon,
+  PauseIcon,
+  SmileIcon,
+  Settings01Icon,
+  Delete02Icon,
+  Copy01Icon,
+  ArrowTurnBackwardIcon,
+  Link01Icon,
+  Location01Icon,
+  CheckmarkBadge01Icon,
+  WavingHand01Icon,
+  Share08Icon,
+  Video01Icon,
+  AudioWaveformIcon,
+  UserAdd01Icon,
+  Logout01Icon,
+  StopIcon,
 } from "@hugeicons/core-free-icons";
 
 /**
@@ -81,3 +105,28 @@ export const EyeOffIcon = make(ViewOffSlashIcon);
 export const SparkIcon = make(SparklesIcon);
 export const InfoIcon = make(InformationCircleIcon);
 export const CheckIcon = make(Tick02Icon);
+
+export const MicIcon = make(Mic01Icon);
+export const MicOffIcon = make(MicOff01Icon);
+export const CameraIcon = make(Camera01Icon);
+export const StickerGlyph = make(StickerIcon);
+export const LockGlyph = make(LockIcon);
+export const GlobeGlyph = make(GlobeIcon);
+export const LiveIcon = make(Radio01Icon);
+export const PlayGlyph = make(PlayIcon);
+export const PauseGlyph = make(PauseIcon);
+export const SmileGlyph = make(SmileIcon);
+export const SettingsIcon = make(Settings01Icon);
+export const TrashIcon = make(Delete02Icon);
+export const CopyIcon = make(Copy01Icon);
+export const ReplyIcon = make(ArrowTurnBackwardIcon);
+export const LinkIcon = make(Link01Icon);
+export const LocationIcon = make(Location01Icon);
+export const OfficialGlyph = make(CheckmarkBadge01Icon);
+export const HandIcon = make(WavingHand01Icon);
+export const ShareOutIcon = make(Share08Icon);
+export const VideoIcon = make(Video01Icon);
+export const WaveIcon = make(AudioWaveformIcon);
+export const UserAddIcon = make(UserAdd01Icon);
+export const LeaveIcon = make(Logout01Icon);
+export const StopGlyph = make(StopIcon);

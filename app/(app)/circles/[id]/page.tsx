@@ -2,21 +2,32 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, useSession } from "../../../lib/forooms-api";
-import { useLiveCircle } from "../../../lib/realtime";
+import { useLiveCircle, type CircleMessage } from "../../../lib/realtime";
 import type { Author } from "../../../lib/types";
-import { Avatar, ago } from "../../_ui/post-bits";
+import { Avatar } from "../../_ui/post-bits";
 import { useToast } from "../../_ui/motion";
 import { AuthButton } from "../../_ui/auth-button";
+import { CloseIcon, GlobeGlyph, LockGlyph, UsersIcon } from "../../_ui/icons";
+import { Chat, ChatHead, MoreMenu, type ChatLine, type ChatSend } from "../../_ui/chat/chat";
+import { prependMessage, sendReaction } from "../../_ui/chat/cache";
 
-type Member = Author & { role: "owner" | "member"; status: "invited" | "active" };
-type Circle = { id: string; name: string; description: string; color: string; memberCount: number; viewerRole: "owner" | "member" | null; members: Member[] };
-type Message = { id: string; circleId: string; author: Author; body: string; createdAt: string; held?: boolean };
-type Page = { messages: Message[]; nextCursor: string | null };
+type Member = Author & { role: "owner" | "admin" | "member"; status: "invited" | "active" };
+type Circle = {
+  id: string;
+  name: string;
+  description: string;
+  color: string;
+  visibility?: "private" | "public";
+  memberCount: number;
+  viewerRole: "owner" | "admin" | "member" | null;
+  members: Member[];
+};
+type Page = { messages: CircleMessage[]; nextCursor: string | null };
 
-/** One circle: its people on the left, the group chat in the middle. */
+/** One circle: its people at the side, the group chat in the middle (mobile/src/app/circles/[id].tsx). */
 export default function CirclePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
@@ -35,95 +46,178 @@ export default function CirclePage() {
     refetchInterval: 30_000,
   });
   useLiveCircle(key, id, member);
-  const list = messages.data?.pages.flatMap((p) => p.messages) ?? [];
-  const [draft, setDraft] = useState("");
+  const me = session.user?.id;
+  const lines = useMemo<ChatLine[]>(
+    () =>
+      (messages.data?.pages.flatMap((p) => p.messages) ?? []).map((m) => ({
+        id: m.id,
+        body: m.body,
+        media: m.media,
+        reactions: m.reactions,
+        createdAt: m.createdAt,
+        mine: m.author.id === me,
+        author: m.author,
+        held: m.held,
+      })),
+    [messages.data, me],
+  );
   const [note, setNote] = useState<string | null>(null);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+
   const send = useMutation({
-    mutationFn: (body: string) => api<{ message: Message; moderation: { status: string } }>(`/circles/${id}/messages`, { method: "POST", json: { body } }),
+    mutationFn: (input: ChatSend) => api<{ message: CircleMessage; moderation: { status: string } }>(`/circles/${id}/messages`, { method: "POST", json: input }),
     onSuccess: (r) => {
-      setDraft("");
       setNote(r.moderation.status === "held" ? "Your message will appear once it's been checked." : null);
-      client.setQueryData<{ pages: Page[]; pageParams: unknown[] }>(key, (d) =>
-        d ? { ...d, pages: d.pages.map((p, i) => (i === 0 ? { ...p, messages: [r.message, ...p.messages.filter((m) => m.id !== r.message.id)] } : p)) } : d,
-      );
+      prependMessage(client, key, r.message);
     },
     onError: (err) => setNote(err instanceof Error ? err.message : "Couldn't send."),
+  });
+  const onSend = useCallback((input: ChatSend) => send.mutateAsync(input), [send]);
+
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: ["circle", id] });
+    void client.invalidateQueries({ queryKey: ["circles"] });
+  };
+  const respond = useMutation({
+    mutationFn: (action: "accept" | "decline" | "join") => api(`/circles/${id}/${action}`, { method: "POST" }).then(() => action),
+    onSuccess: (action) => {
+      if (action === "decline") {
+        toast("Invitation declined");
+        void client.invalidateQueries({ queryKey: ["circles"] });
+        router.push("/circles");
+      } else {
+        toast("You're in");
+        refresh();
+      }
+    },
+    onError: (e) => toast(e instanceof Error ? e.message : "That didn't work."),
   });
   const leave = useMutation({
     mutationFn: () => (circle.data?.viewerRole === "owner" ? api(`/circles/${id}`, { method: "DELETE" }) : api(`/circles/${id}/membership`, { method: "DELETE" })),
     onSuccess: () => {
       toast(circle.data?.viewerRole === "owner" ? "Circle deleted" : "You left the circle");
-      client.invalidateQueries({ queryKey: ["circles"] });
+      void client.invalidateQueries({ queryKey: ["circles"] });
       router.push("/circles");
     },
+    onError: (e) => toast(e instanceof Error ? e.message : "That didn't work."),
   });
 
-  if (session.status === "signedOut") return <div className="fx-page"><AuthButton className="fx-btn fx-btn--primary">Sign in</AuthButton></div>;
+  if (session.status === "signedOut") {
+    return (
+      <div className="ck-page">
+        <div className="ck-page__head"><h1>circles</h1></div>
+        <AuthButton className="ck-pillbtn">sign in</AuthButton>
+      </div>
+    );
+  }
   if (circle.isPending) return <div className="fx-spinner" />;
-  if (!circle.data) return <div className="fx-page"><h1>This circle isn&apos;t available.</h1><Link className="fx-btn" href="/circles">Your circles</Link></div>;
+  if (!circle.data) {
+    return (
+      <div className="ck-page">
+        <div className="ck-page__head"><h1>circles</h1></div>
+        <p className="fx-muted">This circle isn&apos;t available.</p>
+        <Link className="ck-pillbtn" href="/circles">your circles</Link>
+      </div>
+    );
+  }
   const c = circle.data;
   const active = c.members.filter((m) => m.status === "active");
   const invited = c.members.filter((m) => m.status === "invited");
+  const iAmInvited = invited.some((m) => m.id === me);
+  const isPublic = c.visibility === "public";
+  const owner = c.viewerRole === "owner";
+
+  const confirmLeave = () => confirm(owner ? "Delete this circle for everyone?" : "Leave this circle?") && leave.mutate();
 
   return (
-    <div className="fx-chat">
-      <nav className="fx-chat__channels" aria-label="People">
-        <h2><span className="fx-circle-dot" style={{ background: c.color }} /> {c.name}</h2>
-        {c.description ? <p className="fx-muted" style={{ fontSize: 13, margin: "0 10px 12px" }}>{c.description}</p> : null}
+    <div className="ck-shell">
+      {peopleOpen ? <div className="ck-side-scrim" onClick={() => setPeopleOpen(false)} /> : null}
+      <nav className={`ck-side ${peopleOpen ? "is-open" : ""}`} aria-label="People">
+        <button type="button" className="ck-iconbtn ck-side__close" aria-label="Close" onClick={() => setPeopleOpen(false)}>
+          <CloseIcon size={20} />
+        </button>
+        <h2>{c.name}</h2>
+        {c.description ? <p className="fx-muted" style={{ fontSize: 13, margin: "0 10px 8px" }}>{c.description}</p> : null}
+        <p className="ck-side__label">{active.length} member{active.length === 1 ? "" : "s"}</p>
         {active.map((m) => (
-          <Link key={m.id} href={`/@${m.handle}`} className="fx-chat__channel" style={{ display: "flex", gap: 10, alignItems: "center" }}>
-            <Avatar author={m} size={28} /> {m.displayName} {m.role === "owner" ? <span className="fx-muted" style={{ fontSize: 12 }}>· started it</span> : null}
+          <Link key={m.id} href={`/@${m.handle}`} className="ck-side__item">
+            <Avatar author={m} size={28} />
+            <span>{m.displayName}</span>
+            {m.role !== "member" ? <small>{m.role === "owner" ? "started it" : "admin"}</small> : null}
           </Link>
         ))}
-        {invited.length ? <p className="fx-muted" style={{ fontSize: 13, margin: "14px 10px 4px" }}>Invited</p> : null}
+        {invited.length ? <p className="ck-side__label">invited</p> : null}
         {invited.map((m) => (
-          <span key={m.id} className="fx-chat__channel" style={{ display: "flex", gap: 10, alignItems: "center", opacity: 0.6 }}>
-            <Avatar author={m} size={28} /> {m.displayName}
+          <span key={m.id} className="ck-side__item" style={{ opacity: 0.6 }}>
+            <Avatar author={m} size={28} />
+            <span>{m.displayName}</span>
           </span>
         ))}
         {member ? (
-          <button
-            className="fx-btn fx-btn--ghost"
-            style={{ marginTop: 16 }}
-            onClick={() => confirm(c.viewerRole === "owner" ? "Delete this circle for everyone?" : "Leave this circle?") && leave.mutate()}
-          >
-            {c.viewerRole === "owner" ? "Delete circle" : "Leave circle"}
+          <button type="button" className="ck-pillbtn ck-pillbtn--dark ck-pillbtn--sm" style={{ margin: "18px 10px 0", alignSelf: "flex-start" }} onClick={confirmLeave}>
+            {owner ? "delete circle" : "leave circle"}
           </button>
         ) : null}
       </nav>
-      <section className="fx-chat__main">
-        <header className="fx-chat__head">
-          <strong>{c.name}</strong>
-          <span className="fx-muted">{active.length} member{active.length === 1 ? "" : "s"} · private</span>
-        </header>
+      <section className="ck-main">
+        <ChatHead
+          back="/circles"
+          avatar={<Avatar author={{ displayName: c.name, avatarUrl: null, avatarColor: c.color }} size={38} />}
+          title={c.name}
+          subtitle={
+            <>
+              {isPublic ? <GlobeGlyph size={11} strokeWidth={2} /> : <LockGlyph size={11} strokeWidth={2} />}
+              {isPublic ? "public" : "private"} · {active.length} member{active.length === 1 ? "" : "s"}
+            </>
+          }
+          right={
+            <>
+              <button type="button" className="ck-iconbtn ck-side-toggle" aria-label="People" onClick={() => setPeopleOpen(true)}>
+                <UsersIcon size={22} />
+              </button>
+              {member ? <MoreMenu items={[{ label: owner ? "Delete circle" : "Leave circle", danger: true, onClick: confirmLeave }]} /> : null}
+            </>
+          }
+        />
         {!member ? (
-          <div className="fx-feed--center" style={{ flex: 1 }}>
-            <p>You&apos;re invited to this circle.</p>
-            <Link className="fx-btn fx-btn--primary" href="/circles">See invitation</Link>
+          <div className="ck-center">
+            <div className="ck-intro">
+              <h3>{iAmInvited ? "you're invited" : isPublic ? "join this circle" : "this circle is private"}</h3>
+              <p>{iAmInvited ? `Join ${c.name} to read and send messages.` : isPublic ? "It's public: join to read and take part." : "You need an invitation to see its chat."}</p>
+              {iAmInvited ? (
+                <div className="ck-request__actions" style={{ justifyContent: "center" }}>
+                  <button type="button" className="ck-pillbtn" disabled={respond.isPending} onClick={() => respond.mutate("accept")}>join</button>
+                  <button type="button" className="ck-pillbtn ck-pillbtn--dark" disabled={respond.isPending} onClick={() => respond.mutate("decline")}>decline</button>
+                </div>
+              ) : isPublic ? (
+                <button type="button" className="ck-pillbtn" disabled={respond.isPending} onClick={() => respond.mutate("join")}>join</button>
+              ) : (
+                <Link className="ck-pillbtn" href="/circles">your circles</Link>
+              )}
+            </div>
           </div>
         ) : (
-          <>
-            <div className="fx-chat__messages">
-              {list.map((m) => (
-                <div key={m.id} className="fx-comment" style={m.held ? { opacity: 0.55 } : undefined}>
-                  <Avatar author={m.author} size={36} />
-                  <div>
-                    <p className="fx-comment__who">{m.author.displayName} <span className="fx-muted">· {ago(m.createdAt)}{m.held ? " · being checked" : ""}</span></p>
-                    <p className="fx-comment__body">{m.body}</p>
-                  </div>
-                </div>
-              ))}
-              {messages.hasNextPage ? <button className="fx-btn fx-btn--ghost" onClick={() => messages.fetchNextPage()}>Earlier messages</button> : null}
-              {!messages.isPending && !list.length ? <p className="fx-muted fx-pad">No messages yet. Start the conversation.</p> : null}
-            </div>
-            <form className="fx-composer" onSubmit={(e) => (e.preventDefault(), draft.trim() && send.mutate(draft.trim()))}>
-              {note ? <p className="fx-composer__note">{note}</p> : null}
-              <div className="fx-composer__row">
-                <input value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} placeholder={`Message ${c.name}`} aria-label="Message" />
-                <button className="fx-btn fx-btn--primary" disabled={!draft.trim() || send.isPending}>Send</button>
+          <Chat
+            lines={lines}
+            showNames
+            loading={messages.isPending}
+            hasMore={messages.hasNextPage}
+            loadingMore={messages.isFetchingNextPage}
+            onLoadMore={() => void messages.fetchNextPage()}
+            sending={send.isPending}
+            placeholder={`Message ${c.name}`}
+            note={note}
+            empty={
+              <div className="ck-intro">
+                <h3>be the first to post</h3>
+                <p>Only people in {c.name} can see this chat.</p>
               </div>
-            </form>
-          </>
+            }
+            onSend={onSend}
+            onReact={(line, emoji) =>
+              void sendReaction(client, key, `/circles/${id}/messages/${line.id}/reaction`, line.id, emoji).catch((e) => toast(e instanceof Error ? e.message : "Couldn't react."))
+            }
+          />
         )}
       </section>
     </div>

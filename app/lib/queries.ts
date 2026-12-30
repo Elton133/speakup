@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { api, useSession } from "./forooms-api";
-import type { Forum, Notification, Post, PostPage, Profile } from "./types";
+import type { CreatePostInput, Forum, Notification, Post, PostPage, Profile, ReactionType } from "./types";
 
 /**
  * The web app's data hooks. Every list of posts lives under a key starting
@@ -107,9 +107,15 @@ export function patchPost(client: QueryClient, id: string, change: (p: Post) => 
 
 /** Removes a post from every cached list ("not interested", delete, block). */
 export function dropPost(client: QueryClient, id: string) {
+  dropPosts(client, (x) => x.id === id);
+}
+
+/** Removes every cached post that matches, from lists and saved alike. */
+export function dropPosts(client: QueryClient, match: (p: Post) => boolean) {
   for (const [key, data] of client.getQueriesData<unknown>({ queryKey: keys.posts })) {
-    const d = data as Partial<InfiniteData<PostPage>> | undefined;
-    if (d?.pages) client.setQueryData(key, { ...d, pages: d.pages.map((p) => ({ ...p, posts: p.posts.filter((x) => x.id !== id) })) });
+    const d = data as Partial<InfiniteData<PostPage>> & { posts?: Post[] } | undefined;
+    if (d?.pages) client.setQueryData(key, { ...d, pages: d.pages.map((p) => ({ ...p, posts: p.posts.filter((x) => !match(x)) })) });
+    else if (Array.isArray(d?.posts)) client.setQueryData(key, { ...d, posts: d.posts.filter((x) => !match(x)) });
   }
 }
 
@@ -140,7 +146,7 @@ export function useFeedback() {
 export function useCreatePost() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: Record<string, unknown>) =>
+    mutationFn: (input: CreatePostInput) =>
       api<{ post: Post; moderation: { status: "live" | "held"; crisis: boolean } }>("/posts", { method: "POST", json: input }),
     onSuccess: (r) => {
       if (r.post.parentId) {
@@ -181,4 +187,103 @@ export function useForums(category: string | null) {
 export function useForum(id: string) {
   const v = useViewer();
   return useQuery({ queryKey: [...keys.forum(id), v.who], enabled: v.ready, queryFn: () => api<{ forum: Forum }>(`/forums/${id}`), select: (d) => d.forum, refetchInterval: 30_000 });
+}
+
+/* ----------------------------------------------------------- reactions ---- */
+
+/** The reactions beside the heart, in the app's order (mobile/src/api/reactions.ts). */
+export const REACTION_TYPES: readonly ReactionType[] = ["with_you", "helped", "needed"];
+export const REACTION_LABEL: Record<ReactionType, string> = {
+  with_you: "I'm with you",
+  helped: "This helped",
+  needed: "Needed this",
+};
+
+/** Total reactions on a post, missing counts as 0. */
+export function reactionTotal(post: Post) {
+  const r = post.reactions ?? {};
+  return REACTION_TYPES.reduce((sum, t) => sum + Math.max(0, r[t] ?? 0), 0);
+}
+
+/** Moves the viewer's reaction from whatever it was to `next`, counts included. */
+function applyReaction(post: Post, next: ReactionType | null): Post {
+  const prev = post.viewer?.reaction ?? null;
+  if (prev === next) return post;
+  const counts: Partial<Record<ReactionType, number>> = { ...(post.reactions ?? {}) };
+  if (prev) counts[prev] = Math.max(0, (counts[prev] ?? 0) - 1);
+  if (next) counts[next] = (counts[next] ?? 0) + 1;
+  return { ...post, reactions: counts, viewer: post.viewer ? { ...post.viewer, reaction: next } : post.viewer };
+}
+
+/**
+ * Sets (`type`) or clears (`null`) the viewer's one reaction, optimistically
+ * everywhere; a failure puts the old one back.
+ *   POST /posts/:id/reactions { type } · DELETE /posts/:id/reactions
+ */
+export function useReact() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ post, type }: { post: Post; type: ReactionType | null }) =>
+      type
+        ? api<void>(`/posts/${post.id}/reactions`, { method: "POST", json: { type } })
+        : api<void>(`/posts/${post.id}/reactions`, { method: "DELETE" }),
+    onMutate: ({ post, type }) => {
+      const was = post.viewer?.reaction ?? null;
+      patchPost(client, post.id, (p) => applyReaction(p, type));
+      return { was };
+    },
+    onError: (_e, { post }, ctx) => ctx && patchPost(client, post.id, (p) => applyReaction(p, ctx.was)),
+  });
+}
+
+/* --------------------------------------------------------------- polls ---- */
+
+/** Votes once: the count and "your vote" move at once, the server's answer replaces them. */
+export function useVote() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ post, optionId }: { post: Post; optionId: string }) =>
+      api<{ post: Post }>(`/posts/${post.id}/vote`, { method: "POST", json: { optionId } }),
+    onMutate: ({ post, optionId }) =>
+      patchPost(client, post.id, (p) =>
+        !p.poll || p.viewer?.votedOptionId
+          ? p
+          : {
+              ...p,
+              poll: { ...p.poll, options: p.poll.options.map((o) => (o.id === optionId ? { ...o, votes: o.votes + 1 } : o)) },
+              viewer: p.viewer ? { ...p.viewer, votedOptionId: optionId } : p.viewer,
+            },
+      ),
+    onSuccess: (r) => patchPost(client, r.post.id, () => r.post),
+    onError: (_e, { post }) => patchPost(client, post.id, () => post),
+  });
+}
+
+/* --------------------------------------------------- delete and block ---- */
+
+/** Deletes your own post and takes it out of every list at once. */
+export function useDeletePost() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (post: Post) => api<void>(`/posts/${post.id}`, { method: "DELETE" }),
+    onSuccess: (_r, post) => {
+      dropPost(client, post.id);
+      client.removeQueries({ queryKey: keys.post(post.id) });
+      if (post.parentId) {
+        patchPost(client, post.parentId, (p) => ({ ...p, counts: { ...p.counts, replies: Math.max(0, p.counts.replies - 1) } }));
+      }
+    },
+  });
+}
+
+/** Blocks someone: their posts leave every list on this screen straight away. */
+export function useBlock() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => api<void>(`/users/${userId}/block`, { method: "POST" }),
+    onSuccess: (_r, userId) => {
+      dropPosts(client, (p) => p.author?.id === userId);
+      client.invalidateQueries({ queryKey: ["profile"] });
+    },
+  });
 }

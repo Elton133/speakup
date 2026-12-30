@@ -70,7 +70,8 @@ function Profile({ handle, initialTab }: { handle: string; initialTab: "posts" |
           ) : (
             <div className="fx-row" style={{ justifyContent: "flex-start" }}>
               <FollowButton key={String(following)} userId={p.id} name={p.displayName} following={following} />
-              {following && p.viewer?.followsYou ? <Link className="fx-btn" href="/rooms">Message</Link> : null}
+              {/* Anyone can start a chat; if they don't follow you back it waits in their requests. */}
+              <Link className="fx-btn" href={`/rooms?with=${p.id}`}>Message</Link>
             </div>
           )}
         </div>
