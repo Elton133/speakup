@@ -10,6 +10,9 @@ const liveRoomSchema = new Schema(
     title: { type: String, required: true, trim: true, maxlength: 80 },
     topic: { type: String, default: null, trim: true, maxlength: 40 },
     hostId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    /** Set when the live happens in a foroom's room; null for a standalone room. */
+    forumId: { type: Schema.Types.ObjectId, ref: "Forum", default: null },
+    channelId: { type: Schema.Types.ObjectId, ref: "ForumChannel", default: null },
     /** Invited up by the host. Kept here so a speaker who reconnects is still a speaker. */
     speakerIds: { type: [Schema.Types.ObjectId], default: [] },
     /** Removed by the host: they can't come back into this room. */
@@ -22,6 +25,7 @@ const liveRoomSchema = new Schema(
   { timestamps: true },
 );
 liveRoomSchema.index({ status: 1, createdAt: -1 });
+liveRoomSchema.index({ forumId: 1, status: 1 });
 export type LiveRoom = InferSchemaType<typeof liveRoomSchema>;
 export type LiveRoomDoc = HydratedDocument<LiveRoom>;
 export const LiveRoomModel = model("LiveRoom", liveRoomSchema);

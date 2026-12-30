@@ -134,6 +134,7 @@ searchRouter.get(
         name: f.name,
         description: f.description ?? "",
         avatarUrl: f.avatarUrl ?? null,
+        coverUrl: f.coverUrl ?? null,
         memberCount: f.memberCount ?? 0,
         joined: joined.has(String(f._id)),
       })),
