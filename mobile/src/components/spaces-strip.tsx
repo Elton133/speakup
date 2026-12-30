@@ -1,7 +1,11 @@
+import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { ForumMark } from "@/components/forum-art";
+import { UnionCircleIcon } from "@/components/custom-icons";
+import { Icon } from "@/components/icon";
+import { cardFor } from "@/theme/cards";
 import type { ApiProfile } from "@/api/types";
 import { pin } from "@/theme/pin";
 
@@ -44,8 +48,16 @@ export function SpacesStrip({ profile, isMe, title }: { profile: ApiProfile | un
             onPress={() => router.push({ pathname: "/circles/[id]", params: { id: c.id, name: c.name } } as unknown as Href)}
             style={styles.item}
           >
-            <View style={[styles.circle, { backgroundColor: c.color }]}>
-              <Text style={styles.circleLetter}>{c.name.trim().charAt(0).toUpperCase()}</Text>
+            {/* Circles are round on their card art (forooms are rounded squares), with the circles mark. */}
+            <View style={styles.circle}>
+              <Image source={cardFor({ id: c.id }).image} alt="" contentFit="cover" style={[StyleSheet.absoluteFill, { borderRadius: 38 }]} />
+              <View style={[StyleSheet.absoluteFill, styles.circleWash]} />
+              <Text maxFontSizeMultiplier={1} style={styles.circleLetter}>
+                {c.name.trim().charAt(0).toLowerCase()}
+              </Text>
+              <View style={styles.circleBadge}>
+                <Icon icon={UnionCircleIcon} size={13} color="#FFFFFF" strokeWidth={2} />
+              </View>
             </View>
             <Text numberOfLines={1} style={styles.name}>
               {c.name}
@@ -64,8 +76,10 @@ const styles = StyleSheet.create({
   title: { color: pin.muted, fontSize: 14, fontWeight: "700", paddingHorizontal: 16 },
   row: { gap: 12, paddingHorizontal: 16 },
   item: { width: 80, gap: 4 },
-  name: { color: pin.text, fontSize: 13, fontWeight: "700" },
+  name: { color: pin.text, fontSize: 13, fontFamily: "TitanOne", lineHeight: 17 },
   tag: { color: pin.muted, fontSize: 11, fontWeight: "600" },
-  circle: { width: 76, height: 76, borderRadius: 38, alignItems: "center", justifyContent: "center" },
-  circleLetter: { color: "#FFFFFF", fontSize: 30, fontWeight: "800" },
+  circle: { width: 76, height: 76, borderRadius: 38, overflow: "visible", alignItems: "center", justifyContent: "center" },
+  circleWash: { borderRadius: 38, backgroundColor: "rgba(0,0,0,0.25)" },
+  circleLetter: { color: "#FFFFFF", fontSize: 32, fontFamily: "TitanOne", lineHeight: 38 },
+  circleBadge: { position: "absolute", right: -2, bottom: -2, width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "#EC5800", borderWidth: 2, borderColor: pin.bg },
 });

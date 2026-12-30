@@ -31,7 +31,8 @@ import { cardById, cardFor } from "@/theme/cards";
 import { useAuth } from "@/auth/auth-context";
 import { ageGroupLabel, ageGroupProtections, ageGroupRange, DEV_AGE_PREVIEW } from "@/api/ages";
 import { DevAgePreview } from "@/components/kids/dev-age-preview";
-import { shareProfile } from "@/lib/share-profile";
+import { ArtShareSheet, ProfileArtCard, profileLink } from "@/components/art-share";
+import { useState } from "react";
 import { pin } from "@/theme/pin";
 
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
@@ -46,6 +47,7 @@ function open(path: string) {
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { user, signOut } = useAuth();
+  const [sharingProfile, setSharingProfile] = useState(false);
 
   function confirmDelete() {
     Alert.alert(
@@ -81,10 +83,11 @@ export default function SettingsScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => goBack()} style={styles.round}>
             <Icon icon={ArrowLeft01Icon} size={22} color={pin.text} strokeWidth={2} />
           </Pressable>
+          <Text accessibilityRole="header" style={styles.title}>
+            your account
+          </Text>
+          <View style={{ width: 42 }} />
         </View>
-        <Text accessibilityRole="header" style={styles.title}>
-          your account
-        </Text>
 
         {user ? (
           <View style={styles.card}>
@@ -115,7 +118,7 @@ export default function SettingsScreen() {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => shareProfile(user.handle)}
+                onPress={() => setSharingProfile(true)}
                 style={({ pressed }) => [styles.dark, pressed && { opacity: 0.8 }]}
               >
                 <Text style={styles.darkText}>share</Text>
@@ -155,19 +158,19 @@ export default function SettingsScreen() {
 
         <Text style={styles.section}>settings</Text>
         <Group>
-          <Row icon={PencilEdit02Icon} tint="#EC5800" label="edit profile" onPress={() => router.push("/edit-profile")} />
-          <Row icon={Notification01Icon} tint="#4DA3FF" label="notifications" onPress={() => router.push("/notification-settings")} />
-          <Row icon={Shield01Icon} tint="#3DDC84" label="privacy and safety" onPress={() => router.push("/safety")} />
-          <Row icon={UserBlock01Icon} tint="#FF4D6D" label="blocked people" onPress={() => router.push("/blocked-members")} />
-          <Row icon={VolumeMute02Icon} tint="#B36BFF" label="muted topics" onPress={() => router.push("/muted-topics")} />
-          <Row icon={CheckmarkBadge01Icon} tint="#F6C84C" label="account standing" onPress={() => router.push("/account-standing")} last />
+          <Row icon={PencilEdit02Icon} label="edit profile" onPress={() => router.push("/edit-profile")} />
+          <Row icon={Notification01Icon} label="notifications" onPress={() => router.push("/notification-settings")} />
+          <Row icon={Shield01Icon} label="privacy and safety" onPress={() => router.push("/safety")} />
+          <Row icon={UserBlock01Icon} label="blocked people" onPress={() => router.push("/blocked-members")} />
+          <Row icon={VolumeMute02Icon} label="muted topics" onPress={() => router.push("/muted-topics")} />
+          <Row icon={CheckmarkBadge01Icon} label="account standing" onPress={() => router.push("/account-standing")} last />
         </Group>
 
         <Text style={styles.section}>help & legal</Text>
         <Group>
-          <Row icon={Megaphone01Icon} tint="#EC5800" label="community guidelines" external onPress={() => open("/community-guidelines")} />
-          <Row icon={LegalDocument01Icon} tint="#8A8A85" label="terms of service" external onPress={() => open("/terms")} />
-          <Row icon={SecurityLockIcon} tint="#8A8A85" label="privacy policy" external onPress={() => open("/privacy")} last />
+          <Row icon={Megaphone01Icon} label="community guidelines" external onPress={() => open("/community-guidelines")} />
+          <Row icon={LegalDocument01Icon} label="terms of service" external onPress={() => open("/terms")} />
+          <Row icon={SecurityLockIcon} label="privacy policy" external onPress={() => open("/privacy")} last />
         </Group>
 
         {/* Features from the SpeakUp days, kept for the people who still use them. */}
@@ -175,12 +178,12 @@ export default function SettingsScreen() {
         <Group>
           <Row
             icon={BookOpen01Icon}
-            tint="#C2690A"
+           
             label="bible reader"
             onPress={() => router.push({ pathname: "/scripture/[book]/[chapter]", params: { book: "John", chapter: "1" } })}
           />
-          <Row icon={Globe02Icon} tint="#5BC2B5" label="beyond the walls" onPress={() => router.push("/beyond-walls")} />
-          <Row icon={Megaphone01Icon} tint="#7C8CF8" label="outreach" onPress={() => router.push("/outreach")} last />
+          <Row icon={Globe02Icon} label="beyond the walls" onPress={() => router.push("/beyond-walls")} />
+          <Row icon={Megaphone01Icon} label="outreach" onPress={() => router.push("/outreach")} last />
         </Group>
 
         <View style={styles.exit}>
@@ -193,6 +196,16 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
       </ScrollView>
+      {user ? (
+        <ArtShareSheet
+          visible={sharingProfile}
+          onClose={() => setSharingProfile(false)}
+          title="share your profile"
+          card={<ProfileArtCard person={user} />}
+          link={profileLink(user.handle)}
+          message="Find me on forooms"
+        />
+      ) : null}
     </View>
   );
 }
@@ -205,14 +218,12 @@ function Group({ children }: { children: ReactNode }) {
 /** One setting: a coloured icon tile, the label, and a chevron (or an outward arrow for the website). */
 function Row({
   icon,
-  tint,
   label,
   onPress,
   external,
   last,
 }: {
   icon: typeof PencilEdit02Icon;
-  tint: string;
   label: string;
   onPress: () => void;
   external?: boolean;
@@ -220,8 +231,8 @@ function Row({
 }) {
   return (
     <Pressable accessibilityRole={external ? "link" : "button"} accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.row, !last && styles.rowRule, pressed && { backgroundColor: "#181818" }]}>
-      <View style={[styles.rowIcon, { backgroundColor: `${tint}26` }]}>
-        <Icon icon={icon} size={18} color={tint} strokeWidth={1.9} />
+      <View style={styles.rowIcon}>
+        <Icon icon={icon} size={18} color={pin.muted} strokeWidth={1.9} />
       </View>
       <Text style={styles.rowLabel}>{label}</Text>
       <Icon icon={external ? ArrowUpRight01Icon : ArrowRight01Icon} size={18} color={pin.muted} strokeWidth={1.9} />
@@ -230,9 +241,9 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: "row", paddingHorizontal: 16 },
+  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16 },
   round: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
-  title: { color: pin.text, fontSize: 34, fontFamily: "TitanOne", lineHeight: 42, paddingHorizontal: 16, paddingTop: 14 },
+  title: { color: pin.text, fontSize: 19, fontFamily: "TitanOne", lineHeight: 25 },
   card: { marginHorizontal: 16, marginTop: 16, paddingBottom: 14, borderRadius: 28, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#121212" },
   banner: { height: 96 },
   identity: { alignItems: "center", marginTop: -38, gap: 2 },
@@ -248,7 +259,7 @@ const styles = StyleSheet.create({
   group: { marginHorizontal: 16, borderRadius: 22, borderCurve: "continuous", overflow: "hidden", backgroundColor: "#121212" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 14 },
   rowRule: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#262626" },
-  rowIcon: { width: 34, height: 34, borderRadius: 11, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
+  rowIcon: { width: 34, height: 34, borderRadius: 11, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: "#1C1C1C" },
   rowLabel: { flex: 1, color: pin.text, fontSize: 16, fontWeight: "600" },
   exit: { alignItems: "center", gap: 16, marginTop: 30, paddingHorizontal: 16 },
   logout: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, borderRadius: 25, backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },

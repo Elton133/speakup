@@ -222,7 +222,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: "#121212",
   },
-  face: { position: "absolute", bottom: -6, padding: 2, borderRadius: FACE / 2 + 2, backgroundColor: "#FFFFFF" },
+  // Inside the oval, at its bottom, as in the reference.
+  face: { position: "absolute", bottom: RING + GAP + 6, padding: 2, borderRadius: FACE / 2 + 2, backgroundColor: "#FFFFFF" },
   wash: { backgroundColor: "rgba(0,0,0,0.28)" },
   question: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
   questionMark: { color: "#FFFFFF", fontSize: 30, fontFamily: "TitanOne", lineHeight: 34 },

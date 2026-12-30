@@ -24,7 +24,7 @@ import { errorText, useToast } from "@/components/toast";
 import { flattenPages, useAuthorPosts, useSavedPosts } from "@/api/posts";
 import { useProfileById, useToggleFollow } from "@/api/users";
 import { useCreatorByHandle, type CreatorProfile } from "@/api/creators";
-import { shareProfile } from "@/lib/share-profile";
+import { ArtShareSheet, ProfileArtCard, profileLink } from "@/components/art-share";
 import { pin } from "@/theme/pin";
 import { cardById, cardFor } from "@/theme/cards";
 
@@ -108,6 +108,7 @@ export default function ProfileScreen() {
   const creator = useCreatorByHandle(person?.handle).data ?? null;
   // Your own profile opens on Saved; anyone else's on what they created.
   const [picked, setPicked] = useState<Tab | null>(null);
+  const [sharingProfile, setSharingProfile] = useState(false);
 
   if (profile.isPending) {
     return (
@@ -143,7 +144,7 @@ export default function ProfileScreen() {
           <HeaderIcon
             icon={Share03Icon}
             label="Share profile"
-            onPress={() => shareProfile(person.handle)}
+            onPress={() => setSharingProfile(true)}
           />
         }
       />
@@ -353,6 +354,14 @@ export default function ProfileScreen() {
             }
           />
         }
+      />
+      <ArtShareSheet
+        visible={sharingProfile}
+        onClose={() => setSharingProfile(false)}
+        title={isMe ? "share your profile" : `share ${person.displayName.split(" ")[0]}`}
+        card={<ProfileArtCard person={person} />}
+        link={profileLink(person.handle)}
+        message={isMe ? "Find me on forooms" : `${person.displayName} on forooms`}
       />
     </View>
   );
