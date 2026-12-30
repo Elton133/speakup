@@ -28,7 +28,7 @@ import { searchRouter } from "./modules/search/routes.ts";
 import { circlesRouter } from "./modules/circles/routes.ts";
 import { roomsRouter } from "./modules/rooms/routes.ts";
 import { metricsRouter } from "./modules/metrics/routes.ts";
-import { teamInboxRouter } from "./modules/team/routes.ts";
+import { teamInboxRouter, officialRouter } from "./modules/team/routes.ts";
 
 export function createApp() {
   const app = express();
@@ -91,6 +91,7 @@ export function createApp() {
   app.use("/rooms", roomsRouter);
   app.use("/metrics", metricsRouter);
   app.use("/team-inbox", teamInboxRouter);
+  app.use("/official", officialRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

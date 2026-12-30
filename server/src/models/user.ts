@@ -93,9 +93,14 @@ export type UserDoc = HydratedDocument<User>;
 export const UserModel = model("User", userSchema);
 
 /** The only shape a user is ever serialised as. Never spread a raw document. */
+/** The official @forooms account's address (it can't receive mail; nobody signs in as it). */
+export const TEAM_EMAIL = "team@forooms.invalid";
+
 export function publicUser(u: UserDoc) {
   return {
     id: u.id as string,
+    /** The official Forooms account: gets the official badge everywhere. */
+    official: u.email === TEAM_EMAIL,
     handle: u.handleDisplay,
     displayName: u.displayName,
     bio: u.bio,
