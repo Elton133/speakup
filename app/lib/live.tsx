@@ -39,15 +39,31 @@ export type LiveRoom = {
   startedAt: string;
   /** Your role in it. */
   role: LiveRole;
-  /** The foroom and room it's in, when it's in one. */
-  forum?: { id: string; name: string; avatarUrl: string | null; coverUrl: string | null } | null;
+  /** How many can listen at once (the host, speakers and moderators always get in). */
+  capacity?: number;
+  /** How many asked for a seat while it was full. */
+  waiting?: number;
+  /** The foroom and room it's in, when it's in one. `member`: whether you're in that foroom. */
+  forum?: { id: string; name: string; avatarUrl: string | null; coverUrl: string | null; member?: boolean } | null;
   channel?: { id: string; name: string } | null;
-  /** You can run it: the host, or a moderator of its foroom. Sent on join. */
+  /** The circle it belongs to, when it's a circle's private live. */
+  circle?: { id: string; name: string } | null;
+  /** You can run it: the host, a moderator of its foroom, or an admin of its circle. Sent on join. */
   manages?: boolean;
 };
 
 /** Where a live starts: on its own, or in a foroom's room. */
 export type LivePlace = { forumId: string; channelId: string; forumName: string; roomName: string };
+
+/** The sizes a host can pick for a room (the server allows 10–500; 50 is the default). */
+export const LIVE_CAPACITIES = [25, 50, 100, 200, 500] as const;
+export const DEFAULT_CAPACITY = 50;
+
+/** What starting a live takes. A circle's live is for the circle only and always fits it. */
+export type LiveStart = { title: string; topic?: string | null; forumId?: string; channelId?: string; circleId?: string; capacity?: number };
+
+/** The room was full when you tried to join it. */
+export type LiveFull = { id: string; capacity: number; asked: boolean };
 
 export type LiveJoin = { url: string; token: string; role: LiveRole };
 
@@ -58,7 +74,11 @@ export type LiveChat = { id: string; body: string; at: string; author: Author };
 export const LIVE_REACTIONS = ["❤️", "😂", "👏", "🔥", "💯", "🙌", "👀", "🙏"] as const;
 export type LiveReaction = (typeof LIVE_REACTIONS)[number];
 
-export const liveKeys = { all: ["live"] as const, forum: (id: string) => ["live", "forum", id] as const };
+export const liveKeys = {
+  all: ["live"] as const,
+  forum: (id: string) => ["live", "forum", id] as const,
+  circle: (id: string) => ["live", "circle", id] as const,
+};
 
 /** Live rooms are for adults for now (the server enforces it; this only hides the ways in). */
 export const isAdult = (ageGroup?: string) => ageGroup === "adults" || ageGroup === "young_adults";
@@ -75,8 +95,20 @@ export function useLiveRooms(forumId?: string) {
   });
 }
 
+/** A circle's live, if it has one on (members only; the server checks). */
+export function useCircleLive(circleId: string, enabled: boolean) {
+  const session = useSession();
+  return useQuery({
+    queryKey: liveKeys.circle(circleId),
+    enabled: enabled && Boolean(circleId) && session.status === "signedIn" && isAdult(session.user?.ageGroup),
+    queryFn: () => api<{ rooms: LiveRoom[] }>(`/live?circleId=${encodeURIComponent(circleId)}`),
+    select: (d) => d.rooms.find((r) => r.circle?.id === circleId) ?? null,
+    refetchInterval: 20_000,
+  });
+}
+
 const liveApi = {
-  create: (input: { title: string; topic?: string | null; forumId?: string; channelId?: string }) =>
+  create: (input: LiveStart) =>
     api<{ room: LiveRoom; join: LiveJoin }>("/live", { method: "POST", json: input }),
   join: (id: string) => api<{ room: LiveRoom; join: LiveJoin }>(`/live/${id}/join`, { method: "POST" }),
   hand: (id: string, up: boolean) => api(`/live/${id}/hand`, { method: "POST", json: { up } }),
@@ -86,6 +118,8 @@ const liveApi = {
   chat: (id: string) => api<{ messages: LiveChat[] }>(`/live/${id}/chat`),
   say: (id: string, body: string) => api<{ message: LiveChat }>(`/live/${id}/chat`, { method: "POST", json: { body } }),
   react: (id: string, emoji: LiveReaction) => api(`/live/${id}/react`, { method: "POST", json: { emoji } }),
+  seat: (id: string) => api(`/live/${id}/seat`, { method: "POST" }),
+  capacity: (id: string, capacity: number) => api<{ capacity: number }>(`/live/${id}/capacity`, { method: "POST", json: { capacity } }),
 };
 
 /** A plain sentence for a failed call. */
@@ -133,9 +167,23 @@ type LiveValue = {
   /** Starts the room's sound. Call it from a click. */
   startAudio: () => Promise<void>;
   join: (id: string) => Promise<boolean>;
+  /** Set when the last join found the room full; cleared on the next try. */
+  full: LiveFull | null;
+  /** Asks the people running a full room for a seat. */
+  askSeat: () => Promise<void>;
+  /** How many can listen in the room you're in. */
+  capacity: number;
+  /** How many asked for a seat (managers hear about it as it happens). */
+  waiting: number;
+  /** Who asked for a seat last (managers only). */
+  lastAsker: string | null;
+  /** The host or a moderator changes how many fit. Resolves true when it worked. */
+  setCapacity: (capacity: number) => Promise<boolean>;
+  /** Joins the foroom the room is in (for listeners who aren't members yet). */
+  joinForum: () => Promise<boolean>;
   /** Starts a live and joins it as host. Resolves to the room to open (yours, or the one already live there), or null. */
-  start: (input: { title: string; topic?: string | null; forumId?: string; channelId?: string }) => Promise<string | null>;
-  /** You can run the room: its host, or a moderator of its foroom. */
+  start: (input: LiveStart) => Promise<string | null>;
+  /** You can run the room: its host, a moderator of its foroom, or an admin of its circle. */
   manages: boolean;
   leave: () => Promise<void>;
   end: () => Promise<void>;
@@ -205,6 +253,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [chat, setChat] = useState<LiveChat[]>([]);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [audioBlocked, setAudioBlocked] = useState(false);
+  const [full, setFull] = useState<LiveFull | null>(null);
+  const [capacity, setCapacityState] = useState(DEFAULT_CAPACITY);
+  const [waiting, setWaiting] = useState(0);
+  const [lastAsker, setLastAsker] = useState<string | null>(null);
   const reactionSeq = useRef(0);
 
   /** Shows a reaction for a few seconds, then lets it go. */
@@ -272,6 +324,17 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           if (topic === "chat") setChat((list) => (list.some((m) => m.id === data.id) ? list : [...list.slice(-199), data as LiveChat]));
           else if (topic === "chat_removed") setChat((list) => list.filter((m) => m.id !== data.id));
           else if (topic === "react" && data.userId !== lkRoom.localParticipant.identity) float(String(data.emoji), String(data.userId));
+          // Someone asked for a seat in the full room (sent to the host and moderators only).
+          else if (topic === "seat") {
+            setWaiting(Number(data.waiting) || 0);
+            setLastAsker(typeof data.name === "string" ? data.name : null);
+          }
+          // The room's size changed (sent to everyone).
+          else if (topic === "capacity") {
+            if (Number(data.capacity)) setCapacityState(Number(data.capacity));
+            setWaiting(Number(data.waiting) || 0);
+            if (!Number(data.waiting)) setLastAsker(null);
+          }
         } catch {
           // Not one of ours.
         }
@@ -292,6 +355,9 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       setCard(room);
       setEndReason(null);
       setChat([]);
+      setCapacityState(room.capacity ?? DEFAULT_CAPACITY);
+      setWaiting(room.waiting ?? 0);
+      setLastAsker(null);
       // Never wait forever: an unreachable live server (a wrong URL, a
       // blocked network) fails after 20 seconds with a clear message.
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -342,6 +408,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       if (card?.id === id && status === "live") return true;
       await disconnect();
       setStatus("connecting");
+      setFull(null);
       try {
         const { room, join } = await liveApi.join(id);
         await connect(room, join);
@@ -350,6 +417,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         setStatus("idle");
         setCard(null);
         await disconnect();
+        // Full: the room page offers to ask for a seat instead of a toast.
+        if (e instanceof ApiError && e.code === "live_full") {
+          const d = (e.details ?? {}) as { capacity?: number; asked?: boolean };
+          setFull({ id, capacity: Number(d.capacity) || DEFAULT_CAPACITY, asked: Boolean(d.asked) });
+          return false;
+        }
         toast(`Couldn't join the room. ${errorText(e)}`);
         return false;
       }
@@ -358,7 +431,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   );
 
   const start = useCallback(
-    async (input: { title: string; topic?: string | null; forumId?: string; channelId?: string }) => {
+    async (input: LiveStart) => {
       await disconnect();
       setStatus("connecting");
       try {
@@ -373,7 +446,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         // Someone's already live in that room: go to theirs.
         const existing = e instanceof ApiError && e.code === "live_exists" ? (e.details as { id?: string } | undefined)?.id : undefined;
         if (existing) {
-          toast("Someone's already live here. Taking you to their room.");
+          toast(input.circleId ? "Your circle's already live. Taking you there." : "Someone's already live here. Taking you to their room.");
           return existing;
         }
         toast(`Couldn't go live. ${errorText(e)}`);
@@ -459,6 +532,51 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     [card, toast],
   );
 
+  const askSeat = useCallback(async () => {
+    if (!full) return;
+    try {
+      await liveApi.seat(full.id);
+      setFull((f) => (f && f.id === full.id ? { ...f, asked: true } : f));
+    } catch (e) {
+      toast(`Couldn't ask for a seat. ${errorText(e)}`);
+    }
+  }, [full, toast]);
+
+  const setCapacity = useCallback(
+    async (next: number) => {
+      if (!card) return false;
+      try {
+        const r = await liveApi.capacity(card.id, next);
+        setCapacityState(r.capacity);
+        // Raising it lets everyone who asked know, and clears the list.
+        if (r.capacity > capacity) {
+          setWaiting(0);
+          setLastAsker(null);
+        }
+        return true;
+      } catch (e) {
+        toast(`Couldn't change the room size. ${errorText(e)}`);
+        return false;
+      }
+    },
+    [capacity, card, toast],
+  );
+
+  const joinForum = useCallback(async () => {
+    const forum = card?.forum;
+    if (!forum) return false;
+    try {
+      await api(`/forums/${forum.id}/membership`, { method: "POST" });
+      setCard((c) => (c?.forum ? { ...c, forum: { ...c.forum, member: true } } : c));
+      void client.invalidateQueries({ queryKey: ["forum", forum.id] });
+      void client.invalidateQueries({ queryKey: ["forums-mine"] });
+      return true;
+    } catch (e) {
+      toast(`Couldn't join ${forum.name}. ${errorText(e)}`);
+      return false;
+    }
+  }, [card?.forum, client, toast]);
+
   const react = useCallback(
     (emoji: LiveReaction) => {
       const room = roomRef.current;
@@ -487,6 +605,13 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       audioBlocked,
       startAudio,
       join,
+      full,
+      askSeat,
+      capacity,
+      waiting,
+      lastAsker,
+      setCapacity,
+      joinForum,
       start,
       leave,
       end,
@@ -497,13 +622,16 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       reset: () => {
         setStatus("idle");
         setCard(null);
+        setFull(null);
+        setWaiting(0);
+        setLastAsker(null);
         setPeople([]);
         setEndReason(null);
         setChat([]);
         setReactions([]);
       },
     };
-  }, [audioBlocked, card, chat, end, endReason, guarded, join, leave, people, react, reactions, say, start, startAudio, status, toggleMic]);
+  }, [askSeat, audioBlocked, capacity, card, chat, end, endReason, full, guarded, join, joinForum, lastAsker, leave, people, react, reactions, say, setCapacity, start, startAudio, status, toggleMic, waiting]);
 
   // Signing out (or switching accounts) leaves the room.
   const signedOut = session.status === "signedOut";

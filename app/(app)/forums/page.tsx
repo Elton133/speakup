@@ -114,7 +114,7 @@ export default function ForumsPage() {
   );
 }
 
-/** One of your forooms; ones waiting on the team say so and don't open yet. */
+/** One of your forooms. One waiting on the team opens for you to set up; a declined one shows the team's note. */
 function MineTile({ forum: f, onReview }: { forum: ForumFull; onReview: () => void }) {
   const waiting = f.status === "pending";
   const declined = f.status === "declined";
@@ -138,15 +138,15 @@ function MineTile({ forum: f, onReview }: { forum: ForumFull; onReview: () => vo
       )}
     </>
   );
-  if (waiting || declined) {
+  if (declined) {
     return (
-      <button type="button" className="fr-tile is-waiting" onClick={onReview} aria-label={`${f.name}, ${waiting ? "waiting for approval" : "not approved"}`}>
+      <button type="button" className="fr-tile is-waiting" onClick={onReview} aria-label={`${f.name}, not approved`}>
         {body}
       </button>
     );
   }
   return (
-    <Link href={`/forums/${f.id}`} className="fr-tile">
+    <Link href={`/forums/${f.id}`} className={`fr-tile ${waiting ? "is-waiting" : ""}`} aria-label={waiting ? `${f.name}, waiting for approval. Open to set it up` : undefined}>
       {body}
     </Link>
   );

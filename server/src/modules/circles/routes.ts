@@ -4,7 +4,7 @@ import { Types, trusted } from "mongoose";
 import { z } from "zod";
 import rateLimit from "../../lib/rate-limit.ts";
 import { handler } from "../../lib/async-handler.ts";
-import { requireAuth } from "../../middleware/auth.ts";
+import { optionalAuth, requireAuth } from "../../middleware/auth.ts";
 import { badRequest, forbidden, notFound } from "../../lib/errors.ts";
 import { screen, screenAfterPublish } from "../../lib/safety.ts";
 import { notify } from "../../lib/notify.ts";
@@ -24,17 +24,17 @@ import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, s
  *   POST   /circles { name, description?, memberIds }  → { circle }   (invites go out)
  *   GET    /circles/:id                     → { circle }      (members, invitees; anyone if public)
  *   POST   /circles/:id/join                → { circle }      (public circles: join straight in)
- *   PATCH  /circles/:id { name?, description? }        → { circle }   (owner)
+ *   PATCH  /circles/:id { name?, description?, visibility? } → { circle }   (owner or admin)
  *   DELETE /circles/:id                     → 204             (owner)
  *   POST   /circles/:id/invites { userIds } → { invited }     (owner/admins; any member if public)
  *   POST   /circles/:id/accept              → { circle }
  *   POST   /circles/:id/decline             → 204
  *   DELETE /circles/:id/membership          → 204             (leave)
- *   DELETE /circles/:id/members/:userId     → 204             (owner or admin removes)
+ *   DELETE /circles/:id/members/:userId     → 204             (owner removes anyone; admins remove members)
  *   POST   /circles/:id/members/:userId/role { role } → 204  (owner: admin | member)
  *   GET    /circles/:id/link                → { code }        (members: the invite link)
  *   POST   /circles/:id/link/reset          → { code }        (owner or admin: old links stop working)
- *   GET    /circles/join/:code              → { circle, member }   (preview an invite link)
+ *   GET    /circles/join/:code              → { circle, member }   (preview an invite link; signed out: name and size only)
  *   POST   /circles/join/:code              → { circle }           (join through it)
  *   GET    /circles/:id/messages?cursor=    → { messages, nextCursor }
  *   POST   /circles/:id/messages { body }   → { message }
@@ -44,13 +44,20 @@ import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, s
  *   - neither has blocked the other;
  *   - an adult can never add an under-18. Teens can circle with teens they
  *     mutually follow. (Kids accounts never reach this router: kids guard.)
- * Live updates go to the `circle:<id>` room, members only.
+ * Live updates go to the `circle:<id>` room, members only. Anything that
+ * changes the circle itself (name, privacy, people, roles) sends
+ * "circle_updated" so open screens refetch it.
  */
 export const circlesRouter = Router();
 
 function oid(value: unknown, label = "id") {
   if (typeof value !== "string" || !Types.ObjectId.isValid(value)) throw badRequest(`Invalid ${label}.`);
   return new Types.ObjectId(value);
+}
+
+/** Tells open circle screens to refetch the circle (its name, people or roles changed). */
+function changed(circleId: Types.ObjectId | string) {
+  emitTo(`circle:${circleId}`, "circle_updated", { id: String(circleId) });
 }
 
 async function liveCircle(id: Types.ObjectId) {
@@ -338,6 +345,7 @@ circlesRouter.patch(
     if (check.status === "held") throw badRequest("Try a different name or description.");
     Object.assign(circle, input);
     await circle.save();
+    changed(circle._id);
     const [out] = await serializeCircles([circle], req.userId!, true);
     res.json({ circle: out });
   }),
@@ -369,7 +377,9 @@ circlesRouter.post(
     const current = await CircleMemberModel.countDocuments({ circleId: circle._id });
     if (current + userIds.length > CIRCLE_MAX) throw badRequest(`A circle can have up to ${CIRCLE_MAX} people.`);
     for (const id of userIds) await assertCanInvite(req.userId!, id);
-    res.json({ invited: await invite(circle, req.userId!, userIds) });
+    const invited = await invite(circle, req.userId!, userIds);
+    changed(circle._id);
+    res.json({ invited });
   }),
 );
 
@@ -381,6 +391,7 @@ circlesRouter.post(
     const circle = await liveCircle(oid(req.params.id));
     if (circle.visibility !== "public") throw notFound("That circle doesn't exist.");
     await joinCircle(circle, req.userId!);
+    changed(circle._id);
     const [out] = await serializeCircles([await liveCircle(circle._id)], req.userId!, true);
     res.json({ circle: out });
   }),
@@ -397,6 +408,7 @@ circlesRouter.post(
     );
     if (!updated.matchedCount) throw notFound("That invitation isn't open any more.");
     await CircleModel.updateOne({ _id: circle._id }, { $inc: { memberCount: 1 } });
+    changed(circle._id);
     const [out] = await serializeCircles([await liveCircle(circle._id)], req.userId!, true);
     res.json({ circle: out });
   }),
@@ -419,6 +431,7 @@ circlesRouter.delete(
     if (String(circle.ownerId) === req.userId) throw badRequest("You started this circle. Delete it instead of leaving.");
     const removed = await CircleMemberModel.deleteOne({ circleId: circle._id, userId: req.userId, status: "active" });
     if (removed.deletedCount) await CircleModel.updateOne({ _id: circle._id }, { $inc: { memberCount: -1 } });
+    changed(circle._id);
     res.status(204).end();
   }),
 );
@@ -436,6 +449,7 @@ circlesRouter.delete(
     if (target && target.role !== "member" && me.role !== "owner") throw forbidden("Only the owner can remove an admin.");
     const removed = await CircleMemberModel.findOneAndDelete({ circleId: circle._id, userId }).lean();
     if (removed?.status === "active") await CircleModel.updateOne({ _id: circle._id }, { $inc: { memberCount: -1 } });
+    changed(circle._id);
     res.status(204).end();
   }),
 );
@@ -451,6 +465,7 @@ circlesRouter.post(
     const { role } = z.object({ role: z.enum(["admin", "member"]) }).parse(req.body);
     const updated = await CircleMemberModel.updateOne({ circleId: circle._id, userId, status: "active", role: trusted({ $ne: "owner" }) }, { $set: { role } });
     if (!updated.matchedCount) throw notFound("They're not in this circle.");
+    changed(circle._id);
     res.status(204).end();
   }),
 );
@@ -489,9 +504,16 @@ async function circleByCode(code: string) {
 
 circlesRouter.get(
   "/join/:code",
-  requireAuth,
+  optionalAuth,
   handler(async (req, res) => {
     const circle = await circleByCode(String(req.params.code));
+    // Signed out (a link opened in a browser): just enough to say what you'd be joining.
+    if (!req.userId) {
+      return res.json({
+        circle: { id: String(circle._id), name: circle.name, description: circle.description ?? "", visibility: circle.visibility, memberCount: circle.memberCount },
+        member: false,
+      });
+    }
     const m = await membership(circle._id, req.userId!);
     const [out] = await serializeCircles([circle], req.userId!, false);
     res.json({ circle: out, member: m?.status === "active" });
@@ -504,6 +526,7 @@ circlesRouter.post(
   handler(async (req, res) => {
     const circle = await circleByCode(String(req.params.code));
     await joinCircle(circle, req.userId!);
+    changed(circle._id);
     const [out] = await serializeCircles([await liveCircle(circle._id)], req.userId!, true);
     res.json({ circle: out });
   }),

@@ -13,6 +13,7 @@ import { sk, useCircle, useCircleLink, useDeleteCircleMessage, useCircleMessages
 import { errorText } from "@/components/toast";
 import { goBack } from "@/lib/navigation";
 import { useLiveChat } from "@/lib/realtime";
+import { CircleLive } from "@/components/room-live";
 import { pin } from "@/theme/pin";
 import { ArtShareSheet, CircleArtCard, circleLink } from "@/components/art-share";
 
@@ -93,6 +94,7 @@ export default function CircleScreen() {
       <CircleTop circle={c} fallbackName={name} onShare={member && link.data ? () => setSharingCircle(true) : undefined} onMore={openSettings} />
       {/* The main screen is the circle's people; the chat lives in the drawer. */}
       <ScrollView contentContainerStyle={styles.stage}>
+        {member && c ? <CircleLive circleId={c.id} circleName={c.name} /> : null}
         {canRun && !noteDismissed && c && !c.description && openSettings ? (
           <StageNudge
             person={me}

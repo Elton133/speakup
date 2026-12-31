@@ -508,6 +508,24 @@ export function Chat({
   const [stickers, setStickers] = useState(false);
   // A chat photo opened full screen.
   const [viewing, setViewing] = useState<string | null>(null);
+  // Double tap a message to heart it (like Instagram). A photo's single tap
+  // (open it) waits a moment so a second tap can still turn it into a like.
+  const lastTap = useRef<{ id: string; at: number; timer: ReturnType<typeof setTimeout> | null } | null>(null);
+  function tapBubble(item: ChatLine, now: number) {
+    const prev = lastTap.current;
+    if (prev && prev.id === item.id && now - prev.at < 320) {
+      if (prev.timer) clearTimeout(prev.timer);
+      lastTap.current = null;
+      if (onReact && !item.held && !item.reactions?.some((r) => r.mine && r.emoji === "❤️")) {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+        onReact(item, "❤️");
+      }
+      return;
+    }
+    if (prev?.timer) clearTimeout(prev.timer);
+    const photo = item.media?.kind === "photo" && item.media.url ? item.media.url : null;
+    lastTap.current = { id: item.id, at: now, timer: photo ? setTimeout(() => setViewing(photo), 280) : null };
+  }
   const frameRef = useRef<View>(null);
   const [windowTop, setWindowTop] = useState(0);
   const measureTop = () => frameRef.current?.measureInWindow((_x, y) => setWindowTop(Math.max(0, Math.round(y))));
@@ -590,9 +608,9 @@ export function Chat({
                     </View>
                   ) : null}
                   <Pressable
-                    accessibilityHint={onReply ? "Long press to react, reply or copy" : "Long press to react or copy"}
+                    accessibilityHint={onReply ? "Double tap to heart it. Long press to react, reply or copy" : "Double tap to heart it. Long press to react or copy"}
                     delayLongPress={280}
-                    onPress={item.media?.kind === "photo" && item.media.url ? () => setViewing(item.media?.url ?? null) : undefined}
+                    onPress={(e) => tapBubble(item, e.nativeEvent.timestamp)}
                     onLongPress={(e) => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
                       setPressed({ line: item, y: e.nativeEvent.pageY });

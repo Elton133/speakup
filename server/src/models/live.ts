@@ -13,6 +13,15 @@ const liveRoomSchema = new Schema(
     /** Set when the live happens in a foroom's room; null for a standalone room. */
     forumId: { type: Schema.Types.ObjectId, ref: "Forum", default: null },
     channelId: { type: Schema.Types.ObjectId, ref: "ForumChannel", default: null },
+    /** Set for a circle's private live: only its members see it or get in. */
+    circleId: { type: Schema.Types.ObjectId, ref: "Circle", default: null },
+    /** Most people let in at once. The host and the foroom's moderators can raise it. */
+    capacity: { type: Number, default: 50 },
+    /** People who found the room full and asked for a seat, oldest first. Cleared when there's room. */
+    seatRequests: {
+      type: [new Schema({ userId: { type: Schema.Types.ObjectId, ref: "User", required: true }, at: { type: Date, default: Date.now } }, { _id: false })],
+      default: [],
+    },
     /** Invited up by the host. Kept here so a speaker who reconnects is still a speaker. */
     speakerIds: { type: [Schema.Types.ObjectId], default: [] },
     /** Removed by the host: they can't come back into this room. */
@@ -26,6 +35,7 @@ const liveRoomSchema = new Schema(
 );
 liveRoomSchema.index({ status: 1, createdAt: -1 });
 liveRoomSchema.index({ forumId: 1, status: 1 });
+liveRoomSchema.index({ circleId: 1, status: 1 });
 export type LiveRoom = InferSchemaType<typeof liveRoomSchema>;
 export type LiveRoomDoc = HydratedDocument<LiveRoom>;
 export const LiveRoomModel = model("LiveRoom", liveRoomSchema);

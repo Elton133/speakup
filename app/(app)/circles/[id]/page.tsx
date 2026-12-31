@@ -13,7 +13,10 @@ import { Avatar } from "../../_ui/post-bits";
 import { OfficialBadge } from "../../_ui/official-badge";
 import { useToast } from "../../_ui/motion";
 import { AuthButton } from "../../_ui/auth-button";
-import { CloseIcon, GlobeGlyph, LockGlyph, SettingsIcon, UserAddIcon, UsersIcon } from "../../_ui/icons";
+import { CloseIcon, GlobeGlyph, LiveIcon, LockGlyph, SettingsIcon, UserAddIcon, UsersIcon } from "../../_ui/icons";
+import { isAdult, useCircleLive } from "../../../lib/live";
+import { LiveNowCard } from "../../_ui/live/room-live";
+import { GoLiveSheet } from "../../_ui/live/go-live-sheet";
 import { Chat, ChatHead, MoreMenu, type ChatLine, type ChatSend } from "../../_ui/chat/chat";
 import { dropMessage, prependMessage, sendReaction } from "../../_ui/chat/cache";
 import { InviteModal } from "../circle-bits";
@@ -49,6 +52,10 @@ export default function CirclePage() {
   const me = session.user;
   const live = useLiveCircle(key, id, member, me?.displayName);
   const role = circle.data?.viewerRole ?? null;
+  // The circle's private live, if one's on (adults only, like every live).
+  const circleLive = useCircleLive(id, member);
+  const canLive = member && isAdult(me?.ageGroup);
+  const [goingLive, setGoingLive] = useState(false);
   const staff = role === "owner" || role === "admin";
   const lines = useMemo<ChatLine[]>(
     () =>
@@ -154,6 +161,7 @@ export default function CirclePage() {
     ? [
         { label: "Circle settings", href: settingsHref, onClick: () => undefined },
         { label: canInvite ? "Invite people" : "Invite link", onClick: () => setInviting(true) },
+        ...(canLive && !circleLive.data ? [{ label: "Go live", onClick: () => setGoingLive(true) }] : []),
         ...(link.data ? [{ label: "Share invite link", onClick: share }] : []),
         { label: owner ? "Delete circle" : "Leave circle", danger: true, onClick: confirmLeave },
       ]
@@ -225,6 +233,11 @@ export default function CirclePage() {
           }
           right={
             <>
+              {canLive && !circleLive.data ? (
+                <button type="button" className="ck-iconbtn cr-golive" aria-label="Go live in this circle" title="Go live" onClick={() => setGoingLive(true)}>
+                  <LiveIcon size={22} />
+                </button>
+              ) : null}
               {canInvite ? (
                 <button type="button" className="ck-iconbtn" aria-label="Invite people" onClick={() => setInviting(true)}>
                   <UserAddIcon size={22} />
@@ -237,6 +250,11 @@ export default function CirclePage() {
             </>
           }
         />
+        {member && circleLive.data ? (
+          <div className="lv-roomlive lv-roomlive--circle">
+            <LiveNowCard room={circleLive.data} />
+          </div>
+        ) : null}
         {staff && !c.description && !welcomeDismissed ? (
           <div className="cr-nudge">
             <Avatar author={me ?? null} size={36} />
@@ -298,6 +316,7 @@ export default function CirclePage() {
           />
         )}
       </section>
+      {canLive ? <GoLiveSheet open={goingLive} onClose={() => setGoingLive(false)} circle={{ id: c.id, name: c.name }} /> : null}
       {member ? <InviteModal circle={c} open={inviting} onClose={() => setInviting(false)} canInvite={canInvite} /> : null}
     </div>
   );

@@ -42,6 +42,9 @@ const KIND_OF: Record<NotificationType, NoticeKind> = {
   forum_role: "community",
   channel_update: "community",
   daily: "community",
+  forum_join: "community",
+  live_started: "community",
+  live_seat: "community",
   moderation: "community",
   system: "community",
 };
@@ -83,6 +86,7 @@ const FILTERS = [
 
 /** Where tapping a notification goes. */
 function destination(n: ApiNotification): Href | null {
+  if (n.liveId) return { pathname: "/live/[id]", params: { id: n.liveId } } as Href;
   if (n.postId) return `/post/${n.postId}` as Href;
   if (n.forumId && n.channelId) return { pathname: "/forum/[id]/channel/[channelId]", params: { id: n.forumId, channelId: n.channelId } } as Href;
   if (n.forumId) return `/forum/${n.forumId}` as Href;

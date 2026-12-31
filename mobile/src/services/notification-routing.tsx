@@ -24,11 +24,13 @@ Notifications.setNotificationHandler({
  * pattern for SDK 57). The launching tap is cleared once handled, so it is
  * not acted on again at the next launch.
  *
- * The server sends `{ type, postId, forumId, channelId }` in the data.
+ * The server sends `{ type, postId, forumId, channelId, liveId }` in the data.
  */
-type PushData = { type?: string; postId?: string | null; forumId?: string | null; channelId?: string | null };
+type PushData = { type?: string; postId?: string | null; forumId?: string | null; channelId?: string | null; liveId?: string | null };
 
 function destination(data: PushData): Href {
+  // A circle going live, or a seat opening up in a full room.
+  if (data.liveId) return { pathname: "/live/[id]", params: { id: data.liveId } };
   if (data.postId) return { pathname: "/post/[id]", params: { id: data.postId } };
   if (data.type === "room_message") return "/rooms";
   if (data.type === "circle_message" || data.type === "circle_invite") return "/circles";

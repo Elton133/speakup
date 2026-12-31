@@ -11,9 +11,6 @@ import { useToast } from "../../_ui/motion";
 import { CameraIcon, CloseIcon, CopyIcon, ShareOutIcon } from "../../_ui/icons";
 import { ForumMark, errorText, roleLabel } from "./bits";
 
-/** Mute isn't in the foroom's wire shape yet, so this browser remembers what you picked. */
-const muteKey = (id: string) => `fr-muted:${id}`;
-
 /**
  * The foroom at a glance, like the app's forum screen: cover and photo
  * (owners and moderators change them), what it's about, who's in charge,
@@ -75,29 +72,21 @@ export function AboutPanel({
     }
   }
 
-  const [muted, setMuted] = useState(() => {
-    try {
-      return localStorage.getItem(muteKey(f.id)) === "1";
-    } catch {
-      return false;
-    }
-  });
+  // What the server says (`viewerMuted`), with the switch flipping at once while it saves.
+  const [flipped, setFlipped] = useState<boolean | null>(null);
+  const muted = flipped ?? Boolean(f.viewerMuted);
   const mute = useMuteForum(f.id);
   function toggleMute() {
     const next = !muted;
-    setMuted(next);
+    setFlipped(next);
     mute.mutate(next, {
       onSuccess: () => {
-        try {
-          if (next) localStorage.setItem(muteKey(f.id), "1");
-          else localStorage.removeItem(muteKey(f.id));
-        } catch {
-          /* private mode */
-        }
+        // The foroom has been refetched by now; its viewerMuted takes over.
+        setFlipped(null);
         toast(next ? `${f.name} is muted` : `${f.name} is unmuted`);
       },
       onError: (e) => {
-        setMuted(!next);
+        setFlipped(null);
         toast(errorText(e));
       },
     });
@@ -228,7 +217,8 @@ export function AboutPanel({
           </div>
         </div>
 
-        {member ? (
+        {/* A foroom waiting for approval has nobody to invite yet: only its creator can open it. */}
+        {member && f.status !== "pending" ? (
           <section className="fr-about__block">
             <h3>invite people</h3>
             <div className="fr-invite">

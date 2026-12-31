@@ -26,7 +26,7 @@ import { bump } from "./activity.ts";
  * Never throws: a failed notification must not fail the action behind it.
  */
 
-const GROUPED = new Set<NotificationType>(["like", "reaction", "follow", "circle_message", "room_message"]);
+const GROUPED = new Set<NotificationType>(["like", "reaction", "follow", "circle_message", "room_message", "forum_join"]);
 const PREF: Partial<Record<NotificationType, "likes" | "replies" | "follows" | "community" | "daily">> = {
   like: "likes",
   reaction: "likes",
@@ -39,10 +39,13 @@ const PREF: Partial<Record<NotificationType, "likes" | "replies" | "follows" | "
   room_message: "replies",
   forum_role: "community",
   channel_update: "community",
+  forum_join: "community",
+  live_started: "community",
+  live_seat: "community",
   daily: "daily",
 };
 /** Kinds that may push at all. */
-const PUSHABLE = new Set<NotificationType>(["like", "reply", "mention", "follow", "forum_invite", "circle_invite", "circle_message", "room_message", "forum_role", "channel_update", "daily", "moderation"]);
+const PUSHABLE = new Set<NotificationType>(["like", "reply", "mention", "follow", "forum_invite", "circle_invite", "circle_message", "room_message", "forum_role", "channel_update", "daily", "moderation", "forum_join", "live_started", "live_seat"]);
 /** For under-18s, only these. */
 const MINOR_PUSHABLE = new Set<NotificationType>(["reply", "mention", "forum_invite", "circle_invite", "room_message", "moderation"]);
 const MILESTONES = new Set([1, 5, 25, 100, 500]);
@@ -54,6 +57,7 @@ export type NotifyInput = {
   postId?: string | Types.ObjectId | null;
   forumId?: string | Types.ObjectId | null;
   channelId?: string | Types.ObjectId | null;
+  liveId?: string | Types.ObjectId | null;
   /** Required for system/moderation; optional context otherwise (e.g. a reply's first line). */
   text?: string;
 };
@@ -83,7 +87,7 @@ export async function notify(input: NotifyInput): Promise<void> {
       row = await NotificationModel.findOneAndUpdate(
         { userId, type: input.type, subjectKey, readAt: null },
         {
-          $setOnInsert: { postId: input.postId ?? null, forumId: input.forumId ?? null },
+          $setOnInsert: { postId: input.postId ?? null, forumId: input.forumId ?? null, text: input.text ?? "" },
           ...(actorId ? { $push: { actorIds: { $each: [new Types.ObjectId(actorId)], $position: 0, $slice: 3 } } } : {}),
           $inc: { actorCount: 1 },
           $currentDate: { updatedAt: true },
@@ -98,6 +102,7 @@ export async function notify(input: NotifyInput): Promise<void> {
         postId: input.postId ?? null,
         forumId: input.forumId ?? null,
         channelId: input.channelId ?? null,
+        liveId: input.liveId ?? null,
         actorIds: actorId ? [actorId] : [],
         actorCount: actorId ? 1 : 0,
         text: input.text ?? "",
@@ -138,7 +143,8 @@ export const webPushOn = (() => {
 })();
 
 /** Where tapping a notification takes you on the website. */
-export function linkFor(n: { type: string; postId?: Types.ObjectId | null; forumId?: Types.ObjectId | null }) {
+export function linkFor(n: { type: string; postId?: Types.ObjectId | null; forumId?: Types.ObjectId | null; liveId?: Types.ObjectId | null }) {
+  if (n.liveId) return `/live/${n.liveId}`;
   if (n.postId) return `/post/${n.postId}`;
   if (n.type === "room_message") return "/rooms";
   if (n.type === "circle_message" || n.type === "circle_invite") return "/circles";
@@ -177,6 +183,10 @@ export async function describe(n: { type: string; actorIds: Types.ObjectId[]; ac
       return n.text || "Your role in a forum changed";
     case "channel_update":
       return n.text || "A channel you follow posted an update";
+    case "forum_join":
+      return `${who}${others} joined ${n.text || "your foroom"}`;
+    case "live_started":
+      return n.text || `${who} is live`;
     default:
       return n.text || "You have a new notification";
   }
@@ -232,6 +242,7 @@ registerJob<{ userId: string; notificationId: string }>("push", async ({ userId,
         postId: n.postId ? String(n.postId) : null,
         forumId: n.forumId ? String(n.forumId) : null,
         channelId: n.channelId ? String(n.channelId) : null,
+        liveId: n.liveId ? String(n.liveId) : null,
       },
     }));
 

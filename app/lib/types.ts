@@ -106,6 +106,8 @@ export type Notification = {
   postId: string | null;
   forumId: string | null;
   channelId: string | null;
+  /** A live room it's about: a circle went live, or a seat in a full room. */
+  liveId?: string | null;
   read: boolean;
   createdAt: string;
 };
@@ -140,6 +142,8 @@ export type Forum = {
   channels: ForumChannel[];
   createdAt: string;
   viewerRole: "owner" | "moderator" | "member" | null;
+  /** You muted it: no notifications from it. */
+  viewerMuted?: boolean;
   activeNow: number;
   liveChannelId: string | null;
 };

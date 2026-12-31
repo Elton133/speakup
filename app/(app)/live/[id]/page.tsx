@@ -5,8 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { api, useSession } from "../../../lib/forooms-api";
-import { LIVE_REACTIONS, isAdult, useLive, type FloatingReaction, type LivePerson } from "../../../lib/live";
-import { ChevronDownIcon, CommentIcon, HeartIcon, MicIcon, MicOffIcon, MoreIcon, ShareOutIcon, VolumeIcon } from "../../_ui/icons";
+import { LIVE_CAPACITIES, LIVE_REACTIONS, isAdult, useLive, type FloatingReaction, type LivePerson } from "../../../lib/live";
+import { ChevronDownIcon, CloseIcon, CommentIcon, HeartIcon, MicIcon, MicOffIcon, MoreIcon, ShareOutIcon, VolumeIcon } from "../../_ui/icons";
 import { useToast } from "../../_ui/motion";
 import { useAuthPrompt } from "../../_ui/providers";
 import { Face, REPORT_REASONS, Sheet, shareRoom } from "../../_ui/live/live-bits";
@@ -64,6 +64,11 @@ function Room({ id }: { id: string }) {
   const [reporting, setReporting] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [person, setPerson] = useState<LivePerson | null>(null);
+  const [sizing, setSizing] = useState(false);
+  // The seat banner, once closed, stays closed until someone else asks.
+  const [seenWaiting, setSeenWaiting] = useState(0);
+  const [joinedForum, setJoinedForum] = useState(false);
+  const [joiningForum, setJoiningForum] = useState(false);
 
   // Join once, on arrival, unless this is already the room you're in (live,
   // or just ended). Never again by itself: when the room ends while this
@@ -119,6 +124,39 @@ function Room({ id }: { id: string }) {
     );
   }
 
+  // Full: ask the people running it for a seat, or try again.
+  if (failed && live.status !== "connecting" && live.full?.id === id) {
+    const asked = live.full.asked;
+    return (
+      <Shell onBack={back}>
+        <Message
+          title="this room is full"
+          detail={
+            asked
+              ? `You asked for a seat. We'll let you know when there's room (it fits ${live.full.capacity}).`
+              : `It fits ${live.full.capacity} and they're all here. Ask the host for a seat and we'll let you know when there's room.`
+          }
+        >
+          {asked ? (
+            <button type="button" className="lv-pill lv-pill--white lv-pill--block" disabled>
+              asked. we&apos;ll let you know
+            </button>
+          ) : (
+            <button type="button" className="lv-pill lv-pill--white lv-pill--block" onClick={() => void live.askSeat()}>
+              ask for a seat
+            </button>
+          )}
+          <button type="button" className="lv-pill lv-pill--dark lv-pill--block" onClick={retry}>
+            try again
+          </button>
+          <button type="button" className="lv-pill lv-pill--dark lv-pill--block" onClick={back}>
+            back
+          </button>
+        </Message>
+      </Shell>
+    );
+  }
+
   if (failed && live.status !== "connecting") {
     return (
       <Shell onBack={back}>
@@ -146,6 +184,25 @@ function Room({ id }: { id: string }) {
   const onStage = live.role !== "listener";
   const me = live.people.find((p) => p.me);
   const last = live.chat.at(-1);
+  // A circle's live always fits the whole circle: no size to manage.
+  const sized = runs && !room.circle;
+  const seatBanner = sized && live.waiting > 0 && live.waiting !== seenWaiting;
+  const offerForum = room.forum && (room.forum.member === false || joinedForum) ? room.forum : null;
+
+  async function joinForum() {
+    setJoiningForum(true);
+    const ok = await live.joinForum();
+    setJoiningForum(false);
+    if (ok) setJoinedForum(true);
+  }
+
+  async function resize(n: number) {
+    const ok = await live.setCapacity(n);
+    if (ok) {
+      setSizing(false);
+      toast(`The room fits ${n} now`);
+    }
+  }
 
   async function share() {
     const said = await shareRoom(room.id, room.title);
@@ -192,7 +249,9 @@ function Room({ id }: { id: string }) {
               <span className="lv-dot" aria-hidden="true" />
               live{room.topic ? ` · ${room.topic.toLowerCase()}` : ""}
             </span>
-            <span className="lv-count">{live.people.length} in the room</span>
+            <span className="lv-count">
+              {sized ? `${live.people.length}/${live.capacity}` : live.people.length} in the room
+            </span>
             <span className="lv-grow" />
             <button type="button" className="lv-icon" aria-label="Room details" title="Room details" onClick={() => setDetails(true)}>
               <MoreIcon size={24} />
@@ -204,8 +263,40 @@ function Room({ id }: { id: string }) {
               <Face name={room.forum.name} url={room.forum.avatarUrl} color="#262626" size={22} radius={7} />
               {room.forum.name} · #{room.channel.name}
             </Link>
+          ) : room.circle ? (
+            <Link href={`/circles/${room.circle.id}`} className="lv-place" aria-label={`In the circle ${room.circle.name}. Open the circle`}>
+              <Face name={room.circle.name} url={null} color="#262626" size={22} radius={7} />
+              {room.circle.name} · circle
+            </Link>
+          ) : null}
+          {offerForum ? (
+            <button
+              type="button"
+              className={`lv-pill lv-pill--sm lv-joinforum ${joinedForum ? "lv-pill--dark" : "lv-pill--white"}`}
+              disabled={joinedForum || joiningForum}
+              onClick={() => void joinForum()}
+            >
+              {joinedForum ? "joined" : joiningForum ? "joining…" : `join ${offerForum.name.toLowerCase()}`}
+            </button>
           ) : null}
         </motion.header>
+
+        {seatBanner ? (
+          <div className="lv-seats" role="status">
+            <span className="lv-seats__text">
+              <strong>
+                {live.waiting === 1 ? `${live.lastAsker ?? "someone"} wants a seat` : `${live.waiting} people want a seat`}
+              </strong>
+              <small>the room&apos;s full at {live.capacity}</small>
+            </span>
+            <button type="button" className="lv-pill lv-pill--white lv-pill--sm" onClick={() => setSizing(true)}>
+              make room
+            </button>
+            <button type="button" className="lv-icon" aria-label="Not now" onClick={() => setSeenWaiting(live.waiting)}>
+              <CloseIcon size={18} />
+            </button>
+          </div>
+        ) : null}
 
         {live.audioBlocked ? (
           <button type="button" className="lv-hear" onClick={() => void live.startAudio()}>
@@ -324,6 +415,12 @@ function Room({ id }: { id: string }) {
           <button type="button" className="lv-row" onClick={() => (setDetails(false), void share())}>
             share room
           </button>
+          {sized ? (
+            <button type="button" className="lv-row lv-row--split" onClick={() => (setDetails(false), setSizing(true))}>
+              room size
+              <span>{live.capacity}</span>
+            </button>
+          ) : null}
           {live.role === "speaker" && me ? (
             <button type="button" className="lv-row" onClick={() => (setDetails(false), void live.setSpeaker(me.id, false))}>
               move back to listening
@@ -342,6 +439,25 @@ function Room({ id }: { id: string }) {
             </button>
           </div>
         ) : null}
+      </Sheet>
+
+      <Sheet open={sizing} onClose={() => setSizing(false)} title="room size">
+        <p className="lv-sheet__lead">
+          {live.waiting
+            ? `${live.waiting} ${live.waiting === 1 ? "person wants" : "people want"} a seat. Make the room bigger and they'll hear there's room.`
+            : `How many can listen at once. Speakers and moderators always get in.`}
+        </p>
+        <div className="lv-sizes" role="radiogroup" aria-label="Room size">
+          {LIVE_CAPACITIES.map((n) => {
+            const on = live.capacity === n;
+            return (
+              <button key={n} type="button" role="radio" aria-checked={on} className={`lv-chip ${on ? "is-on" : ""}`} onClick={() => (on ? setSizing(false) : void resize(n))}>
+                {n}
+              </button>
+            );
+          })}
+        </div>
+        <p className="lv-golive__note">{live.people.length} in the room now · fits {live.capacity}</p>
       </Sheet>
 
       <Sheet open={reporting} onClose={() => setReporting(false)} title="report room">

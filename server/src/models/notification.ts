@@ -13,6 +13,9 @@ export const NOTIFICATION_TYPES = [
   "forum_role",
   "channel_update",
   "daily",
+  "forum_join",
+  "live_started",
+  "live_seat",
   "moderation",
   "system",
 ] as const;
@@ -33,6 +36,8 @@ const notificationSchema = new Schema(
     postId: { type: Schema.Types.ObjectId, ref: "Post", default: null },
     forumId: { type: Schema.Types.ObjectId, default: null },
     channelId: { type: Schema.Types.ObjectId, default: null },
+    /** A live room it's about (a circle going live, a seat in a full room). */
+    liveId: { type: Schema.Types.ObjectId, default: null },
     /** Most recent actors first, at most 3 kept for the summary line. */
     actorIds: { type: [Schema.Types.ObjectId], default: [] },
     actorCount: { type: Number, default: 0 },

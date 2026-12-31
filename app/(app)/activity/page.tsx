@@ -13,7 +13,7 @@ import { Avatar, ago } from "../_ui/post-bits";
 import { PushPrompt } from "../_ui/push-toggle";
 import { AuthButton } from "../_ui/auth-button";
 import { OfficialBadge } from "../_ui/official-badge";
-import { BellIcon, CommentIcon, HeartIcon, SettingsIcon } from "../_ui/icons";
+import { BellIcon, CommentIcon, HeartIcon, LiveIcon, SettingsIcon, UserAddIcon } from "../_ui/icons";
 import { softSpring } from "../_ui/motion";
 import { FollowPill } from "../search/follow-pill";
 import "./activity.css";
@@ -33,6 +33,9 @@ const KIND_OF: Record<string, Kind> = {
   room_message: "comment",
   forum_role: "community",
   channel_update: "community",
+  forum_join: "community",
+  live_started: "community",
+  live_seat: "community",
   daily: "community",
   moderation: "community",
   system: "community",
@@ -53,6 +56,8 @@ const FILTERS: { label: string; kind: Kind | null }[] = [
  * the conversation, the follower's profile.
  */
 function destination(n: Notification): string | null {
+  // A circle going live, or a seat in a full room: straight into the room.
+  if (n.liveId) return `/live/${n.liveId}`;
   if (n.postId) return `/post/${n.postId}`;
   if (n.forumId && n.channelId) return `/forums/${n.forumId}?channel=${n.channelId}`;
   if (n.forumId) return `/forums/${n.forumId}`;
@@ -243,12 +248,14 @@ export default function ActivityPage() {
 }
 
 const BADGE_ICON = { comment: CommentIcon, like: HeartIcon, community: BellIcon } as const;
+/** Some community kinds get a badge of their own: someone joining your foroom, a live. */
+const TYPE_ICON: Record<string, typeof BellIcon> = { forum_join: UserAddIcon, live_started: LiveIcon, live_seat: LiveIcon };
 
 /** Who did it (with a badge for what), the line, and when. */
 function NoticeRow({ notice, onOpen }: { notice: Notification; onOpen: () => void }) {
   const kind = kindOf(notice.type);
   const to = destination(notice);
-  const Badge = BADGE_ICON[kind];
+  const Badge = TYPE_ICON[notice.type] ?? BADGE_ICON[kind];
   const actor = notice.actors[0];
   const body = (
     <>

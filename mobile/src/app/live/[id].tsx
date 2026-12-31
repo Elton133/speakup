@@ -19,7 +19,7 @@ import { PinAvatar } from "@/components/pin-ui";
 import { PinSheet } from "@/components/pin-sheet";
 import { ForumMark } from "@/components/forum-art";
 import { ReportSheet } from "@/components/report-sheet";
-import { LIVE_REACTIONS } from "@/api/live";
+import { LIVE_CAPACITIES, LIVE_REACTIONS } from "@/api/live";
 import { useLive, type FloatingReaction, type LivePerson } from "@/live/session";
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
@@ -101,6 +101,24 @@ export default function LiveRoomScreen() {
     );
   }
 
+  // Full: ask the people running it for a seat, or try again in a bit.
+  if (failed && live.full?.id === id && live.status !== "connecting") {
+    const { full } = live;
+    return (
+      <Shell insets={insets}>
+        <Message
+          title="this room is full"
+          detail={
+            full.asked
+              ? "You asked for a seat. We'll let you know as soon as there's room."
+              : `It's at ${full.capacity} people. Ask for a seat and the host gets a nudge to make the room bigger.`
+          }
+          action={full.asked ? { label: "try again", onPress: retry } : { label: "ask for a seat", onPress: () => void live.askForSeat() }}
+        />
+      </Shell>
+    );
+  }
+
   if (failed && live.status !== "connecting") {
     return (
       <Shell insets={insets}>
@@ -170,6 +188,29 @@ export default function LiveRoomScreen() {
     }
   }
 
+  // The host and moderators can make the room bigger (or smaller), except a circle's, which fits everyone.
+  const canResize = runs && !room.circle;
+  function resize() {
+    const current = room.capacity ?? 50;
+    const sizes = LIVE_CAPACITIES.filter((n) => n !== current);
+    const labels = [...sizes.map((n) => `${n} people${n > current ? "" : " (no new seats)"}`), "Cancel"];
+    const pick = (i: number) => {
+      const n = sizes[i];
+      if (n) void live.setCapacity(n);
+    };
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { title: `Room size: ${current}`, message: "Raising it lets in everyone who asked for a seat.", options: labels, cancelButtonIndex: sizes.length, userInterfaceStyle: "dark" },
+        pick,
+      );
+    } else {
+      Alert.alert(`Room size: ${current}`, "Raising it lets in everyone who asked for a seat.", [
+        ...sizes.map((n, i) => ({ text: labels[i]!, onPress: () => pick(i) })),
+        { text: "Cancel", style: "cancel" as const },
+      ]);
+    }
+  }
+
   function endRoom() {
     Alert.alert("End the room?", "Everyone will be disconnected.", [
       { text: "Cancel", style: "cancel" },
@@ -208,7 +249,9 @@ export default function LiveRoomScreen() {
                 live{room.topic ? ` · ${room.topic.toLowerCase()}` : ""}
               </Text>
             </View>
-            <Text style={styles.count}>{live.people.length} in the room</Text>
+            <Text style={styles.count}>
+              {canResize ? `${live.people.length}/${room.capacity ?? 50}` : live.people.length} in the room
+            </Text>
             <View style={{ flex: 1 }} />
             <Pressable accessibilityRole="button" accessibilityLabel="Room details" hitSlop={10} onPress={() => setDetails(true)}>
               <Icon icon={MoreHorizontalIcon} size={24} color={pin.text} strokeWidth={2} />
@@ -225,10 +268,41 @@ export default function LiveRoomScreen() {
               style={styles.placeRow}
             >
               <ForumMark name={room.forum.name} avatarUrl={room.forum.avatarUrl} coverUrl={room.forum.coverUrl} size={22} />
-              <Text numberOfLines={1} style={styles.placeText}>
+              <Text numberOfLines={1} style={[styles.placeText, { flexShrink: 1 }]}>
                 {room.forum.name} · #{room.channel.name}
               </Text>
             </Pressable>
+          ) : null}
+          {/* Listening without being in the foroom: one tap to join it. */}
+          {room.forum && room.forum.member === false ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Join ${room.forum.name}`}
+              onPress={() => void live.joinForum()}
+              style={({ pressed }) => [styles.joinForum, pressed && { opacity: 0.85 }]}
+            >
+              <Text numberOfLines={1} style={styles.joinForumText}>
+                + join {room.forum.name}
+              </Text>
+            </Pressable>
+          ) : null}
+          {room.circle ? (
+            <Text numberOfLines={1} style={[styles.placeText, { marginTop: 8 }]}>
+              🔒 just for {room.circle.name}
+            </Text>
+          ) : null}
+          {canResize && live.seats.waiting > 0 ? (
+            <Animated.View entering={reduced ? undefined : FadeInDown.duration(220)} style={styles.seats}>
+              <Text style={styles.seatsText}>
+                {live.seats.waiting === 1 && live.seats.latest
+                  ? `${live.seats.latest.split(" ")[0]} wants a seat`
+                  : `${live.seats.waiting} people want a seat`}
+                {` · full at ${room.capacity ?? 50}`}
+              </Text>
+              <Pressable accessibilityRole="button" onPress={resize} style={({ pressed }) => [styles.invite, pressed && { opacity: 0.85 }]}>
+                <Text style={styles.inviteText}>make room</Text>
+              </Pressable>
+            </Animated.View>
           ) : null}
         </Animated.View>
 
@@ -366,6 +440,11 @@ export default function LiveRoomScreen() {
             {live.role === "speaker" && me ? <Row label="move back to listening" onPress={() => (setDetails(false), void live.setSpeaker(me.id, false))} /> : null}
             {!isHost ? <Row label="report room" onPress={() => (setDetails(false), setTimeout(() => setReporting(true), 300))} /> : null}
           </View>
+          {canResize ? (
+            <View style={styles.group}>
+              <Row label={`room size · ${room.capacity ?? 50}`} onPress={() => (setDetails(false), setTimeout(resize, 300))} />
+            </View>
+          ) : null}
           {runs ? (
             <View style={styles.group}>
               <Row label="end room for everyone" danger onPress={() => (setDetails(false), endRoom())} />
@@ -504,6 +583,10 @@ const styles = StyleSheet.create({
   count: { color: pin.muted, fontSize: 13, fontWeight: "600" },
   placeRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, alignSelf: "flex-start" },
   placeText: { color: "#D4D4D4", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
+  joinForum: { alignSelf: "flex-start", marginTop: 10, height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: "#FFFFFF", maxWidth: "100%" },
+  joinForumText: { color: "#000000", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
+  seats: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14, padding: 12, paddingLeft: 16, borderRadius: 20, backgroundColor: SURFACE, borderWidth: 1, borderColor: ORANGE },
+  seatsText: { flex: 1, color: pin.text, fontSize: 15, lineHeight: 20, fontWeight: "600" },
   title: { color: pin.text, fontFamily: "TitanOne", fontSize: 28, lineHeight: 36, paddingTop: 2, marginTop: 6 },
   section: { color: pin.muted, fontFamily: "TitanOne", fontSize: 15, lineHeight: 19, marginTop: 28, marginBottom: 12 },
   grid: { flexDirection: "row", flexWrap: "wrap" },
