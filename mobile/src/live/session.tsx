@@ -4,10 +4,14 @@ import * as Haptics from "expo-haptics";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Linking, NativeModules, Platform } from "react-native";
 import type { Participant, Room as LKRoom } from "livekit-client";
-import { liveApi, liveKeys, type LiveChat, type LiveJoin, type LiveReaction, type LiveRole, type LiveRoom } from "@/api/live";
+import { liveApi, liveKeys, type LiveChat, type LiveJoin, type LiveReaction, type LiveRole, type LiveRoom, type LiveStart } from "@/api/live";
+import { api } from "@/lib/api-client";
 import { errorText, useToast } from "@/components/toast";
 import { useAuth } from "@/auth/auth-context";
 import { ApiError } from "@/lib/api-client";
+
+/** A room you tried to join that was full. `asked`: you've asked for a seat. */
+export type FullRoom = { id: string; capacity: number; asked: boolean };
 
 /**
  * The one live room you're in, kept above every screen so the audio carries
@@ -56,7 +60,15 @@ type LiveValue = {
   micOn: boolean;
   endReason: EndReason | null;
   join: (id: string) => Promise<boolean>;
-  start: (input: { title: string; topic?: string | null; forumId?: string; channelId?: string }) => Promise<string | null>;
+  start: (input: LiveStart) => Promise<string | null>;
+  /** Set when the last join found the room full. */
+  full: FullRoom | null;
+  askForSeat: () => Promise<void>;
+  /** For the people running it: who's waiting for a seat, and the latest name. */
+  seats: { waiting: number; latest: string | null };
+  setCapacity: (capacity: number) => Promise<void>;
+  /** Join the foroom this live is in (listeners who aren't members yet). */
+  joinForum: () => Promise<void>;
   /** You can run the room: its host, or a moderator of its foroom. */
   manages: boolean;
   leave: () => Promise<void>;
@@ -136,6 +148,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
   const [chat, setChat] = useState<LiveChat[]>([]);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const reactionSeq = useRef(0);
+  const [full, setFull] = useState<FullRoom | null>(null);
+  const [seats, setSeats] = useState<{ waiting: number; latest: string | null }>({ waiting: 0, latest: null });
 
   /** Shows a reaction for a few seconds, then lets it go. */
   const float = useCallback((emoji: string, userId: string) => {
@@ -202,6 +216,14 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           if (topic === "chat") setChat((list) => (list.some((m) => m.id === data.id) ? list : [...list.slice(-199), data as LiveChat]));
           else if (topic === "chat_removed") setChat((list) => list.filter((m) => m.id !== data.id));
           else if (topic === "react" && data.userId !== lkRoom.localParticipant.identity) float(String(data.emoji), String(data.userId));
+          // Only the host and moderators get these: someone found the room full.
+          else if (topic === "seat") {
+            setSeats({ waiting: Number(data.waiting) || 1, latest: typeof data.name === "string" ? data.name : null });
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+          } else if (topic === "capacity") {
+            setCard((c) => (c ? { ...c, capacity: Number(data.capacity) || c.capacity, waiting: Number(data.waiting) || 0 } : c));
+            setSeats((s) => ({ waiting: Number(data.waiting) || 0, latest: Number(data.waiting) ? s.latest : null }));
+          }
         } catch {
           // Not one of ours.
         }
@@ -220,6 +242,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       setCard(room);
       setEndReason(null);
       setChat([]);
+      setFull(null);
+      setSeats({ waiting: room.waiting ?? 0, latest: null });
       // Never wait forever: an unreachable live server (a wrong URL, a
       // blocked network) fails after 20 seconds with a clear message.
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -269,6 +293,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         setStatus("idle");
         await disconnect();
+        // Full: the screen offers to ask for a seat instead of an error.
+        if (e instanceof ApiError && e.code === "live_full") {
+          const d = (e.details ?? {}) as { capacity?: number; asked?: boolean };
+          setFull({ id, capacity: d.capacity ?? 0, asked: Boolean(d.asked) });
+          return false;
+        }
         toast({ title: "Couldn't join the room", detail: errorText(e), tone: "error" });
         return false;
       }
@@ -276,8 +306,48 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     [card?.id, connect, disconnect, status, supported, toast],
   );
 
+  const askForSeat = useCallback(async () => {
+    if (!full) return;
+    try {
+      await liveApi.seat(full.id);
+      setFull({ ...full, asked: true });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+    } catch (e) {
+      toast({ title: "Couldn't ask for a seat", detail: errorText(e), tone: "error" });
+    }
+  }, [full, toast]);
+
+  const setCapacity = useCallback(
+    async (capacity: number) => {
+      if (!card) return;
+      try {
+        await liveApi.capacity(card.id, capacity);
+        const raised = capacity > (card.capacity ?? 0);
+        setCard((c) => (c ? { ...c, capacity, waiting: raised ? 0 : c.waiting } : c));
+        if (raised) setSeats({ waiting: 0, latest: null });
+        Haptics.selectionAsync().catch(() => undefined);
+      } catch (e) {
+        toast({ title: "Couldn't change the room size", detail: errorText(e), tone: "error" });
+      }
+    },
+    [card, toast],
+  );
+
+  const joinForum = useCallback(async () => {
+    const forum = card?.forum;
+    if (!forum) return;
+    try {
+      await api(`/forums/${forum.id}/membership`, { method: "POST" });
+      setCard((c) => (c?.forum ? { ...c, forum: { ...c.forum, member: true } } : c));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      void client.invalidateQueries({ queryKey: ["forums"] });
+    } catch (e) {
+      toast({ title: "Couldn't join the foroom", detail: errorText(e), tone: "error" });
+    }
+  }, [card?.forum, client, toast]);
+
   const start = useCallback(
-    async (input: { title: string; topic?: string | null; forumId?: string; channelId?: string }) => {
+    async (input: LiveStart) => {
       if (!supported) return null;
       await disconnect();
       setStatus("connecting");
@@ -394,6 +464,11 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       endReason,
       join,
       start,
+      full,
+      askForSeat,
+      seats,
+      setCapacity,
+      joinForum,
       leave,
       end,
       toggleMic,
@@ -407,9 +482,11 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         setEndReason(null);
         setChat([]);
         setReactions([]);
+        setFull(null);
+        setSeats({ waiting: 0, latest: null });
       },
     };
-  }, [card, chat, end, endReason, guarded, join, leave, people, react, reactions, say, start, status, supported, toggleMic]);
+  }, [askForSeat, card, chat, end, endReason, full, guarded, join, joinForum, leave, people, react, reactions, say, seats, setCapacity, start, status, supported, toggleMic]);
 
   // Signing out (or switching accounts) leaves the room.
   const signedIn = Boolean(user);

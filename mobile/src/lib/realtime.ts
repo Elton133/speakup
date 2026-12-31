@@ -159,7 +159,14 @@ export function useLiveChat(kind: "dm" | "circle", id: string | undefined, key: 
     s.on(events.deleted, onDeleted);
     s.on(events.reaction, refresh);
     s.on("typing", onTyping);
+    // The circle itself changed (name, privacy, people, roles): refetch it and the list.
+    const onCircle = ({ id: circleId }: { id: string }) => {
+      void client.invalidateQueries({ queryKey: ["circles", "detail", circleId] });
+      void client.invalidateQueries({ queryKey: ["circles"], exact: true });
+    };
+    if (kind === "circle") s.on("circle_updated", onCircle);
     return () => {
+      s.off("circle_updated", onCircle);
       s.emit("leave", { room });
       s.off("connect", join);
       s.off(events.message, onMessage);

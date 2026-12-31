@@ -75,7 +75,36 @@ export function RoomLive({ forumId, forumName, channelId, roomName, member }: { 
   );
 }
 
+/**
+ * A circle's private live: the one that's on (members see it and get in), or
+ * a way for an adult member to start one just for the circle.
+ */
+export function CircleLive({ circleId, circleName }: { circleId: string; circleName: string }) {
+  const { user } = useAuth();
+  const lives = useLiveRooms(undefined, circleId);
+  const [starting, setStarting] = useState(false);
+  const adult = user?.ageGroup === "adults" || user?.ageGroup === "young_adults";
+  const here = lives.data?.[0];
+  if (here) return <View style={styles.circleWrap}><LiveNowCard room={here} /></View>;
+  if (!adult) return null;
+  return (
+    <View style={styles.circleWrap}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Go live just for ${circleName}`}
+        onPress={() => setStarting(true)}
+        style={({ pressed }) => [styles.start, pressed && { opacity: 0.85 }]}
+      >
+        <Icon icon={Radio01Icon} size={20} color={ORANGE} strokeWidth={1.9} />
+        <Text style={styles.startText}>go live with the circle</Text>
+      </Pressable>
+      <GoLiveSheet visible={starting} onClose={() => setStarting(false)} place={{ circleId, circleName }} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  circleWrap: { alignSelf: "stretch", marginHorizontal: 24, marginBottom: 16 },
   wrap: { paddingHorizontal: 16, paddingBottom: 18 },
   card: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 24, borderCurve: "continuous", backgroundColor: "#160A03", borderWidth: 1, borderColor: "rgba(236,88,0,0.55)" },
   tagRow: { flexDirection: "row", alignItems: "center", gap: 6 },

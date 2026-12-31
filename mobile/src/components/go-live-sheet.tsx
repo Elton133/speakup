@@ -6,27 +6,36 @@ import { AppText as Text } from "@/components/app-text";
 import { PinSheet } from "@/components/pin-sheet";
 import { TOPICS } from "@/data/topics";
 import { useLive } from "@/live/session";
-import type { LivePlace } from "@/api/live";
+import { LIVE_CAPACITIES, type LivePlace } from "@/api/live";
 import { field } from "@/theme/field";
 import { pin } from "@/theme/pin";
 
 const ORANGE = "#EC5800";
 
 /**
- * Go live: a title, an optional topic, and you're on stage. You land in the
- * room as its host, muted until you tap the mic.
+ * Go live: a title, an optional topic, how many people fit, and you're on
+ * stage. You land in the room as its host, muted until you tap the mic. A
+ * circle's live is private to the circle and always fits all of it.
  */
 export function GoLiveSheet({ visible, onClose, place }: { visible: boolean; onClose: () => void; place?: LivePlace }) {
   const live = useLive();
   const [title, setTitle] = useState("");
   const [topic, setTopic] = useState<string | null>(null);
+  const [capacity, setCapacity] = useState<number>(50);
   const [busy, setBusy] = useState(false);
+  const inCircle = place && "circleId" in place ? place : null;
+  const inForum = place && "forumId" in place ? place : null;
   const ready = title.trim().length >= 3 && !busy;
 
   async function go() {
     if (!ready) return;
     setBusy(true);
-    const id = await live.start({ title: title.trim(), topic, ...(place ? { forumId: place.forumId, channelId: place.channelId } : {}) });
+    const id = await live.start({
+      title: title.trim(),
+      topic,
+      ...(inForum ? { forumId: inForum.forumId, channelId: inForum.channelId } : {}),
+      ...(inCircle ? { circleId: inCircle.circleId } : { capacity }),
+    });
     setBusy(false);
     if (!id) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
@@ -41,9 +50,13 @@ export function GoLiveSheet({ visible, onClose, place }: { visible: boolean; onC
       {live.supported ? (
         <View style={styles.body}>
           <Text style={styles.lead}>
-            {place ? (
+            {inCircle ? (
               <>
-                Go live in <Text style={styles.place}>#{place.roomName}</Text> · {place.forumName}. Members can listen in, and you invite them up to talk.
+                Go live just for <Text style={styles.place}>{inCircle.circleName}</Text>. Only the circle can see it and listen in, and everyone in it hears you&apos;re on.
+              </>
+            ) : inForum ? (
+              <>
+                Go live in <Text style={styles.place}>#{inForum.roomName}</Text> · {inForum.forumName}. Anyone can listen in, and you invite them up to talk.
               </>
             ) : (
               "Start a live audio room. People can listen in, and you invite them up to talk."
@@ -81,6 +94,32 @@ export function GoLiveSheet({ visible, onClose, place }: { visible: boolean; onC
               );
             })}
           </ScrollView>
+          {inCircle ? null : (
+            <View style={{ gap: 8 }}>
+              <Text style={styles.label}>how many can join</Text>
+              <View accessibilityRole="radiogroup" style={styles.sizes}>
+                {LIVE_CAPACITIES.map((n) => {
+                  const on = capacity === n;
+                  return (
+                    <Pressable
+                      key={n}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${n} people`}
+                      accessibilityState={{ checked: on }}
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => undefined);
+                        setCapacity(n);
+                      }}
+                      style={[styles.chip, styles.size, on && styles.chipOn]}
+                    >
+                      <Text style={[styles.chipText, on && { color: "#000000" }]}>{n}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.hint}>when it fills up, people can ask for a seat and you can make the room bigger.</Text>
+            </View>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled: !ready, busy }}
@@ -113,6 +152,10 @@ const styles = StyleSheet.create({
   place: { color: pin.text, fontFamily: "TitanOne" },
   input: { ...field },
   topics: { gap: 8 },
+  label: { color: pin.text, fontFamily: "TitanOne", fontSize: 15, lineHeight: 19 },
+  sizes: { flexDirection: "row", gap: 8 },
+  size: { flex: 1, paddingHorizontal: 0, alignItems: "center" },
+  hint: { color: pin.muted, fontSize: 13, lineHeight: 18 },
   chip: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
   chipOn: { backgroundColor: "#FFFFFF", borderColor: "#FFFFFF" },
   chipText: { color: pin.text, fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },

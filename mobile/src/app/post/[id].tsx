@@ -21,6 +21,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, {
   FadeIn,
   FadeInUp,
+  FadeOut,
   ZoomIn,
   useAnimatedStyle,
   useReducedMotion,
@@ -30,6 +31,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { AppText as Text } from "@/components/app-text";
 import { CommentsSheet } from "@/components/comments-sheet";
 import { GlassSurface } from "@/components/glass-surface";
@@ -494,12 +496,29 @@ function LyricHero({ post, width }: { post: ApiPost; width: number }) {
 }
 
 /** Edge to edge, rounded at the bottom like the reference. */
-/** The post's photos and videos; a tap opens them full screen. */
-function HeroMedia({ media, width }: { media: ApiMedia[]; width: number }) {
+/**
+ * The post's photos and videos; a tap opens them full screen, a double tap
+ * likes the post. The single tap waits a moment so the two can be told apart.
+ */
+function HeroMedia({ media, width, onDoubleTap }: { media: ApiMedia[]; width: number; onDoubleTap?: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
+  const lastTap = useRef<{ at: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  useEffect(() => () => {
+    if (lastTap.current) clearTimeout(lastTap.current.timer);
+  }, []);
+  function tap(index: number) {
+    const prev = lastTap.current;
+    if (prev && Date.now() - prev.at < 320) {
+      clearTimeout(prev.timer);
+      lastTap.current = null;
+      onDoubleTap?.();
+      return;
+    }
+    lastTap.current = { at: Date.now(), timer: setTimeout(() => setOpen(index), onDoubleTap ? 280 : 0) };
+  }
   return (
     <>
-      <MediaPager media={media} width={width} radius={28} onOpen={setOpen} />
+      <MediaPager media={media} width={width} radius={28} onOpen={tap} />
       <MediaViewer
         items={media.map((m) => ({ kind: m.kind === "video" ? "video" : "photo", url: m.url, posterUrl: m.posterUrl, alt: m.alt }))}
         index={open}
@@ -509,14 +528,32 @@ function HeroMedia({ media, width }: { media: ApiMedia[]; width: number }) {
   );
 }
 
-function Hero({ post, width }: { post: ApiPost; width: number }) {
+/** Double tap anywhere on a post's hero likes it (photos handle their own taps). */
+function Hero({ post, width, onDoubleTap }: { post: ApiPost; width: number; onDoubleTap?: () => void }) {
+  const media = visualMedia(post);
+  if (!hasShowcase(post) && media.length) return <HeroMedia media={media} width={width} onDoubleTap={onDoubleTap} />;
+  const doubleTap = Gesture.Tap()
+    .numberOfTaps(2)
+    .maxDelay(320)
+    .runOnJS(true)
+    .onEnd((_e, success) => {
+      if (success) onDoubleTap?.();
+    });
+  return (
+    <GestureDetector gesture={doubleTap}>
+      <View collapsable={false}>
+        <HeroBody post={post} width={width} />
+      </View>
+    </GestureDetector>
+  );
+}
+
+function HeroBody({ post, width }: { post: ApiPost; width: number }) {
   if (hasShowcase(post)) {
     if (post.format === "track") return <TrackPlayer post={post} width={width} />;
     if (post.format === "premiere") return <PremiereHero post={post} width={width} />;
     if (post.format === "lyric") return <LyricHero post={post} width={width} />;
   }
-  const media = visualMedia(post);
-  if (media.length) return <HeroMedia media={media} width={width} />;
   const slides = slidesOf(post);
   if (slides.length === 1) return <HeroSlide post={post} text={post.body} width={width} first />;
   // A series of cards swipes here too, at full width.
@@ -571,6 +608,13 @@ export default function PostScreen() {
   const [actionsFor, setActionsFor] = useState<string | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [reacting, setReacting] = useState(false);
+  // The big heart that pops over the post after a double tap.
+  const [burst, setBurst] = useState(0);
+  useEffect(() => {
+    if (!burst) return;
+    const t = setTimeout(() => setBurst(0), 750);
+    return () => clearTimeout(t);
+  }, [burst]);
 
   const hidden = useHiddenPosts();
   const p = post.data;
@@ -620,9 +664,29 @@ export default function PostScreen() {
         {/* Where the feed card's zoom lands (iOS 18+). */}
         <Link.AppleZoomTarget>
           <View collapsable={false}>
-            <Hero post={p} width={width} />
+            <Hero
+              post={p}
+              width={width}
+              onDoubleTap={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+                setBurst(Date.now());
+                // Double tap only ever likes; the heart button unlikes.
+                if (!liked && p.viewer) like.mutate({ post: p, on: true });
+              }}
+            />
           </View>
         </Link.AppleZoomTarget>
+        {burst ? (
+          <Animated.View
+            key={burst}
+            pointerEvents="none"
+            entering={reduced ? FadeIn.duration(120) : ZoomIn.springify().damping(12)}
+            exiting={FadeOut.duration(220)}
+            style={styles.burst}
+          >
+            <LikeHeart liked size={110} />
+          </Animated.View>
+        ) : null}
         <View style={[styles.overlay, { top: insets.top + 12 }]}>
           <GlassButton icon={ArrowLeft01Icon} label="Go back" onPress={() => goBack()} />
           <GlassButton
@@ -823,6 +887,15 @@ const styles = StyleSheet.create({
   tileKind: { fontSize: 13, fontWeight: "600", opacity: 0.8 },
   tileVerse: { fontFamily: SERIF, fontStyle: "italic", fontSize: 16, opacity: 0.9 },
   tileBody: { fontSize: 28, lineHeight: 33, fontWeight: "700", letterSpacing: -0.6 },
+  burst: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   overlay: {
     position: "absolute",
     left: 8,

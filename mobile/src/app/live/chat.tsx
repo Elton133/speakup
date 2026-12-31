@@ -1,7 +1,8 @@
 import { SentIcon } from "@hugeicons/core-free-icons";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { ActionSheetIOS, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import Animated, { useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
@@ -24,6 +25,12 @@ export default function LiveChatScreen() {
   const [sending, setSending] = useState(false);
   const [reportId, setReportId] = useState<string | null>(null);
   const scroll = useRef<ScrollView>(null);
+  // KeyboardAvoidingView measures the sheet before iOS expands it for the
+  // keyboard, so it leaves the field half hidden. The keyboard's live height
+  // (the sheet's bottom is the screen's bottom) lifts it exactly.
+  const keyboard = useAnimatedKeyboard();
+  const bottomInset = insets.bottom;
+  const lift = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, keyboard.height.value - bottomInset) }));
 
   async function send() {
     const body = draft.trim();
@@ -55,13 +62,14 @@ export default function LiveChatScreen() {
     // One wrapping view: a native sheet with a scroll view expects at most two
     // children, and with more it lays the list out wrong (an empty sheet).
     <View collapsable={false} style={styles.screen}>
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+    <Animated.View style={[{ flex: 1 }, lift]}>
       <ScrollView
         ref={scroll}
         // A sheet: iOS would otherwise inset the list as if it ran under a bar.
         contentInsetAdjustmentBehavior="never"
         style={{ flex: 1 }}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+        onLayout={() => scroll.current?.scrollToEnd({ animated: false })}
         contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: 8, gap: 14 }}
         keyboardShouldPersistTaps="handled"
       >
@@ -117,7 +125,7 @@ export default function LiveChatScreen() {
           <Icon icon={SentIcon} size={20} color={draft.trim() ? "#000000" : pin.muted} strokeWidth={1.9} />
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </Animated.View>
       <ReportSheet post={null} target={reportId ? { type: "live_message", id: reportId, noun: "message" } : null} visible={Boolean(reportId)} onClose={() => setReportId(null)} />
       {!open ? (
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.closed}>

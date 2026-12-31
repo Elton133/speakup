@@ -32,6 +32,9 @@ export type NotificationType =
   | "forum_role"
   | "channel_update"
   | "daily"
+  | "forum_join"
+  | "live_started"
+  | "live_seat"
   | "moderation"
   | "system";
 
@@ -45,6 +48,8 @@ export type ApiNotification = {
   postId: string | null;
   forumId: string | null;
   channelId: string | null;
+  /** A live room it's about (a circle going live, a seat in a full room). */
+  liveId?: string | null;
   read: boolean;
   createdAt: string;
 };
