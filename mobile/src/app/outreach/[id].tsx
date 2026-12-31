@@ -8,6 +8,7 @@ import { AppTextInput } from "@/components/app-text-input";
 import { PinHeader } from "@/components/pin-ui";
 import { errorText, useToast } from "@/components/toast";
 import { pin } from "@/theme/pin";
+import { buttonLabel as BUTTON_LABEL } from "@/theme/type";
 
 const ORANGE = "#EC5800";
 
@@ -222,9 +223,9 @@ const styles = StyleSheet.create({
     height: 52,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 16,
+    borderRadius: 999,
     borderCurve: "continuous",
   },
   outlined: { borderWidth: 1.5, borderColor: pin.hairline },
-  buttonLabel: { color: pin.text, fontSize: 17, fontWeight: "600" },
+  buttonLabel: { ...BUTTON_LABEL, color: pin.text },
 });

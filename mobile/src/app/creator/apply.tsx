@@ -33,6 +33,7 @@ import { CRAFTS, CRAFT_LABEL, useApplyAsCreator, type Craft, type CreatorLink, t
 import { goBack } from "@/lib/navigation";
 import { field } from "@/theme/field";
 import { pin } from "@/theme/pin";
+import { buttonLabel } from "@/theme/type";
 
 const ORANGE = "#EC5800";
 const TAGLINE_MAX = 80;
@@ -517,7 +518,7 @@ const styles = StyleSheet.create({
   primary: { height: 54, alignItems: "center", justifyContent: "center", borderRadius: 27, overflow: "hidden", backgroundColor: ORANGE },
   primaryOff: { backgroundColor: "#1A1A1A" },
   secondary: { height: 54, alignItems: "center", justifyContent: "center", borderRadius: 27, backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
-  primaryText: { color: "#FFFFFF", fontSize: 18, fontFamily: "TitanOne", lineHeight: 23 },
+  primaryText: buttonLabel,
 
   done: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24, gap: 18 },
   doneMark: { width: 120, height: 120, borderRadius: 60, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },

@@ -5,6 +5,7 @@ import { useNotificationPrefs, useUpdateNotificationPrefs, type NotificationPref
 import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { errorText, useToast } from "@/components/toast";
 import { registerForPushNotificationsAsync } from "@/services/notifications";
+import { setInAppSounds, useInAppSounds } from "@/services/in-app-sounds";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { PinHeader, SectionTitle } from "@/components/pin-ui";
@@ -26,6 +27,7 @@ export default function NotificationSettingsScreen() {
   const prefs = useNotificationPrefs();
   const update = useUpdateNotificationPrefs();
   const toast = useToast();
+  const sounds = useInAppSounds();
   // Whether this iPhone lets Forooms show notifications at all, separate from
   // the account's choices below. Checked each time the screen comes back,
   // since people flip it in iOS Settings.
@@ -84,6 +86,22 @@ export default function NotificationSettingsScreen() {
           </View>
         ) : null}
 
+        <SectionTitle>While you&apos;re in the app</SectionTitle>
+        <View style={styles.row}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.title}>In-app sounds</Text>
+            <Text style={styles.detail}>A soft chime for new messages, lives and replies</Text>
+          </View>
+          <Switch
+            accessibilityLabel="In-app sounds"
+            value={sounds}
+            onValueChange={setInAppSounds}
+            trackColor={{ false: pin.fill, true: ORANGE }}
+            thumbColor="#FFFFFF"
+            ios_backgroundColor={pin.fill}
+          />
+        </View>
+
         <SectionTitle>Push notifications</SectionTitle>
         {options.map((option) => (
           <View key={option.key} style={styles.row}>
@@ -141,6 +159,6 @@ const styles = StyleSheet.create({
     borderColor: "rgba(236,88,0,0.4)",
   },
   deviceButton: { height: 38, paddingHorizontal: 16, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
-  deviceButtonLabel: { color: "#FFFFFF", fontSize: 15, fontWeight: "700", lineHeight: 18 },
+  deviceButtonLabel: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   footnote: { color: pin.muted, fontSize: 13, lineHeight: 18, paddingHorizontal: 16, paddingTop: 24 },
 });

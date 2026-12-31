@@ -300,8 +300,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 16,
+    borderRadius: 999,
     borderCurve: "continuous",
   },
-  followLabel: { color: pin.text, fontSize: 15, fontWeight: "600" },
+  followLabel: { color: pin.text, fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
 });

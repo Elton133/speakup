@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   gold: { flexDirection: "row", alignItems: "center", gap: 14, padding: 18, borderRadius: 24, borderCurve: "continuous", overflow: "hidden" },
   wave: { fontSize: 34 },
   goldTitle: { color: "#1A1205", fontSize: 17, fontWeight: "800" },
-  goldText: { color: "#3A2A08", fontSize: 14, fontWeight: "600" },
+  goldText: { color: "#3A2A08", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   progress: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
   pip: { width: 22, height: 6, borderRadius: 3, backgroundColor: "rgba(26,18,5,0.18)" },
   pipOn: { backgroundColor: "#1A1205" },

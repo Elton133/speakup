@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { pin } from "@/theme/pin";
+import { rowDetail, rowTitle } from "@/theme/type";
 
 const FILL = "#141414";
 
@@ -54,7 +55,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    minHeight: 69,
+    minHeight: 62,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 20,
@@ -64,6 +65,6 @@ const styles = StyleSheet.create({
   },
   rowOn: { backgroundColor: FILL, borderColor: "#333333" },
   tile: { width: 34, height: 34, borderRadius: 9, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: FILL },
-  title: { color: pin.text, fontSize: 20, fontWeight: "500" },
-  detail: { color: pin.muted, fontSize: 17, marginTop: 1 },
+  title: rowTitle,
+  detail: { ...rowDetail, marginTop: 1 },
 });

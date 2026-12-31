@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: ORANGE,
   },
-  primaryLabel: { color: "#FFFFFF", fontSize: 17, fontWeight: "600" },
+  primaryLabel: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 16, lineHeight: 21 },
   secondary: {
     height: 54,
     borderRadius: 27,
@@ -275,6 +275,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: pin.fill,
   },
-  secondaryLabel: { color: pin.text, fontSize: 17, fontWeight: "600" },
+  secondaryLabel: { color: pin.text, fontFamily: "TitanOne", fontSize: 16, lineHeight: 21 },
   footnote: { color: pin.muted, fontSize: 13, textAlign: "center" },
 });

@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   preview: { color: pin.text, fontSize: 14 },
   time: { color: pin.muted, fontSize: 12 },
   followBack: { flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: "#EC5800" },
-  followBackText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700", lineHeight: 18 },
+  followBackText: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingTop: 140 },
   emptyText: { color: pin.muted, fontSize: 17, fontWeight: "600" },
 });

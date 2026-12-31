@@ -6,6 +6,7 @@ import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { PinHeader } from "@/components/pin-ui";
 import { pin } from "@/theme/pin";
+import { buttonLabel as BUTTON_LABEL } from "@/theme/type";
 
 const ORANGE = "#EC5800";
 
@@ -125,10 +126,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    borderRadius: 16,
+    borderRadius: 999,
     borderCurve: "continuous",
   },
   primary: { backgroundColor: ORANGE },
   outlined: { borderWidth: 1.5, borderColor: pin.hairline },
-  buttonLabel: { color: pin.text, fontSize: 16, fontWeight: "600" },
+  buttonLabel: { ...BUTTON_LABEL, color: pin.text },
 });

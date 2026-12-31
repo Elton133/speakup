@@ -405,5 +405,5 @@ const styles = StyleSheet.create({
   followName: { flex: 1, color: pin.text, fontSize: 16, fontWeight: "800" },
   followButton: { flexDirection: "row", alignItems: "center", gap: 6, height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: ORANGE },
   friends: { backgroundColor: "#1A1A1A" },
-  followButtonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700", lineHeight: 19 },
+  followButtonText: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
 });

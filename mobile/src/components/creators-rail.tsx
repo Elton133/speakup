@@ -465,12 +465,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    borderRadius: 14,
+    borderRadius: 999,
     borderCurve: "continuous",
   },
-  followBase: { borderRadius: 14, borderCurve: "continuous", backgroundColor: pin.fill },
-  followOrange: { borderRadius: 14, borderCurve: "continuous", backgroundColor: ORANGE },
-  followLabel: { color: pin.text, fontSize: 15, fontWeight: "600" },
+  followBase: { borderRadius: 999, borderCurve: "continuous", backgroundColor: pin.fill },
+  followOrange: { borderRadius: 999, borderCurve: "continuous", backgroundColor: ORANGE },
+  followLabel: { color: pin.text, fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   burst: {
     position: "absolute",
     left: 0,
@@ -583,5 +583,5 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: "#FFFFFF",
   },
-  spotCtaText: { color: "#111111", fontSize: 15, fontWeight: "600" },
+  spotCtaText: { color: "#111111", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
 });

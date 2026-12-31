@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
 
   follow: { height: 34, paddingHorizontal: 16, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   following: { backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
-  followText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700", lineHeight: 18 },
+  followText: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
 
   peopleRail: { gap: 10, paddingHorizontal: 16 },
   personCard: { width: 132, alignItems: "center", gap: 4, padding: 14, borderRadius: 22, borderCurve: "continuous", backgroundColor: "#121212" },

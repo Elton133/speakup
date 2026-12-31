@@ -10,6 +10,7 @@ import { SheetStack, SheetStep, useSheetSteps, useStepSheetRatio } from "@/compo
 import { errorText, useToast } from "@/components/toast";
 import { useCreateCircle } from "@/api/social";
 import { pin } from "@/theme/pin";
+import { BUTTON_HEIGHT, buttonLabel } from "@/theme/type";
 import { field } from "@/theme/field";
 
 const ORANGE = "#EC5800";
@@ -139,6 +140,6 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 23, paddingTop: 12, gap: 14 },
   choices: { paddingHorizontal: 23, paddingTop: 12, gap: 5 },
   input: { ...field },
-  go: { height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", marginTop: 4 },
-  goText: { color: "#FFFFFF", fontSize: 18, fontFamily: "TitanOne", lineHeight: 23 },
+  go: { height: BUTTON_HEIGHT, borderRadius: 24, alignItems: "center", justifyContent: "center", marginTop: 4 },
+  goText: buttonLabel,
 });

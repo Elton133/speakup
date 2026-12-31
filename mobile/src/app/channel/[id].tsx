@@ -759,11 +759,11 @@ const styles = StyleSheet.create({
     height: 44,
     paddingHorizontal: 18,
     justifyContent: "center",
-    borderRadius: 14,
+    borderRadius: 999,
     borderCurve: "continuous",
     backgroundColor: pin.fill,
   },
-  secondaryText: { color: pin.text, fontSize: 15, fontWeight: "600" },
+  secondaryText: { color: pin.text, fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   team: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12 },
   stacked: { borderRadius: 14, borderWidth: 2, borderColor: pin.bg },
   section: {

@@ -129,13 +129,13 @@ export function EmptyState({
           style={{
             minHeight: 48,
             justifyContent: "center",
-            paddingHorizontal: 22,
-            borderRadius: 16,
+            paddingHorizontal: 24,
+            borderRadius: 24,
             borderCurve: "continuous",
             backgroundColor: "#EC5800",
           }}
         >
-          <Text style={{ color: "#FFFFFF", fontSize: 16, fontWeight: "600" }}>{actionLabel}</Text>
+          <Text style={{ color: "#FFFFFF", fontSize: 16, lineHeight: 21, fontFamily: "TitanOne" }}>{actionLabel.toLowerCase()}</Text>
         </PressableScale>
       ) : null}
     </View>

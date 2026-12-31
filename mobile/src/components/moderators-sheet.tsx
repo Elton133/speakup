@@ -80,6 +80,6 @@ const styles = StyleSheet.create({
   role: { color: pin.muted, fontSize: 13 },
   button: { height: 34, paddingHorizontal: 14, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   buttonQuiet: { backgroundColor: "#1A1A1A" },
-  buttonText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
+  buttonText: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   empty: { color: pin.muted, textAlign: "center", paddingTop: 24 },
 });

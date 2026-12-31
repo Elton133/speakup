@@ -18,6 +18,7 @@ import { topicSlug } from "@/data/topics";
 import { readLightStreak, useLightStreak } from "@/hooks/use-light-streak";
 import { todayLightCarryKey, todayLightCompletionKey } from "@/hooks/use-todays-light";
 import { pin } from "@/theme/pin";
+import { buttonLabel as BUTTON_LABEL } from "@/theme/type";
 import { syncTodayWidget } from "@/widgets/sync-today";
 
 const ORANGE = "#EC5800";
@@ -95,6 +96,7 @@ export default function TodayScreen() {
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingBottom: insets.bottom + 40,
@@ -277,7 +279,7 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: "#FFFFFF",
   },
-  buttonLabel: { color: pin.text, fontSize: 17, fontFamily: "TitanOne", lineHeight: 22 },
+  buttonLabel: { ...BUTTON_LABEL, color: pin.text },
   doneCard: { padding: 24, alignItems: "center", gap: 12, borderRadius: 28, borderCurve: "continuous", backgroundColor: "#121212", borderWidth: 1, borderColor: "rgba(236,88,0,0.35)" },
   doneMark: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   streakHint: { color: pin.muted, fontSize: 13, lineHeight: 18 },

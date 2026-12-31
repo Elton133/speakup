@@ -3,6 +3,7 @@ import {
   ArrowLeft01Icon,
   ArrowRight01Icon,
   HashtagIcon,
+  Settings01Icon,
   UserAdd01Icon,
   LockIcon,
 } from "@hugeicons/core-free-icons";
@@ -138,6 +139,8 @@ export default function ForumScreen() {
 
   const category = categories.data?.find((c) => c.id === f.categoryId);
   const moderates = canModerate(f);
+  // Moderators always can; members too when the foroom lets them.
+  const canOpenRooms = moderates || (f.settings?.openRooms === "members" && Boolean(f.viewerRole));
 
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
@@ -160,11 +163,20 @@ export default function ForumScreen() {
         </View>
         <View style={[styles.overlay, { top: insets.top + 12 }]}>
           <GlassButton icon={ArrowLeft01Icon} label="Go back" onPress={() => goBack()} />
-          <GlassButton
-            icon={UserAdd01Icon}
-            label="Invite people"
-            onPress={() => setInviting(true)}
-          />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {moderates ? (
+              <GlassButton
+                icon={Settings01Icon}
+                label="Foroom settings"
+                onPress={() => router.push({ pathname: "/forum/[id]/settings", params: { id: f.id } })}
+              />
+            ) : null}
+            <GlassButton
+              icon={UserAdd01Icon}
+              label="Invite people"
+              onPress={() => setInviting(true)}
+            />
+          </View>
         </View>
 
         {/* Intro */}
@@ -262,7 +274,7 @@ export default function ForumScreen() {
           <Text accessibilityRole="header" style={[styles.section, { paddingHorizontal: 0, marginTop: 0 }]}>
             Rooms
           </Text>
-          {moderates ? (
+          {canOpenRooms ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Host a room"
@@ -357,7 +369,7 @@ const styles = StyleSheet.create({
   roomsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, marginTop: 24, marginBottom: 12 },
   hostButton: { flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: ORANGE },
   manage: { color: ORANGE, fontSize: 15, fontWeight: "700" },
-  hostText: { color: "#FFFFFF", fontSize: 14, fontWeight: "800", lineHeight: 18 },
+  hostText: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   overlay: {
     position: "absolute",
     left: 8,
@@ -401,10 +413,10 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 22,
     justifyContent: "center",
-    borderRadius: 16,
+    borderRadius: 999,
     borderCurve: "continuous",
   },
-  joinLabel: { color: pin.text, fontSize: 16, fontWeight: "600" },
+  joinLabel: { color: pin.text, fontFamily: "TitanOne", fontSize: 16, lineHeight: 21 },
   section: {
     color: pin.text,
     fontSize: 18,
@@ -443,7 +455,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 36,
     justifyContent: "center",
-    borderRadius: 12,
+    borderRadius: 999,
     borderCurve: "continuous",
   },
   sheetActionLabel: { color: pin.text, fontSize: 15, fontWeight: "600" },

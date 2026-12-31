@@ -7,6 +7,7 @@ import { GoLiveSheet } from "@/components/go-live-sheet";
 import { Icon } from "@/components/icon";
 import { PinAvatar } from "@/components/pin-ui";
 import { useLiveRooms, type LiveRoom } from "@/api/live";
+import { canModerate, useForum } from "@/api/forums";
 import { useAuth } from "@/auth/auth-context";
 import { pin } from "@/theme/pin";
 
@@ -54,11 +55,14 @@ export function RoomLive({ forumId, forumName, channelId, roomName, member }: { 
   const { user } = useAuth();
   const lives = useLiveRooms(forumId);
   const [starting, setStarting] = useState(false);
+  const forum = useForum(forumId);
   const adult = user?.ageGroup === "adults" || user?.ageGroup === "young_adults";
   if (!adult) return null;
   const here = lives.data?.find((l) => l.channel?.id === channelId);
   if (here) return <View style={styles.wrap}><LiveNowCard room={here} /></View>;
   if (!member) return null;
+  // The foroom can keep going live to its moderators.
+  if (forum.data?.settings?.goLive === "moderators" && !canModerate(forum.data)) return null;
   return (
     <View style={styles.wrap}>
       <Pressable

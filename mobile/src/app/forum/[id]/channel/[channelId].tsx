@@ -148,5 +148,5 @@ const styles = StyleSheet.create({
   joinRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingBottom: 4 },
   joinText: { flex: 1, color: pin.muted, fontSize: 15 },
   joinButton: { height: 40, paddingHorizontal: 20, borderRadius: 20, justifyContent: "center", backgroundColor: ORANGE },
-  joinLabel: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },
+  joinLabel: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 16, lineHeight: 21 },
 });
