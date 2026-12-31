@@ -10,6 +10,7 @@ import { SheetStack, SheetStep, useSheetSteps, useStepSheetRatio } from "@/compo
 import { errorText, useToast } from "@/components/toast";
 import { useCreateChannel, type RoomPin } from "@/api/forums";
 import { pin } from "@/theme/pin";
+import { BUTTON_HEIGHT, buttonLabel, hint, smallLabel } from "@/theme/type";
 import { field, fieldMultiline } from "@/theme/field";
 
 const ORANGE = "#EC5800";
@@ -210,15 +211,13 @@ const styles = StyleSheet.create({
     borderColor: "#262626",
   },
   rowOn: { borderColor: ORANGE },
-  rowTitle: { color: pin.text, fontSize: 16, fontWeight: "700" },
-  rowDetail: { color: pin.muted, fontSize: 13, marginTop: 2 },
   input: { ...field },
   banner: { ...fieldMultiline, minHeight: 170, lineHeight: 24 },
   tabs: { flexDirection: "row", gap: 8 },
-  tab: { paddingHorizontal: 15, height: 39, borderRadius: 20, justifyContent: "center", borderWidth: 1.5, borderColor: "#262626" },
+  tab: { paddingHorizontal: 15, height: 36, borderRadius: 18, justifyContent: "center", borderWidth: 1.5, borderColor: "#262626" },
   tabOn: { backgroundColor: "#262626", borderColor: "#E6E6E0" },
-  tabText: { color: pin.text, fontSize: 18, fontWeight: "800" },
-  hint: { color: pin.muted, fontSize: 13, lineHeight: 18 },
-  go: { height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE, marginTop: 4 },
-  goText: { color: "#FFFFFF", fontSize: 20, fontWeight: "800", lineHeight: 24 },
+  tabText: smallLabel,
+  hint,
+  go: { height: BUTTON_HEIGHT, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE, marginTop: 4 },
+  goText: buttonLabel,
 });

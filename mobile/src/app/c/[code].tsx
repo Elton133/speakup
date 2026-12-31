@@ -79,5 +79,5 @@ const styles = StyleSheet.create({
   detail: { color: "#D8D8D2", fontSize: 15, lineHeight: 21, textAlign: "center" },
   meta: { color: pin.muted, fontSize: 14 },
   join: { alignSelf: "stretch", height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE, marginTop: 18 },
-  joinText: { color: "#FFFFFF", fontSize: 17, fontWeight: "800", lineHeight: 21 },
+  joinText: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 16, lineHeight: 21 },
 });

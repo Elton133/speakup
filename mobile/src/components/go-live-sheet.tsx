@@ -7,8 +7,10 @@ import { PinSheet } from "@/components/pin-sheet";
 import { TOPICS } from "@/data/topics";
 import { useLive } from "@/live/session";
 import { LIVE_CAPACITIES, type LivePlace } from "@/api/live";
+import { useForum } from "@/api/forums";
 import { field } from "@/theme/field";
 import { pin } from "@/theme/pin";
+import { buttonLabel, hint, smallLabel } from "@/theme/type";
 
 const ORANGE = "#EC5800";
 
@@ -21,10 +23,14 @@ export function GoLiveSheet({ visible, onClose, place }: { visible: boolean; onC
   const live = useLive();
   const [title, setTitle] = useState("");
   const [topic, setTopic] = useState<string | null>(null);
-  const [capacity, setCapacity] = useState<number>(50);
+  // Null until the host picks: a foroom's lives start at the size its
+  // moderators set.
+  const [picked, setCapacity] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const inCircle = place && "circleId" in place ? place : null;
   const inForum = place && "forumId" in place ? place : null;
+  const forum = useForum(inForum?.forumId);
+  const capacity = picked ?? forum.data?.settings?.roomSize ?? 50;
   const ready = title.trim().length >= 3 && !busy;
 
   async function go() {
@@ -42,6 +48,7 @@ export function GoLiveSheet({ visible, onClose, place }: { visible: boolean; onC
     onClose();
     setTitle("");
     setTopic(null);
+    setCapacity(null);
     router.push({ pathname: "/live/[id]", params: { id } });
   }
 
@@ -152,17 +159,17 @@ const styles = StyleSheet.create({
   place: { color: pin.text, fontFamily: "TitanOne" },
   input: { ...field },
   topics: { gap: 8 },
-  label: { color: pin.text, fontFamily: "TitanOne", fontSize: 15, lineHeight: 19 },
+  label: smallLabel,
   sizes: { flexDirection: "row", gap: 8 },
   size: { flex: 1, paddingHorizontal: 0, alignItems: "center" },
-  hint: { color: pin.muted, fontSize: 13, lineHeight: 18 },
+  hint,
   chip: { height: 34, paddingHorizontal: 14, borderRadius: 17, justifyContent: "center", backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
   chipOn: { backgroundColor: "#FFFFFF", borderColor: "#FFFFFF" },
-  chipText: { color: pin.text, fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
+  chipText: smallLabel,
   go: { height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", marginTop: 4 },
   goOn: { backgroundColor: "#FFFFFF" },
   goOff: { backgroundColor: "#121212", borderWidth: 1, borderColor: "#262626" },
   goRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: ORANGE },
-  goText: { color: "#000000", fontFamily: "TitanOne", fontSize: 18, lineHeight: 23 },
+  goText: { ...buttonLabel, color: "#000000" },
 });

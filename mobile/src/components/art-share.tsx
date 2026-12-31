@@ -16,6 +16,7 @@ import type { ApiAuthor } from "@/api/types";
 import { Clipboard } from "@/lib/optional-native";
 import { cardFor, coverOf } from "@/theme/cards";
 import { pin } from "@/theme/pin";
+import { buttonLabel } from "@/theme/type";
 
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
 /** Cards are drawn at 360×450pt and saved at 1080×1350 (4:5, fits every feed and chat). */
@@ -245,8 +246,8 @@ const styles = StyleSheet.create({
   previewScale: { width: CW, height: CH, transform: [{ translateX: (-CW * (1 - PREVIEW)) / 2 }, { translateY: (-CH * (1 - PREVIEW)) / 2 }, { scale: PREVIEW }] },
   actions: { gap: 10, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 8 },
   primary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 52, borderRadius: 26, backgroundColor: "#EC5800" },
-  primaryText: { color: "#FFFFFF", fontSize: 17, fontFamily: "TitanOne", lineHeight: 22 },
+  primaryText: buttonLabel,
   row: { flexDirection: "row", gap: 10 },
   secondary: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 46, borderRadius: 23, backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
-  secondaryText: { color: pin.text, fontSize: 15, fontWeight: "700" },
+  secondaryText: { color: pin.text, fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
 });

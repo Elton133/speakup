@@ -32,6 +32,7 @@ import { ArtShareSheet, ProfileArtCard, profileLink } from "@/components/art-sha
 import { flattenPages, useAuthorPosts, useSavedPosts } from "@/api/posts";
 import type { PostKind } from "@/api/types";
 import { pin } from "@/theme/pin";
+import { buttonLabel } from "@/theme/type";
 import { coverOf } from "@/theme/cards";
 import { usePullRefresh } from "@/hooks/use-pull-refresh";
 import { SpacesStrip } from "@/components/spaces-strip";
@@ -338,8 +339,8 @@ const styles = StyleSheet.create({
   statRule: { width: 1, height: 26, backgroundColor: "#262626" },
   actions: { flexDirection: "row", gap: 10, marginTop: 16, alignSelf: "stretch" },
   primary: { flex: 1, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
-  primaryText: { color: "#000000", fontSize: 16, fontFamily: "TitanOne", lineHeight: 21 },
+  primaryText: { ...buttonLabel, color: "#000000" },
   secondary: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 44, paddingHorizontal: 20, borderRadius: 22, backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
-  secondaryText: { color: pin.text, fontSize: 15, fontWeight: "700" },
+  secondaryText: { color: pin.text, fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   chips: { gap: 6, paddingHorizontal: 8, paddingVertical: 12 },
 });

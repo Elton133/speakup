@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
   invites: { gap: GAP, paddingHorizontal: EDGE },
   invite: { height: 176, borderRadius: 26, borderCurve: "continuous", overflow: "hidden", padding: 16, justifyContent: "space-between" },
   inviteBy: { flexDirection: "row", alignItems: "center", gap: 8 },
-  inviteByText: { color: "#FFFFFF", fontSize: 14, fontWeight: "600", flexShrink: 1 },
+  inviteByText: { color: "#FFFFFF", flexShrink: 1, fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   inviteName: { color: "#FFFFFF", fontSize: 26, fontFamily: "TitanOne", lineHeight: 32 },
   inviteFoot: { flexDirection: "row", alignItems: "center", gap: 8 },
   notNow: { height: 38, paddingHorizontal: 14, borderRadius: 19, justifyContent: "center", backgroundColor: "rgba(0,0,0,0.4)" },

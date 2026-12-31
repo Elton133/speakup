@@ -182,5 +182,5 @@ const styles = StyleSheet.create({
   description: { color: "#C8C8C2", fontSize: 14, lineHeight: 19 },
   join: { height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   joined: { backgroundColor: "#1A1A1A" },
-  joinLabel: { color: "#FFFFFF", fontSize: 16, fontWeight: "700", lineHeight: 20 },
+  joinLabel: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 16, lineHeight: 21 },
 });

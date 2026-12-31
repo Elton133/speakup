@@ -73,6 +73,9 @@ export async function notify(input: NotifyInput): Promise<void> {
     if (!user) return;
     const pref = PREF[input.type];
     if (pref && user.notify?.[pref] === false) return;
+    // Lives are for adults: under-18s never hear about one.
+    const minor = isMinor(user);
+    if (minor && (input.type === "live_started" || input.type === "live_seat")) return;
 
     const subjectKey = input.postId
       ? `post:${input.postId}`
@@ -109,9 +112,15 @@ export async function notify(input: NotifyInput): Promise<void> {
       });
     }
 
-    emitTo(`user:${userId}`, "notification", { id: String(row._id), type: input.type });
+    // The app plays its in-app chime from this, and stays quiet for the chat
+    // you already have open (channelId) or the live you're in (liveId).
+    emitTo(`user:${userId}`, "notification", {
+      id: String(row._id),
+      type: input.type,
+      channelId: input.channelId ? String(input.channelId) : null,
+      liveId: input.liveId ? String(input.liveId) : null,
+    });
 
-    const minor = isMinor(user);
     const mayPush =
       user.notify?.push !== false &&
       PUSHABLE.has(input.type) &&

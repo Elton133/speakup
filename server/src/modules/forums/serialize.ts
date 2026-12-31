@@ -81,6 +81,11 @@ export async function serializeForums(forums: ForumDoc[], viewerId?: string) {
         createdAt: f.createdAt.toISOString(),
         viewerRole: roleOf.get(id) ?? null,
         viewerMuted: mutedIn.has(id),
+        settings: {
+          roomSize: f.settings?.roomSize ?? 50,
+          goLive: f.settings?.goLive ?? "members",
+          openRooms: f.settings?.openRooms ?? "moderators",
+        },
         activeNow: Math.max(
           await presenceCount(`forum:${id}`),
           forumChannels.reduce((n, c) => n + c.activeNow, 0),

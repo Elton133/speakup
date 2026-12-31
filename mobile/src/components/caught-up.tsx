@@ -148,10 +148,10 @@ const styles = StyleSheet.create({
   pill: {
     height: 44,
     paddingHorizontal: 18,
-    borderRadius: 16,
+    borderRadius: 999,
     borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
   },
-  pillLabel: { color: "#FFFFFF", fontSize: 15, fontWeight: "500" },
+  pillLabel: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
 });

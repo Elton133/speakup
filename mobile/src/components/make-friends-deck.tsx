@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", justifyContent: "center", gap: 44, paddingBottom: 6 },
   action: { alignItems: "center", gap: 10 },
   circle: { width: 66, height: 66, borderRadius: 33, alignItems: "center", justifyContent: "center" },
-  actionLabel: { color: pin.text, fontSize: 16, fontWeight: "800" },
+  actionLabel: { color: pin.text, fontFamily: "TitanOne", fontSize: 16, lineHeight: 21 },
   stamp: { position: "absolute", top: 160, paddingHorizontal: 14, paddingVertical: 4, borderRadius: 12, borderWidth: 4 },
   stampFollow: { left: 26, borderColor: ORANGE, transform: [{ rotate: "-14deg" }] },
   stampNah: { right: 26, borderColor: "#FFFFFF", transform: [{ rotate: "14deg" }] },

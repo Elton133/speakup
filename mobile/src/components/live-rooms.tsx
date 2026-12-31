@@ -190,5 +190,5 @@ const styles = StyleSheet.create({
   preview: { backgroundColor: "rgba(255,255,255,0.08)" },
   previewText: { color: pin.text, fontSize: 15, fontWeight: "600" },
   join: { backgroundColor: ORANGE },
-  joinText: { color: "#fff", fontSize: 15, fontWeight: "600" },
+  joinText: { color: "#fff", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
 });

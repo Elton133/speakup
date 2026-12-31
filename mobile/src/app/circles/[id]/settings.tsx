@@ -27,6 +27,7 @@ import {
 } from "@/api/social";
 import { pin } from "@/theme/pin";
 import { FIELD_FILL, fieldInput } from "@/theme/field";
+import { buttonLabel, sheetTitle, smallLabel } from "@/theme/type";
 
 const ORANGE = "#EC5800";
 const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
@@ -135,9 +136,11 @@ export default function CircleSettingsScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={8} onPress={() => router.back()} style={styles.sheetClose}>
           <Icon icon={Cancel01Icon} size={22} color={pin.text} strokeWidth={2} />
         </Pressable>
-        <Text accessibilityRole="header" style={styles.sheetTitle}>
-          circle settings
-        </Text>
+        <View pointerEvents="none" style={styles.sheetTitleBox}>
+          <Text accessibilityRole="header" style={styles.sheetTitle}>
+            circle settings
+          </Text>
+        </View>
       </View>
       <View style={styles.body}>
         {/* The circle itself, on its card. */}
@@ -339,11 +342,13 @@ function LinkAction({ icon, label, onPress, disabled }: { icon: typeof Copy01Ico
 }
 
 const styles = StyleSheet.create({
-  sheetHead: { height: 76, justifyContent: "center", paddingTop: 14, backgroundColor: pin.sheet },
-  sheetClose: { position: "absolute", left: 20, top: 24, width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#262626", zIndex: 2 },
-  sheetTitle: { color: pin.text, fontSize: 21, lineHeight: 27, fontFamily: "TitanOne", textAlign: "center" },
+  // The title shares the close button's row, so the two sit level.
+  sheetHead: { flexDirection: "row", alignItems: "center", height: 42, marginTop: 24, marginBottom: 10, paddingHorizontal: 20, backgroundColor: pin.sheet },
+  sheetTitleBox: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, justifyContent: "center" },
+  sheetClose: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: "#262626", zIndex: 2 },
+  sheetTitle: { ...sheetTitle, textAlign: "center" },
   body: { paddingHorizontal: 16, gap: 10 },
-  section: { color: pin.text, fontSize: 18, fontFamily: "TitanOne", lineHeight: 23, marginTop: 18, marginLeft: 2 },
+  section: { ...smallLabel, fontSize: 16, lineHeight: 21, marginTop: 18, marginLeft: 2 },
   hero: { height: 150, borderRadius: 26, borderCurve: "continuous", overflow: "hidden", padding: 16, justifyContent: "flex-end", marginTop: 4 },
   heroShade: { experimental_backgroundImage: "linear-gradient(to bottom, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.7) 100%)" },
   heroChip: { position: "absolute", top: 12, left: 12, flexDirection: "row", alignItems: "center", gap: 5, height: 26, paddingHorizontal: 10, borderRadius: 13, backgroundColor: "rgba(0,0,0,0.4)" },
@@ -351,18 +356,18 @@ const styles = StyleSheet.create({
   heroName: { color: "#FFFFFF", fontSize: 26, fontFamily: "TitanOne", lineHeight: 32 },
   heroMeta: { color: "rgba(255,255,255,0.8)", fontSize: 13, fontWeight: "600", marginTop: 2 },
   inviteBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, borderRadius: 25, backgroundColor: ORANGE },
-  inviteBtnText: { color: "#FFFFFF", fontSize: 17, fontFamily: "TitanOne", lineHeight: 22 },
+  inviteBtnText: buttonLabel,
   linkCard: { gap: 10, padding: 14, borderRadius: 18, borderCurve: "continuous", backgroundColor: FIELD_FILL },
   linkLabel: { color: pin.muted, fontSize: 13, fontWeight: "600" },
   linkActions: { flexDirection: "row", gap: 8 },
   linkAction: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 40, borderRadius: 20, backgroundColor: "#1C1C1C" },
-  linkActionText: { color: pin.text, fontSize: 14, fontWeight: "700" },
+  linkActionText: { color: pin.text, fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   card: { borderRadius: 18, borderCurve: "continuous", backgroundColor: FIELD_FILL, overflow: "hidden" },
   nameInput: { ...fieldInput, minHeight: 50, paddingHorizontal: 16 },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: "#262626", marginLeft: 16 },
   aboutInput: { ...fieldInput, minHeight: 90, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 14, textAlignVertical: "top" },
   save: { height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
-  saveText: { color: "#FFFFFF", fontSize: 16, fontWeight: "700", lineHeight: 20 },
+  saveText: buttonLabel,
   linkText: { color: pin.text, fontSize: 16, fontWeight: "600" },
   memberRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
   memberRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#262626" },
@@ -372,5 +377,5 @@ const styles = StyleSheet.create({
   roleText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
   hint: { color: pin.muted, fontSize: 13, marginLeft: 6 },
   danger: { marginTop: 30, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "#5A2A22" },
-  dangerText: { color: "#FF6B5B", fontSize: 16, fontWeight: "700" },
+  dangerText: { ...buttonLabel, color: "#FF6B5B" },
 });

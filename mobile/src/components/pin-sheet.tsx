@@ -1,3 +1,4 @@
+import { sheetTitle } from "@/theme/type";
 import { ArrowLeft01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -317,12 +318,10 @@ const styles = StyleSheet.create({
     borderColor: "#262626",
     zIndex: 3,
   },
-  titleBold: { fontSize: 21, lineHeight: 27 },
+  titleBold: {},
   title: {
     color: pin.text,
-    fontSize: 19,
-    lineHeight: 25,
-    fontFamily: "TitanOne",
+    ...sheetTitle,
     textAlign: "center",
   },
 });

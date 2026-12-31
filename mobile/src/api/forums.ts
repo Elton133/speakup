@@ -96,7 +96,23 @@ export type Forum = {
   /** "pending" until the team approves a new foroom; "declined" with a note. */
   status?: "pending" | "live" | "declined" | "held" | "removed";
   reviewNote?: string;
+  /** You muted this foroom: you stay in it but hear nothing. */
+  viewerMuted?: boolean;
+  /** Set by the owner and moderators. Missing on older servers. */
+  settings?: ForumSettings;
 };
+
+export type ForumSettings = {
+  /** How many can listen in a live started here, unless the host picks. */
+  roomSize: number;
+  /** Who can start a live in its rooms. */
+  goLive: "members" | "moderators";
+  /** Who can open a new room. */
+  openRooms: "members" | "moderators";
+};
+
+/** The room sizes a foroom (or a host) can pick from. */
+export const ROOM_SIZES = [25, 50, 100, 200, 500] as const;
 
 export type ChannelMessage = {
   id: string;
@@ -300,6 +316,20 @@ export function useUpdateForumImages(id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (data: { avatarUrl?: string | null; coverUrl?: string | null }) =>
+      api<{ forum: Forum }>(`/forums/${id}`, { method: "PATCH", data }),
+    onSuccess: (data) => {
+      client.setQueryData(fk.forum(id), data);
+      client.invalidateQueries({ queryKey: ["forums", "list"] });
+      client.invalidateQueries({ queryKey: fk.mine() });
+    },
+  });
+}
+
+/** Owners and moderators: rename the foroom, rewrite its description, change its settings. */
+export function useUpdateForum(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { name?: string; description?: string; settings?: Partial<ForumSettings> }) =>
       api<{ forum: Forum }>(`/forums/${id}`, { method: "PATCH", data }),
     onSuccess: (data) => {
       client.setQueryData(fk.forum(id), data);

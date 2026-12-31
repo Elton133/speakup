@@ -7,6 +7,7 @@ import { PinSheet } from "@/components/pin-sheet";
 import { errorText, useToast } from "@/components/toast";
 import { useCreateForum, useForumCategories } from "@/api/forums";
 import { pin } from "@/theme/pin";
+import { buttonLabel, smallLabel } from "@/theme/type";
 import { field, fieldMultiline } from "@/theme/field";
 
 const ORANGE = "#EC5800";
@@ -173,7 +174,7 @@ const styles = StyleSheet.create({
     borderColor: "#262626",
   },
   chipOn: { backgroundColor: ORANGE, borderColor: ORANGE },
-  chipText: { color: "#D8D8D2", fontSize: 14, fontWeight: "600" },
+  chipText: { ...smallLabel, color: "#D8D8D2" },
   go: {
     height: 56,
     borderRadius: 28,
@@ -182,7 +183,7 @@ const styles = StyleSheet.create({
     backgroundColor: ORANGE,
   },
   gotIt: { alignSelf: "stretch", marginTop: 12 },
-  goText: { color: "#FFFFFF", fontSize: 20, fontFamily: "TitanOne", lineHeight: 26 },
+  goText: buttonLabel,
   note: { color: pin.muted, fontSize: 12, textAlign: "center" },
   sent: {
     flex: 1,

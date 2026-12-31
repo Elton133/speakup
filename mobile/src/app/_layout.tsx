@@ -14,6 +14,7 @@ import { LiveMiniBar } from "@/components/live-mini-bar";
 import { ScreenshotShare } from "@/components/screenshot-share";
 import { ThemePreferenceProvider, useTheme } from "@/theme";
 import { NotificationRouting } from "@/services/notification-routing";
+import { InAppSounds } from "@/services/in-app-sounds";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -81,7 +82,13 @@ function RootNavigator() {
           clock and battery legible against the canvas. */}
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       {/* Tapped notifications open what they're about (signed-in, main app only). */}
-      {user && !isKid && !needsAge && !needsOnboarding ? <NotificationRouting /> : null}
+      {user && !isKid && !needsAge && !needsOnboarding ? (
+        <>
+          <NotificationRouting />
+          {/* A soft chime for messages, lives and replies while the app is open. */}
+          <InAppSounds />
+        </>
+      ) : null}
       <Stack screenOptions={{ headerShown: false }}>
         {/* `Stack.Protected` rather than conditionally rendering the screens:
             it actively redirects to the anchor route when a guard flips, AND it
@@ -139,6 +146,10 @@ function RootNavigator() {
             rather than pushing the circle back. */}
         <Stack.Screen
           name="circles/[id]/settings"
+          options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: [0.92], sheetCornerRadius: 28 }}
+        />
+        <Stack.Screen
+          name="forum/[id]/settings"
           options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: [0.92], sheetCornerRadius: 28 }}
         />
         <Stack.Screen name="c/[code]" options={{ presentation: "card" }} />

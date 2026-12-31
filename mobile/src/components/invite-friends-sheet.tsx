@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   name: { color: pin.text, fontSize: 16, fontWeight: "700" },
   handle: { color: pin.muted, fontSize: 14 },
   invite: { height: 36, paddingHorizontal: 18, borderRadius: 18, justifyContent: "center", backgroundColor: ORANGE },
-  inviteText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
+  inviteText: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
   done: { color: pin.muted, fontSize: 14, fontWeight: "600" },
   empty: { color: pin.muted, fontSize: 15, lineHeight: 21, textAlign: "center", marginTop: 30, paddingHorizontal: 20 },
 });

@@ -23,6 +23,7 @@ import { LIVE_CAPACITIES, LIVE_REACTIONS } from "@/api/live";
 import { useLive, type FloatingReaction, type LivePerson } from "@/live/session";
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
+import { buttonLabel } from "@/theme/type";
 
 const ORANGE = "#EC5800";
 const EDGE = "#262626";
@@ -626,7 +627,7 @@ const styles = StyleSheet.create({
   primaryAsk: { backgroundColor: ORANGE },
   primaryOn: { backgroundColor: "#FFFFFF" },
   primaryMuted: { backgroundColor: SURFACE, borderWidth: 1, borderColor: EDGE },
-  primaryText: { color: pin.text, fontFamily: "TitanOne", fontSize: 16, lineHeight: 20 },
+  primaryText: { ...buttonLabel, color: pin.text },
   dockRound: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: SURFACE, borderWidth: 1, borderColor: EDGE },
   details: { paddingHorizontal: 16, paddingBottom: 24, gap: 14 },
   group: { borderRadius: 22, overflow: "hidden", backgroundColor: SURFACE, borderWidth: 1, borderColor: EDGE },

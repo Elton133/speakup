@@ -10,6 +10,7 @@ import { useAuth } from "@/auth/auth-context";
 import { useOpenRoom } from "@/api/social";
 import type { ApiAuthor } from "@/api/types";
 import { pin } from "@/theme/pin";
+import { buttonLabel } from "@/theme/type";
 
 const ORANGE = "#EC5800";
 
@@ -71,7 +72,7 @@ const styles = StyleSheet.create({
   face: { padding: 4, borderRadius: 30, backgroundColor: "#1A1A1A", borderCurve: "continuous" },
   line: { color: pin.text, fontSize: 17, lineHeight: 24, textAlign: "center", fontWeight: "600" },
   primary: { alignSelf: "stretch", flexDirection: "row", gap: 8, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
-  primaryText: { color: "#FFFFFF", fontSize: 17, fontWeight: "700", lineHeight: 21 },
+  primaryText: buttonLabel,
   secondary: { alignSelf: "stretch", height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: "#1A1A1A" },
-  secondaryText: { color: pin.text, fontSize: 16, fontWeight: "700", lineHeight: 20 },
+  secondaryText: { color: pin.text, fontFamily: "TitanOne", fontSize: 16, lineHeight: 21 },
 });
