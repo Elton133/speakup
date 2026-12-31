@@ -77,7 +77,10 @@ export default function ForumPage() {
   });
 
   const f = forum.data as ForumFull | undefined;
-  // A new foroom waits for the team; only its creator sees it, in /forums/mine.
+  // A new foroom waits for the team. Its creator can open it and set it up
+  // meanwhile; nobody else can. A declined one isn't served at all, so its
+  // creator gets the verdict from /forums/mine instead.
+  const pending = f?.status === "pending";
   const mine = useMyForums(Boolean(forum.error));
   const waiting = forum.error ? mine.data?.find((x) => x.id === id && x.status !== "live") : undefined;
   const member = Boolean(f?.viewerRole);
@@ -229,7 +232,7 @@ export default function ForumPage() {
               <button type="button" className="ck-iconbtn ck-side-toggle" aria-label="Rooms" onClick={() => setRoomsOpen(true)}>
                 <ForumIcon size={22} />
               </button>
-              {member && channel ? (
+              {member && channel && !pending ? (
                 <button type="button" className="ck-iconbtn" aria-label="Invite friends to this room" title="Invite friends to this room" onClick={() => setSheet("invite")}>
                   <UserAddIcon size={21} />
                 </button>
@@ -250,8 +253,14 @@ export default function ForumPage() {
             </>
           }
         />
-        {/* The live that's on in this room, or "go live in this room" for adult members. */}
-        {f && channel ? <RoomLive forumId={f.id} forumName={f.name} channelId={channel.id} roomName={channel.name} member={member} /> : null}
+        {pending ? (
+          <div className="fr-pending" role="status">
+            <strong>waiting for approval</strong>
+            <span>Only you can see this for now. Add photos, rooms and moderators while the team takes a look; we&apos;ll let you know when it&apos;s live.</span>
+          </div>
+        ) : null}
+        {/* The live that's on in this room, or "go live in this room" for adult members. Not before the foroom is approved. */}
+        {f && channel && !pending ? <RoomLive forumId={f.id} forumName={f.name} channelId={channel.id} roomName={channel.name} member={member} /> : null}
         {/* What the host pinned: a banner or a link. */}
         {channel ? (
           <RoomPinned
@@ -356,7 +365,7 @@ export default function ForumPage() {
           <PinBannerSheet key={`pin:${roomKey(channel)}`} forumId={f.id} room={channel} open={sheet === "pin"} onClose={() => setSheet(null)} />
         </>
       ) : null}
-      {member && channel ? (
+      {member && channel && !pending ? (
         <InviteFriendsSheet
           key={channel.id}
           forumId={f.id}

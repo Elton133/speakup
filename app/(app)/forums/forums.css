@@ -180,3 +180,8 @@ a.fr-pin:hover, button.fr-pin:hover { border-color: #5a3a24; }
 .fr-waiting h1 { margin: 0; font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 28px; text-transform: lowercase; overflow-wrap: anywhere; }
 .fr-waiting p { margin: 0; color: var(--muted); line-height: 1.5; }
 .fr-waiting .fr-review { text-align: left; width: 100%; }
+
+/* A foroom waiting for approval, open to its creator only while they set it up. */
+.fr-pending { flex: none; display: grid; gap: 2px; margin: 10px 14px 0; padding: 12px 16px; border-radius: 18px; background: #121212; border: 1px solid #3A2A1E; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.fr-pending strong { color: #EC5800; font-family: var(--font-wordmark), sans-serif; font-weight: 400; font-size: 15px; }
+@media (max-width: 720px) { .fr-pending { margin: 8px 10px 0; } }

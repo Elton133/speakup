@@ -175,3 +175,6 @@
   .cr-tile, .cr-start { transition: none; }
   .cr-tile:hover, .cr-start:hover, .cr-tile:active, .cr-start:active { transform: none; }
 }
+
+/* Going live in a circle carries the live orange. */
+.cr-golive { color: #EC5800; }

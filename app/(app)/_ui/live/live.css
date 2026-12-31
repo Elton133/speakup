@@ -230,3 +230,22 @@
 
 /* The top bar's go-live button carries the live orange. */
 .lv-topbar-live { color: var(--accent, #EC5800); border: 1px solid rgba(255,255,255,.06); cursor: pointer; }
+
+/* ------------------------------------------------ seats and room size ---- */
+/* Listeners who aren't in the room's foroom can join it from the room. */
+.lv-joinforum { display: flex; width: fit-content; margin-top: 12px; }
+.lv-joinforum:disabled { opacity: .8; }
+/* The host and moderators: people asking for a seat in a full room. */
+.lv-seats { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 10px 8px 10px 16px; border-radius: 22px; background: var(--lv-surface); border: 1px solid var(--lv-orange); }
+.lv-seats__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.lv-seats__text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--lv-title); font-weight: 400; font-size: 15px; }
+.lv-seats__text small { color: var(--lv-muted); font-size: 13px; }
+.lv-row--split { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lv-row--split span { color: var(--lv-muted); }
+.lv-sizes { display: flex; flex-wrap: wrap; gap: 8px; }
+.lv-sizes .lv-chip { height: 42px; padding: 0 18px; font-size: 15px; }
+.lv-golive__size { display: grid; gap: 8px; }
+.lv-golive__label { color: var(--lv-muted); font-size: 13px; font-weight: 600; }
+/* A circle's live sits under the circle's header, like its other notes. */
+.lv-roomlive--circle { margin: 10px 14px 0; flex: none; }
+@media (max-width: 720px) { .lv-roomlive--circle { margin: 8px 10px 0; } }

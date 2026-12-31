@@ -24,24 +24,47 @@ export default function CircleInvitePage() {
   const session = useSession();
   const prompt = useAuthPrompt();
   const signedIn = session.status === "signedIn";
-  const preview = useCircleInvitePreview(code ?? "", signedIn);
+  // Signed out, the server still says which circle it is (name, about, size).
+  const preview = useCircleInvitePreview(code ?? "", session.status !== "loading", signedIn);
   const join = useJoinCircleByCode(code ?? "");
   const c = preview.data?.circle;
 
-  // Arriving signed out: open the sign-in modal straight away.
+  // Arriving signed out: open the sign-in modal once we know which circle it is.
+  const signedOut = session.status === "signedOut";
+  const settled = !preview.isPending;
+  const name = preview.data?.circle.name;
   useEffect(() => {
-    if (session.status === "signedOut") prompt("Sign in to join this circle.");
-  }, [session.status, prompt]);
+    if (signedOut && settled) prompt(name ? `Sign in to join ${name}.` : "Sign in to join this circle.");
+  }, [signedOut, settled, name, prompt]);
 
-  if (session.status === "loading" || (signedIn && preview.isPending)) return <div className="fx-spinner" />;
+  if (session.status === "loading" || preview.isPending) return <div className="fx-spinner" />;
 
   if (!signedIn) {
+    const art = c ? cardFor({ id: c.id }) : null;
     return (
       <div className="cr-page cr-page--narrow">
         <div className="cr-invitepage">
-          <span className="cr-invitepage__kicker">you&apos;re invited to a circle on forooms</span>
-          <h1 className="cr-title">a small group of friends, talking.</h1>
-          <p className="cr-hint">Sign in or make an account to see who&apos;s in it and join.</p>
+          {c && art ? (
+            <>
+              <div className="cr-hero-card cr-hero-card--tall" style={{ backgroundImage: `url(${art.image})`, backgroundColor: art.bg }}>
+                <KindChip visibility={c.visibility} label />
+                <strong>{c.name}</strong>
+                <small>
+                  {c.memberCount} {c.memberCount === 1 ? "member" : "members"}
+                </small>
+              </div>
+              <span className="cr-invitepage__kicker">you&apos;re invited to a circle on forooms</span>
+              <h1 className="cr-title">{c.name}</h1>
+              {c.description ? <p className="cr-about">{c.description}</p> : null}
+              <p className="cr-hint">Sign in or make an account to see who&apos;s in it and join.</p>
+            </>
+          ) : (
+            <>
+              <span className="cr-invitepage__kicker">you&apos;re invited to a circle on forooms</span>
+              <h1 className="cr-title">a small group of friends, talking.</h1>
+              <p className="cr-hint">Sign in or make an account to see who&apos;s in it and join.</p>
+            </>
+          )}
           <div className="cr-actions">
             <AuthButton className="ck-pillbtn">sign in</AuthButton>
             <AuthButton mode="signup" className="ck-pillbtn ck-pillbtn--dark">sign up</AuthButton>

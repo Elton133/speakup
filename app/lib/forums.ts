@@ -131,10 +131,12 @@ export function useUpdateRoom(id: string, channelId: string) {
   });
 }
 
-/** Members hear nothing from a muted foroom. */
+/** Members hear nothing from a muted foroom. The foroom's `viewerMuted` follows once it's saved. */
 export function useMuteForum(id: string) {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: (muted: boolean) => api<void>(`/forums/${id}/membership`, { method: "PATCH", json: { muted } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.forum(id) }),
   });
 }
 

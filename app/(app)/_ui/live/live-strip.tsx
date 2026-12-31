@@ -43,6 +43,8 @@ function LiveCard({ room }: { room: LiveRoom }) {
         <span className="lv-card__place">
           {room.forum.name} · #{room.channel.name}
         </span>
+      ) : room.circle ? (
+        <span className="lv-card__place">{room.circle.name} · circle</span>
       ) : null}
       <span className="lv-card__foot">
         <span className="lv-card__faces">

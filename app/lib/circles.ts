@@ -63,9 +63,13 @@ export function useCircleEligible(enabled: boolean) {
   return useQuery({ queryKey: circleKeys.eligible, enabled, queryFn: () => api<{ people: Author[] }>("/circles/eligible"), select: (d) => d.people });
 }
 
-export function useCircleInvitePreview(code: string, enabled: boolean) {
+/**
+ * What an invite link opens. Works signed out too, with less in it (name,
+ * description, privacy and size), so the cache is kept apart per state.
+ */
+export function useCircleInvitePreview(code: string, enabled: boolean, signedIn: boolean) {
   return useQuery({
-    queryKey: circleKeys.invite(code),
+    queryKey: [...circleKeys.invite(code), signedIn ? "in" : "out"],
     enabled: enabled && Boolean(code),
     retry: false,
     queryFn: () => api<{ circle: Circle; member: boolean }>(`/circles/join/${encodeURIComponent(code)}`),

@@ -51,7 +51,7 @@ function refetchSoon(client: QueryClient, key: readonly unknown[]) {
   };
 }
 
-/** Live messages, tapbacks, deletes and typing for one forum channel, written into the query cache. */
+/** Live messages, tapbacks, deletes, room edits and typing for one forum channel, written into the query cache. */
 export function useLiveChannel(key: readonly unknown[], forumId: string, channelId: string | null, enabled: boolean) {
   const client = useQueryClient();
   const [typing, setTyping] = useState<string[]>([]);
@@ -69,6 +69,10 @@ export function useLiveChannel(key: readonly unknown[], forumId: string, channel
     };
     const onDeleted = ({ id }: { id: string }) => drop(client, key, id);
     const reactions = refetchSoon(client, key);
+    // The host or a moderator changed the room (name, topic, access, pin): refetch the foroom.
+    const onRoomEdited = (p: { id: string }) => {
+      if (p.id === channelId) void client.invalidateQueries({ queryKey: ["forum", forumId] });
+    };
     let clear: ReturnType<typeof setTimeout> | undefined;
     const onTyping = (p: { room: string; names: string[] }) => {
       if (p.room !== room) return;
@@ -80,6 +84,7 @@ export function useLiveChannel(key: readonly unknown[], forumId: string, channel
     s.on("connect", join);
     s.on("message", onMessage);
     s.on("message_deleted", onDeleted);
+    s.on("channel_updated", onRoomEdited);
     s.on("reaction", reactions.run);
     s.on("typing", onTyping);
     return () => {
@@ -87,12 +92,13 @@ export function useLiveChannel(key: readonly unknown[], forumId: string, channel
       s.off("connect", join);
       s.off("message", onMessage);
       s.off("message_deleted", onDeleted);
+      s.off("channel_updated", onRoomEdited);
       s.off("reaction", reactions.run);
       s.off("typing", onTyping);
       clearTimeout(clear);
       reactions.cancel();
     };
-  }, [enabled, room, channelId, client, key]);
+  }, [enabled, room, forumId, channelId, client, key]);
 
   return {
     typing,
@@ -167,14 +173,22 @@ export function useLiveCircle(key: readonly unknown[], circleId: string, enabled
     };
     const onDeleted = ({ id }: { id: string }) => drop(client, key, id);
     const reactions = refetchSoon(client, key);
+    // The circle itself changed (name, privacy, people, roles): refetch it and the list.
+    const onUpdated = (p: { id: string }) => {
+      if (p.id !== circleId) return;
+      void client.invalidateQueries({ queryKey: ["circle", circleId] });
+      void client.invalidateQueries({ queryKey: ["circles"] });
+    };
     if (s.connected) join();
     s.on("connect", join);
+    s.on("circle_updated", onUpdated);
     s.on("circle_message", onMessage);
     s.on("circle_message_deleted", onDeleted);
     s.on("circle_reaction", reactions.run);
     return () => {
       s.emit("leave", { room });
       s.off("connect", join);
+      s.off("circle_updated", onUpdated);
       s.off("circle_message", onMessage);
       s.off("circle_message_deleted", onDeleted);
       s.off("circle_reaction", reactions.run);
