@@ -15,6 +15,7 @@ import { DataPacket_Kind } from "livekit-server-sdk";
 import { UserModel, isMinor, publicUser, type UserDoc } from "../../models/user.ts";
 import { ForumChannelModel, ForumMemberModel, ForumModel } from "../../models/forum.ts";
 import { CIRCLE_MAX, CircleMemberModel, CircleModel } from "../../models/circle.ts";
+import { FollowModel } from "../../models/follow.ts";
 import { notify } from "../../lib/notify.ts";
 
 /**
@@ -70,6 +71,8 @@ const seatLimit = rateLimit({ windowMs: 60_000, limit: 5, standardHeaders: "draf
 /** The most a host can let in; LiveKit's own cap sits a little above it for the host, speakers and moderators. */
 export const MAX_CAPACITY = 500;
 const DEFAULT_CAPACITY = 50;
+/** At most this many followers hear about one live. */
+const FOLLOWER_NOTIFY_CAP = 2000;
 
 const createLimit = rateLimit({ windowMs: 60 * 60_000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
 
@@ -101,13 +104,16 @@ async function loadLive(id: unknown) {
  */
 async function placeFor(forumId: string, channelId: string, userId: string, starting: boolean) {
   const [forum, channel, membership] = await Promise.all([
-    ForumModel.findOne({ _id: forumId, deletedAt: null, status: "live" }).select("name avatarUrl coverUrl").lean(),
+    ForumModel.findOne({ _id: forumId, deletedAt: null, status: "live" }).select("name avatarUrl coverUrl settings").lean(),
     ForumChannelModel.findOne({ _id: channelId, forumId }).select("name access").lean(),
     ForumMemberModel.findOne({ forumId, userId }).select("role bannedAt").lean(),
   ]);
   if (!forum || !channel) throw notFound("That room isn't there any more.");
   if (membership?.bannedAt) throw forbidden("You can't join this foroom.");
   if (starting && !membership) throw forbidden("Join the foroom to go live in its rooms.");
+  if (starting && forum.settings?.goLive === "moderators" && membership?.role !== "owner" && membership?.role !== "moderator") {
+    throw forbidden("Only this foroom's moderators can go live here.");
+  }
   if (channel.access === "members" && !membership) throw forbidden("This room is for the foroom's members.");
   return { forum, channel, membership };
 }
@@ -331,8 +337,12 @@ liveRouter.post(
     });
     if (check.status === "held") throw badRequest("Please choose a different title.");
 
+    let forumRoomSize: number | null = null;
+    let membersOnly = false;
     if (input.forumId && input.channelId) {
-      await placeFor(input.forumId, input.channelId, req.userId!, true);
+      const place = await placeFor(input.forumId, input.channelId, req.userId!, true);
+      forumRoomSize = place.forum.settings?.roomSize ?? null;
+      membersOnly = place.channel.access === "members";
       // One live per room: join the one that's on instead.
       const running = await LiveRoomModel.findOne({ channelId: input.channelId, status: "live" }).select("_id").lean();
       if (running) throw new HttpError(409, "There's already a live in this room. Join it instead.", "live_exists", { id: String(running._id) });
@@ -353,8 +363,9 @@ liveRouter.post(
       forumId: input.forumId ? new Types.ObjectId(input.forumId) : null,
       channelId: input.channelId ? new Types.ObjectId(input.channelId) : null,
       circleId: input.circleId ? new Types.ObjectId(input.circleId) : null,
-      // A circle's live always fits the whole circle.
-      capacity: input.circleId ? CIRCLE_MAX : (input.capacity ?? DEFAULT_CAPACITY),
+      // A circle's live always fits the whole circle; a foroom's starts at
+      // the size its moderators set, unless the host picks one.
+      capacity: input.circleId ? CIRCLE_MAX : (input.capacity ?? forumRoomSize ?? DEFAULT_CAPACITY),
     });
     // Created up front so the host's empty room isn't tidied away before they connect.
     await rooms()
@@ -367,10 +378,24 @@ liveRouter.post(
         void notify({ userId: m.userId, type: "live_started", actorId: user._id, liveId: room._id, text: `${user.displayName} is live in ${inCircle.circle.name}: ${room.title}` });
       }
     }
+    // The host's followers hear it's on, when they could listen in: not for
+    // a circle's private live or a members-only room. Capped, newest first.
+    if (!inCircle && !membersOnly) void tellFollowers(user._id, user.displayName, room);
     const [card] = await serialize([room], new Map(), req.userId!);
     res.status(201).json({ room: { ...card, manages: true }, join: await joinFor(room, user) });
   }),
 );
+
+async function tellFollowers(hostId: Types.ObjectId, hostName: string, room: LiveRoomDoc) {
+  try {
+    const follows = await FollowModel.find({ followeeId: hostId }).sort({ createdAt: -1 }).limit(FOLLOWER_NOTIFY_CAP).select("followerId").lean();
+    for (const f of follows) {
+      void notify({ userId: f.followerId, type: "live_started", actorId: hostId, liveId: room._id, text: `${hostName} is live: ${room.title}` });
+    }
+  } catch (err) {
+    logger.warn({ err }, "couldn't tell followers about a live");
+  }
+}
 
 /* ---------------------------------------------------------------- one ---- */
 

@@ -53,6 +53,15 @@ const forumSchema = new Schema(
     reviewNote: { type: String, default: "" },
     reviewedAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
+    // What the owner and moderators set in the foroom's settings.
+    settings: {
+      // How many can listen in a live started here, unless the host picks.
+      roomSize: { type: Number, default: 50, min: 10, max: 500 },
+      // Who can start a live in the foroom's rooms.
+      goLive: { type: String, enum: ["members", "moderators"], default: "members" },
+      // Who can open a new room.
+      openRooms: { type: String, enum: ["members", "moderators"], default: "moderators" },
+    },
   },
   { timestamps: true },
 );

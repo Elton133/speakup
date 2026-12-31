@@ -233,8 +233,10 @@ forumsRouter.get(
 /* -------------------------------------------------------------- images ---- */
 
 /**
- * PATCH /forums/:id { avatarUrl?, coverUrl? } → { forum }. Owners and
- * moderators set the forum's profile photo and cover; null removes one.
+ * PATCH /forums/:id { avatarUrl?, coverUrl?, name?, description?, settings? }
+ * → { forum }. Owners and moderators change the foroom: its photo and cover
+ * (null removes one), its name and description, and its settings (room size
+ * for lives, who can go live, who can open rooms).
  */
 forumsRouter.patch(
   "/:id",
@@ -242,13 +244,37 @@ forumsRouter.patch(
   handler(async (req, res) => {
     const forum = await liveForum(oid(req.params.id), req.userId);
     const member = await membership(forum._id, req.userId);
-    if (!isStaff(member?.role)) throw forbidden("Only the forum's owner and moderators can change its photos.");
+    if (!isStaff(member?.role)) throw forbidden("Only the forum's owner and moderators can change it.");
     const input = z
-  .object({
-    avatarUrl: z.string().url().nullable().optional(),
-    coverUrl: z.string().url().nullable().optional(),
-  })
-  .refine((v) => v.avatarUrl !== undefined || v.coverUrl !== undefined, "Nothing to change.").parse(req.body);
+      .object({
+        avatarUrl: z.string().url().nullable().optional(),
+        coverUrl: z.string().url().nullable().optional(),
+        // The same limits as when it was made.
+        name: z.string().trim().min(3).max(40).optional(),
+        description: z.string().trim().max(160).optional(),
+        settings: z
+          .object({
+            roomSize: z.number().int().min(10).max(500).optional(),
+            goLive: z.enum(["members", "moderators"]).optional(),
+            openRooms: z.enum(["members", "moderators"]).optional(),
+          })
+          .strict()
+          .optional(),
+      })
+      .refine((v) => Object.values(v).some((x) => x !== undefined), "Nothing to change.")
+      .parse(req.body);
+    if (input.name !== undefined || input.description !== undefined) {
+      const check = await screen(`${input.name ?? ""}\n${input.description ?? ""}`, { kind: "channel", authorId: req.userId!, youthAudience: true });
+      if (check.status === "held") throw badRequest("Try a different name or description.");
+      if (input.name !== undefined) forum.name = input.name;
+      if (input.description !== undefined) forum.description = input.description;
+    }
+    if (input.settings) {
+      const s = input.settings;
+      if (s.roomSize !== undefined) forum.set("settings.roomSize", s.roomSize);
+      if (s.goLive !== undefined) forum.set("settings.goLive", s.goLive);
+      if (s.openRooms !== undefined) forum.set("settings.openRooms", s.openRooms);
+    }
     for (const [field, purpose] of [["avatarUrl", "avatar"], ["coverUrl", "cover"]] as const) {
       const url = input[field];
       if (url && !isOwnImageUpload(url, req.userId!, purpose)) throw badRequest("Upload the photo from the app first.");
@@ -443,7 +469,11 @@ forumsRouter.post(
       })
       .parse(req.body);
     await liveForum(forumId, req.userId);
-    if (!isStaff((await membership(forumId, req.userId))?.role)) throw forbidden("Only moderators can open rooms.");
+    const opener = await membership(forumId, req.userId);
+    const forumDoc = await ForumModel.findById(forumId).select("settings").lean();
+    const anyMember = forumDoc?.settings?.openRooms === "members";
+    if (opener?.bannedAt) throw forbidden("You can't open rooms here.");
+    if (!isStaff(opener?.role) && !(anyMember && opener)) throw forbidden(anyMember ? "Join the foroom to open a room." : "Only moderators can open rooms.");
     if ((await ForumChannelModel.countDocuments({ forumId })) >= 20) throw badRequest("A foroom can have up to 20 rooms.");
     const check = await screen(`${input.name}\n${input.topic}\n${input.pinned?.text ?? ""}`, { kind: "channel", authorId: req.userId!, youthAudience: true });
     if (check.status === "held") throw badRequest("Try a different room name or topic.");
