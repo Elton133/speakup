@@ -66,9 +66,14 @@ async function isTeam(userId: string | undefined) {
   return u?.role === "moderator" || u?.role === "admin";
 }
 
-async function liveForum(id: Types.ObjectId) {
-  const forum = await ForumModel.findOne({ _id: id, deletedAt: null, status: "live" });
-  if (!forum) throw notFound("That forum does not exist.");
+/**
+ * A foroom that's open. Its creator can also open one still waiting for the
+ * team's approval (pass `viewerId`), so they can set it up meanwhile: photos,
+ * rooms, moderators. Nobody else sees it until it's approved.
+ */
+async function liveForum(id: Types.ObjectId, viewerId?: string) {
+  const forum = await ForumModel.findOne({ _id: id, deletedAt: null, status: trusted({ $in: ["live", "pending"] }) });
+  if (!forum || (forum.status !== "live" && (!viewerId || String(forum.ownerId) !== viewerId))) throw notFound("That forum does not exist.");
   return forum;
 }
 
@@ -220,7 +225,7 @@ forumsRouter.get(
   "/:id",
   optionalAuth,
   handler(async (req, res) => {
-    const forum = await liveForum(oid(req.params.id));
+    const forum = await liveForum(oid(req.params.id), req.userId);
     res.json({ forum: await serializeForum(forum, req.userId) });
   }),
 );
@@ -235,7 +240,7 @@ forumsRouter.patch(
   "/:id",
   requireAuth,
   handler(async (req, res) => {
-    const forum = await liveForum(oid(req.params.id));
+    const forum = await liveForum(oid(req.params.id), req.userId);
     const member = await membership(forum._id, req.userId);
     if (!isStaff(member?.role)) throw forbidden("Only the forum's owner and moderators can change its photos.");
     const input = z
@@ -261,8 +266,9 @@ forumsRouter.patch(
 /* -------------------------------------------------------------- create ---- */
 
 const createSchema = z.object({
-  name: z.string().trim().min(3).max(60),
-  description: z.string().trim().max(280).default(""),
+  // The same limits the app and website set on their fields.
+  name: z.string().trim().min(3).max(40),
+  description: z.string().trim().max(160).default(""),
   categoryId: z.enum(CATEGORY_IDS),
   channels: z.array(z.string().trim().min(1).max(40)).max(8).default([]),
 });
@@ -326,6 +332,8 @@ export async function joinForum(forum: ForumDoc, userId: string) {
     await ForumMemberModel.create({ forumId: forum._id, userId, role: "member" });
     await ForumModel.updateOne({ _id: forum._id }, { $inc: { memberCount: 1 } });
     await bumpActivity(forum._id, 0.5);
+    // The person who started it hears about new people (grouped: "Ada and 4 others joined …").
+    void notify({ userId: forum.ownerId, type: "forum_join", actorId: userId, forumId: forum._id, text: forum.name });
   } catch (err) {
     if ((err as { code?: number }).code !== 11000) throw err;
   }
@@ -399,7 +407,7 @@ forumsRouter.get(
   requireAuth,
   handler(async (req, res) => {
     const forumId = oid(req.params.id);
-    await liveForum(forumId);
+    await liveForum(forumId, req.userId);
     if (!isStaff((await membership(forumId, req.userId))?.role)) throw forbidden("Only moderators can see the member list.");
     const q = z.object({ q: z.string().trim().max(40).default("") }).parse(req.query).q.toLowerCase();
     const rows = await ForumMemberModel.find({ forumId, bannedAt: null }).sort({ role: 1, createdAt: 1 }).limit(500).lean();
@@ -434,7 +442,7 @@ forumsRouter.post(
         pinned: pinnedSchema.nullable().optional(),
       })
       .parse(req.body);
-    await liveForum(forumId);
+    await liveForum(forumId, req.userId);
     if (!isStaff((await membership(forumId, req.userId))?.role)) throw forbidden("Only moderators can open rooms.");
     if ((await ForumChannelModel.countDocuments({ forumId })) >= 20) throw badRequest("A foroom can have up to 20 rooms.");
     const check = await screen(`${input.name}\n${input.topic}\n${input.pinned?.text ?? ""}`, { kind: "channel", authorId: req.userId!, youthAudience: true });
@@ -627,7 +635,7 @@ forumsRouter.post(
 async function channelOf(req: Request) {
   const forumId = oid(req.params.id);
   const channelId = oid(req.params.channelId, "channel id");
-  await liveForum(forumId);
+  await liveForum(forumId, req.userId);
   const channel = await ForumChannelModel.findOne({ _id: channelId, forumId });
   if (!channel) throw notFound("That channel does not exist.");
   return { forumId, channelId, channel };

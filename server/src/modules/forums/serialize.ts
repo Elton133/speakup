@@ -28,6 +28,7 @@ export async function serializeForums(forums: ForumDoc[], viewerId?: string) {
   const staffUsers = await UserModel.find({ _id: trusted({ $in: staff.map((m) => m.userId) }), deletedAt: null });
   const userById = new Map(staffUsers.map((u) => [String(u._id), publicUser(u)]));
   const roleOf = new Map(mine.map((m) => [String(m.forumId), m.role as ForumRole]));
+  const mutedIn = new Set(mine.filter((m) => m.muted).map((m) => String(m.forumId)));
 
   return Promise.all(
     forums.map(async (f) => {
@@ -79,6 +80,7 @@ export async function serializeForums(forums: ForumDoc[], viewerId?: string) {
         channels: forumChannels,
         createdAt: f.createdAt.toISOString(),
         viewerRole: roleOf.get(id) ?? null,
+        viewerMuted: mutedIn.has(id),
         activeNow: Math.max(
           await presenceCount(`forum:${id}`),
           forumChannels.reduce((n, c) => n + c.activeNow, 0),

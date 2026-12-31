@@ -14,16 +14,20 @@ import { registerTarget } from "../reports/targets.ts";
 import { DataPacket_Kind } from "livekit-server-sdk";
 import { UserModel, isMinor, publicUser, type UserDoc } from "../../models/user.ts";
 import { ForumChannelModel, ForumMemberModel, ForumModel } from "../../models/forum.ts";
+import { CIRCLE_MAX, CircleMemberModel, CircleModel } from "../../models/circle.ts";
+import { notify } from "../../lib/notify.ts";
 
 /**
  * Live audio rooms. One person hosts, invites others up to speak, and anyone
  * can listen. Audio runs through LiveKit; this router decides who may do what
  * and hands out tokens that carry exactly those permissions.
  *
- *   GET  /live?forumId=             → { rooms }   live now, newest first (one foroom's, with forumId)
- *   POST /live { title, topic?, forumId?, channelId? } → { room, join }   start one (you host)
+ *   GET  /live?forumId=|circleId=   → { rooms }   live now, newest first (one foroom's or circle's)
+ *   POST /live { title, topic?, forumId?, channelId?, circleId?, capacity? } → { room, join }   start one (you host)
  *   GET  /live/:id                  → { room }
- *   POST /live/:id/join             → { room, join }   { url, token, role }
+ *   POST /live/:id/join             → { room, join }   { url, token, role }; 409 live_full when it's full
+ *   POST /live/:id/seat             → 204   ask the host for a seat in a full room
+ *   POST /live/:id/capacity { capacity } → { capacity }   host or mods change how many fit
  *   POST /live/:id/hand { up }      → 204   raise or lower your hand
  *   POST /live/:id/speakers { userId, speaker } → 204   host invites up / moves down (anyone can step down)
  *   POST /live/:id/remove { userId } → 204  host removes someone for good
@@ -39,6 +43,16 @@ import { ForumChannelModel, ForumMemberModel, ForumModel } from "../../models/fo
  * A live can belong to a room in a foroom: only its members can start one
  * there, a members-only room's live is for members too, there's one live per
  * room at a time, and the foroom's moderators can end it or remove people.
+ * Anyone else can listen in an open room's live without joining the foroom
+ * (the card says whether you're a member, so the app can offer to join).
+ *
+ * A live can also be a circle's private one: only the circle's members see
+ * it, get in, or hear that it started; its owner and admins run it.
+ *
+ * Every live has a capacity (default 50). When it's full, newcomers can ask
+ * for a seat: the host and moderators hear about it, and raising the
+ * capacity tells everyone who asked that there's room now. The host,
+ * speakers and moderators always get in.
  *
  * Adults only for now: an open voice room is a place under-18s could be
  * reached by strangers in real time, and voice can't be screened the way text
@@ -51,6 +65,11 @@ const chatLimit = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: "dra
 const reactLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false });
 /** The reactions anyone can send. The app draws them; the server only checks the list. */
 export const LIVE_REACTIONS = ["❤️", "😂", "👏", "🔥", "💯", "🙌", "👀", "🙏"] as const;
+
+const seatLimit = rateLimit({ windowMs: 60_000, limit: 5, standardHeaders: "draft-7", legacyHeaders: false });
+/** The most a host can let in; LiveKit's own cap sits a little above it for the host, speakers and moderators. */
+export const MAX_CAPACITY = 500;
+const DEFAULT_CAPACITY = 50;
 
 const createLimit = rateLimit({ windowMs: 60 * 60_000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false });
 
@@ -93,12 +112,39 @@ async function placeFor(forumId: string, channelId: string, userId: string, star
   return { forum, channel, membership };
 }
 
-/** The host, or a moderator of the foroom the live is in. */
+/** A circle's live: the circle exists and you're one of its members. */
+async function circleFor(circleId: string, userId: string, starting: boolean) {
+  const [circle, member] = await Promise.all([
+    CircleModel.findOne({ _id: circleId, deletedAt: null }).select("name").lean(),
+    CircleMemberModel.findOne({ circleId, userId, status: "active" }).select("role").lean(),
+  ]);
+  if (!circle || !member) throw starting ? forbidden("Only the circle's members can go live in it.") : notFound("That room has ended.");
+  return { circle, member };
+}
+
+/** The host, a moderator of the foroom the live is in, or an owner/admin of its circle. */
 async function runs(room: LiveRoomDoc, userId: string) {
   if (String(room.hostId) === userId) return true;
+  if (room.circleId) {
+    const c = await CircleMemberModel.findOne({ circleId: room.circleId, userId, status: "active" }).select("role").lean();
+    return c?.role === "owner" || c?.role === "admin";
+  }
   if (!room.forumId) return false;
   const m = await ForumMemberModel.findOne({ forumId: room.forumId, userId, bannedAt: null }).select("role").lean();
   return m?.role === "owner" || m?.role === "moderator";
+}
+
+/** Everyone who runs a live: the host, plus the foroom's moderators or the circle's admins. */
+async function managersOf(room: LiveRoomDoc) {
+  const ids = new Set([String(room.hostId)]);
+  if (room.circleId) {
+    const staff = await CircleMemberModel.find({ circleId: room.circleId, status: "active", role: trusted({ $in: ["owner", "admin"] }) }).select("userId").lean();
+    for (const m of staff) ids.add(String(m.userId));
+  } else if (room.forumId) {
+    const staff = await ForumMemberModel.find({ forumId: room.forumId, bannedAt: null, role: trusted({ $in: ["owner", "moderator"] }) }).select("userId").lean();
+    for (const m of staff) ids.add(String(m.userId));
+  }
+  return [...ids];
 }
 
 function roleOf(room: LiveRoomDoc, userId: string): LiveRole {
@@ -135,11 +181,16 @@ async function serialize(rooms: LiveRoomDoc[], live: Map<string, number> | null,
   const byId = new Map(users.map((u) => [String(u._id), u]));
   const forumIds = [...new Set(rooms.filter((r) => r.forumId).map((r) => String(r.forumId)))].map((id) => new Types.ObjectId(id));
   const channelIds = [...new Set(rooms.filter((r) => r.channelId).map((r) => String(r.channelId)))].map((id) => new Types.ObjectId(id));
-  const [forums, channels] = await Promise.all([
+  const circleIds = [...new Set(rooms.filter((r) => r.circleId).map((r) => String(r.circleId)))].map((id) => new Types.ObjectId(id));
+  const [forums, channels, circles, memberships] = await Promise.all([
     forumIds.length ? ForumModel.find({ _id: trusted({ $in: forumIds }) }).select("name avatarUrl coverUrl").lean() : [],
     channelIds.length ? ForumChannelModel.find({ _id: trusted({ $in: channelIds }) }).select("name").lean() : [],
+    circleIds.length ? CircleModel.find({ _id: trusted({ $in: circleIds }) }).select("name").lean() : [],
+    forumIds.length ? ForumMemberModel.find({ forumId: trusted({ $in: forumIds }), userId: viewerId, bannedAt: null }).select("forumId").lean() : [],
   ]);
   const forumById = new Map(forums.map((f) => [String(f._id), f]));
+  const circleById = new Map(circles.map((c) => [String(c._id), c]));
+  const memberOf = new Set(memberships.map((m) => String(m.forumId)));
   const channelById = new Map(channels.map((c) => [String(c._id), c]));
   return rooms.map((r) => {
     const host = byId.get(String(r.hostId));
@@ -153,10 +204,18 @@ async function serialize(rooms: LiveRoomDoc[], live: Map<string, number> | null,
       listening: live?.get(String(r._id)) ?? 0,
       startedAt: r.createdAt.toISOString(),
       role: roleOf(r, viewerId),
+      capacity: r.capacity ?? DEFAULT_CAPACITY,
+      // How many asked for a seat while it was full (the host's banner).
+      waiting: r.seatRequests?.length ?? 0,
       // Where it's happening, when it's in a foroom's room.
       forum: (() => {
         const f = r.forumId ? forumById.get(String(r.forumId)) : null;
-        return f ? { id: String(f._id), name: f.name, avatarUrl: f.avatarUrl ?? null, coverUrl: f.coverUrl ?? null } : null;
+        // `member`: whether the viewer is in the foroom, so a listener can be offered to join it.
+        return f ? { id: String(f._id), name: f.name, avatarUrl: f.avatarUrl ?? null, coverUrl: f.coverUrl ?? null, member: memberOf.has(String(f._id)) } : null;
+      })(),
+      circle: (() => {
+        const c = r.circleId ? circleById.get(String(r.circleId)) : null;
+        return c ? { id: String(c._id), name: c.name } : null;
       })(),
       channel: (() => {
         const c = r.channelId ? channelById.get(String(r.channelId)) : null;
@@ -197,23 +256,30 @@ liveRouter.get(
     const blocks = await BlockModel.find({ $or: [{ blockerId: req.userId }, { blockedId: req.userId }] }).lean();
     const hidden = blocks.map((b) => (String(b.blockerId) === req.userId ? b.blockedId : b.blockerId));
     const forumId = typeof req.query.forumId === "string" && Types.ObjectId.isValid(req.query.forumId) ? req.query.forumId : null;
+    const circleId = typeof req.query.circleId === "string" && Types.ObjectId.isValid(req.query.circleId) ? req.query.circleId : null;
     const found = await LiveRoomModel.find({
       status: "live",
       ...(forumId ? { forumId: new Types.ObjectId(forumId) } : {}),
+      ...(circleId ? { circleId: new Types.ObjectId(circleId) } : {}),
       ...(hidden.length ? { hostId: trusted({ $nin: hidden }) } : {}),
     })
       .sort({ createdAt: -1 })
       .limit(30);
     // Lives in members-only rooms show only to members; banned members see none of that foroom's.
     const inForums = [...new Set(found.filter((r) => r.forumId).map((r) => String(r.forumId)))];
-    const [memberships, privateRooms] = await Promise.all([
+    const inCircles = [...new Set(found.filter((r) => r.circleId).map((r) => String(r.circleId)))];
+    const [memberships, privateRooms, circleMemberships] = await Promise.all([
       inForums.length ? ForumMemberModel.find({ userId: req.userId, forumId: trusted({ $in: inForums.map((id) => new Types.ObjectId(id)) }) }).select("forumId bannedAt").lean() : [],
       ForumChannelModel.find({ _id: trusted({ $in: found.filter((r) => r.channelId).map((r) => r.channelId) }), access: "members" }).select("_id").lean(),
+      inCircles.length ? CircleMemberModel.find({ userId: req.userId, status: "active", circleId: trusted({ $in: inCircles.map((id) => new Types.ObjectId(id)) }) }).select("circleId").lean() : [],
     ]);
+    const inCircle = new Set(circleMemberships.map((m) => String(m.circleId)));
     const memberOf = new Set(memberships.filter((m) => !m.bannedAt).map((m) => String(m.forumId)));
     const bannedFrom = new Set(memberships.filter((m) => m.bannedAt).map((m) => String(m.forumId)));
     const membersOnly = new Set(privateRooms.map((c) => String(c._id)));
     const live = found.filter((r) => {
+      // A circle's live is for its members only.
+      if (r.circleId) return inCircle.has(String(r.circleId));
       if (!r.forumId) return true;
       if (bannedFrom.has(String(r.forumId))) return false;
       return !membersOnly.has(String(r.channelId)) || memberOf.has(String(r.forumId));
@@ -244,8 +310,11 @@ const createSchema = z
     topic: z.string().trim().max(40).nullish(),
     forumId: z.string().refine((v) => Types.ObjectId.isValid(v)).nullish(),
     channelId: z.string().refine((v) => Types.ObjectId.isValid(v)).nullish(),
+    circleId: z.string().refine((v) => Types.ObjectId.isValid(v)).nullish(),
+    capacity: z.number().int().min(10).max(MAX_CAPACITY).nullish(),
   })
-  .refine((v) => Boolean(v.forumId) === Boolean(v.channelId), "A foroom live needs both the foroom and the room.");
+  .refine((v) => Boolean(v.forumId) === Boolean(v.channelId), "A foroom live needs both the foroom and the room.")
+  .refine((v) => !(v.forumId && v.circleId), "A live is in a foroom or a circle, not both.");
 
 liveRouter.post(
   "/",
@@ -268,6 +337,11 @@ liveRouter.post(
       const running = await LiveRoomModel.findOne({ channelId: input.channelId, status: "live" }).select("_id").lean();
       if (running) throw new HttpError(409, "There's already a live in this room. Join it instead.", "live_exists", { id: String(running._id) });
     }
+    const inCircle = input.circleId ? await circleFor(input.circleId, req.userId!, true) : null;
+    if (input.circleId) {
+      const running = await LiveRoomModel.findOne({ circleId: input.circleId, status: "live" }).select("_id").lean();
+      if (running) throw new HttpError(409, "Your circle is already live. Join it instead.", "live_exists", { id: String(running._id) });
+    }
 
     // One room at a time: starting a new one ends the last.
     for (const old of await LiveRoomModel.find({ hostId: user._id, status: "live" })) await endRoom(old);
@@ -278,11 +352,21 @@ liveRouter.post(
       hostId: user._id,
       forumId: input.forumId ? new Types.ObjectId(input.forumId) : null,
       channelId: input.channelId ? new Types.ObjectId(input.channelId) : null,
+      circleId: input.circleId ? new Types.ObjectId(input.circleId) : null,
+      // A circle's live always fits the whole circle.
+      capacity: input.circleId ? CIRCLE_MAX : (input.capacity ?? DEFAULT_CAPACITY),
     });
     // Created up front so the host's empty room isn't tidied away before they connect.
     await rooms()
-      .createRoom({ name: String(room._id), emptyTimeout: 5 * 60, maxParticipants: 200 })
+      .createRoom({ name: String(room._id), emptyTimeout: 5 * 60, maxParticipants: MAX_CAPACITY + 20 })
       .catch((e) => logger.warn({ err: e }, "livekit createRoom failed"));
+    // Everyone else in the circle hears that it's on.
+    if (inCircle) {
+      const members = await CircleMemberModel.find({ circleId: input.circleId, status: "active", userId: trusted({ $ne: user._id }) }).select("userId").lean();
+      for (const m of members) {
+        void notify({ userId: m.userId, type: "live_started", actorId: user._id, liveId: room._id, text: `${user.displayName} is live in ${inCircle.circle.name}: ${room.title}` });
+      }
+    }
     const [card] = await serialize([room], new Map(), req.userId!);
     res.status(201).json({ room: { ...card, manages: true }, join: await joinFor(room, user) });
   }),
@@ -294,6 +378,7 @@ async function visibleRoom(req: Request) {
   const room = await loadLive(req.params.id);
   if (await isBlockedEitherWay(req.userId!, String(room.hostId))) throw notFound("That room has ended.");
   if (room.forumId && room.channelId) await placeFor(String(room.forumId), String(room.channelId), req.userId!, false);
+  if (room.circleId) await circleFor(String(room.circleId), req.userId!, false);
   return room;
 }
 
@@ -317,9 +402,24 @@ liveRouter.post(
     const user = await adult(req.userId!);
     const room = await visibleRoom(req);
     if (room.removedIds.some((r) => String(r) === req.userId)) throw forbidden("The host removed you from this room.");
-    const [card] = await serialize([room], await counts([String(room._id)]), req.userId!);
-    // Foroom moderators get the host's controls too.
-    res.json({ room: { ...card, manages: await runs(room, req.userId!) }, join: await joinFor(room, user) });
+    const now = await counts([String(room._id)]);
+    const manages = await runs(room, req.userId!);
+    // Full: only the host, speakers, moderators and anyone already inside (reconnecting) get in.
+    const listening = now?.get(String(room._id)) ?? 0;
+    if (!manages && roleOf(room, req.userId!) === "listener" && listening >= (room.capacity ?? DEFAULT_CAPACITY)) {
+      const inside = await rooms()
+        .getParticipant(String(room._id), req.userId!)
+        .then(() => true, () => false);
+      if (!inside) {
+        throw new HttpError(409, "This room is full.", "live_full", {
+          capacity: room.capacity ?? DEFAULT_CAPACITY,
+          asked: room.seatRequests.some((r) => String(r.userId) === req.userId),
+        });
+      }
+    }
+    const [card] = await serialize([room], now, req.userId!);
+    // Foroom moderators and circle admins get the host's controls too.
+    res.json({ room: { ...card, manages }, join: await joinFor(room, user) });
   }),
 );
 
@@ -397,12 +497,61 @@ liveRouter.post(
   }),
 );
 
+/* --------------------------------------------------------- capacity ---- */
+
+/** POST /live/:id/seat: the room is full; ask the people running it to make room. */
+liveRouter.post(
+  "/:id/seat",
+  seatLimit,
+  requireAuth,
+  handler(async (req, res) => {
+    assertConfigured();
+    const user = await adult(req.userId!);
+    const room = await visibleRoom(req);
+    if (room.removedIds.some((r) => String(r) === req.userId)) throw forbidden("The host removed you from this room.");
+    if (room.seatRequests.some((r) => String(r.userId) === req.userId)) return res.status(204).end();
+    if (room.seatRequests.length >= 500) throw badRequest("Lots of people are waiting already. Try again in a bit.");
+    const added = await LiveRoomModel.updateOne(
+      { _id: room._id, "seatRequests.userId": trusted({ $ne: user._id }) },
+      { $push: { seatRequests: { userId: user._id, at: new Date() } } },
+    );
+    if (added.modifiedCount) {
+      const managers = await managersOf(room);
+      const text = `${user.displayName} wants a seat in “${room.title}”. It's full at ${room.capacity ?? DEFAULT_CAPACITY}.`;
+      for (const id of managers) void notify({ userId: id, type: "live_seat", actorId: user._id, liveId: room._id, text });
+      await broadcast(room, "seat", { name: user.displayName, waiting: room.seatRequests.length + 1 }, managers);
+    }
+    res.status(204).end();
+  }),
+);
+
+/** POST /live/:id/capacity { capacity }: the host or a moderator changes how many fit. Raising it lets everyone who asked know. */
+liveRouter.post(
+  "/:id/capacity",
+  requireAuth,
+  handler(async (req, res) => {
+    assertConfigured();
+    const { capacity } = z.object({ capacity: z.number().int().min(10).max(MAX_CAPACITY) }).parse(req.body);
+    const room = await loadLive(req.params.id);
+    if (!(await runs(room, req.userId!))) throw forbidden("Only the host and moderators can change that.");
+    if (room.circleId) throw badRequest("A circle's live already fits everyone in the circle.");
+    const raised = capacity > (room.capacity ?? DEFAULT_CAPACITY);
+    const waiting = raised ? room.seatRequests.map((r) => r.userId) : [];
+    await LiveRoomModel.updateOne({ _id: room._id }, { $set: raised ? { capacity, seatRequests: [] } : { capacity } });
+    for (const id of waiting) {
+      void notify({ userId: id, type: "live_seat", actorId: req.userId!, liveId: room._id, text: `There's room now in “${room.title}”. Tap to join.` });
+    }
+    await broadcast(room, "capacity", { capacity, waiting: raised ? 0 : room.seatRequests.length });
+    res.json({ capacity });
+  }),
+);
+
 /* ---------------------------------------------------- chat and reacts ---- */
 
 /** Sends a data message to everyone in the room. Best effort: a dropped reaction is fine. */
-async function broadcast(room: LiveRoomDoc, topic: "chat" | "react" | "chat_removed", payload: unknown) {
+async function broadcast(room: LiveRoomDoc, topic: "chat" | "react" | "chat_removed" | "seat" | "capacity", payload: unknown, to?: string[]) {
   await rooms()
-    .sendData(String(room._id), new TextEncoder().encode(JSON.stringify(payload)), DataPacket_Kind.RELIABLE, { topic })
+    .sendData(String(room._id), new TextEncoder().encode(JSON.stringify(payload)), DataPacket_Kind.RELIABLE, { topic, ...(to ? { destinationIdentities: to } : {}) })
     .catch((e) => logger.warn({ err: e }, "livekit sendData failed"));
 }
 

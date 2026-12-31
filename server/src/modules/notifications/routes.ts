@@ -59,6 +59,7 @@ notificationsRouter.get(
           postId: n.postId ? String(n.postId) : null,
           forumId: n.forumId ? String(n.forumId) : null,
           channelId: n.channelId ? String(n.channelId) : null,
+          liveId: n.liveId ? String(n.liveId) : null,
           read: Boolean(n.readAt),
           createdAt: (n.updatedAt ?? n.createdAt).toISOString(),
         })),
