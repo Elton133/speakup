@@ -6,7 +6,6 @@
 export type Card = { id: string; name: string; image: string; bg: string; fg: string };
 
 export const POST_CARDS: Card[] = [
-  { id: "aurora", name: "aurora", image: "/cards/aurora.jpg", bg: "#622C69", fg: "#FFFFFF" },
   { id: "red-1", name: "red", image: "/cards/red-1.jpg", bg: "#3C1C1B", fg: "#FFFFFF" },
   { id: "red-2", name: "eye", image: "/cards/red-2.jpg", bg: "#47201C", fg: "#FFFFFF" },
   { id: "red-3", name: "glow", image: "/cards/red-3.jpg", bg: "#42211D", fg: "#FFFFFF" },

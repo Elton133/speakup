@@ -1,6 +1,7 @@
 import { RoomMessageModel, RoomModel } from "../models/room.ts";
 import { TEAM_EMAIL, UserModel, ageGroupOf, type UserDoc } from "../models/user.ts";
 import { FollowModel } from "../models/follow.ts";
+import { POST_CARDS } from "../models/post.ts";
 import { logger } from "./logger.ts";
 import { env } from "../config/env.ts";
 
@@ -20,7 +21,7 @@ const OFFICIAL_PROFILE = {
   location: "Accra, Ghana",
   link: "https://www.forooms.co",
   vibe: "✨",
-  profileCard: "aurora",
+  profileCard: "lagoon",
   avatarColor: "#EC5800",
   avatarUrl: `${SITE}/icon.png`,
 } as const;
@@ -54,7 +55,9 @@ export async function teamAccount() {
       changed = true;
     }
     for (const key of ["pronouns", "location", "link", "vibe", "profileCard", "avatarUrl"] as const) {
-      if (!existing[key]) {
+      // A card that's been retired counts as none, so the account moves on to the current one.
+      const retiredCard = key === "profileCard" && existing.profileCard && !(POST_CARDS as readonly string[]).includes(existing.profileCard);
+      if (!existing[key] || retiredCard) {
         existing.set(key, OFFICIAL_PROFILE[key]);
         changed = true;
       }

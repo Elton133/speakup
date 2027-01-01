@@ -1,8 +1,8 @@
 import type { ImageSourcePropType } from "react-native";
 
 /**
- * The cards text posts wear: grainy liquid gradients (the RED CARD set, the
- * first artboard, and lagoon, made to match). The person picks one when
+ * The cards text posts wear: grainy liquid gradients (the RED CARD set and
+ * lagoon, made to match). The person picks one when
  * posting; the post keeps it. Older posts get one from their id.
  *
  * Shaped like the old tile colours ({ bg, fg }) so everything that drew a
@@ -15,7 +15,6 @@ export type PostCard = { id: string; name: string; image: ImageSourcePropType; b
 
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles images through static requires. */
 export const POST_CARDS: PostCard[] = [
-  { id: "aurora", name: "aurora", image: require("@/assets/images/cards/aurora.jpg"), bg: "#622C69", fg: "#FFFFFF" },
   { id: "red-1", name: "red", image: require("@/assets/images/cards/red-1.jpg"), bg: "#3C1C1B", fg: "#FFFFFF" },
   { id: "red-2", name: "eye", image: require("@/assets/images/cards/red-2.jpg"), bg: "#47201C", fg: "#FFFFFF" },
   { id: "red-3", name: "glow", image: require("@/assets/images/cards/red-3.jpg"), bg: "#42211D", fg: "#FFFFFF" },

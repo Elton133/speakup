@@ -7,9 +7,9 @@ export const MEDIA_KINDS = ["photo", "video", "voice", "audio"] as const;
 /** Creative showcase formats. Absent on an ordinary post. */
 export const POST_FORMATS = ["gallery", "track", "premiere", "lyric"] as const;
 /** The background cards a text post can wear (the app draws them; keep in step with its theme/cards.ts). */
-export const POST_CARDS = ["aurora", "red-1", "red-2", "red-3", "red-4", "lagoon"] as const;
+export const POST_CARDS = ["red-1", "red-2", "red-3", "red-4", "lagoon"] as const;
 /** Cards no longer offered. Older app versions may still send one: it's read as "no card". */
-const RETIRED_CARDS = ["kente"] as const;
+const RETIRED_CARDS = ["kente", "aurora"] as const;
 /** A card from a request: a current one, or null for none or a retired one. */
 export const cardInput = z
   .enum([...POST_CARDS, ...RETIRED_CARDS])

@@ -9,7 +9,7 @@ type Official = {
   posts: { id: string; body: string; topic: string | null; createdAt: string; likes: number; replies: number }[];
 };
 
-const CARDS = ["aurora", "red-1", "red-2", "red-3", "red-4", "lagoon"] as const;
+const CARDS = ["red-1", "red-2", "red-3", "red-4", "lagoon"] as const;
 type Kind = "thought" | "question" | "poll";
 
 /**
