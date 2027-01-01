@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createContext, use, useCallback, useEffect, useState } from "react";
+import { createContext, use, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api, bootstrap, useSession, type Me } from "../../lib/forooms-api";
 import { AuthFlow, type AuthMode } from "../../components/auth/auth-flow";
@@ -40,6 +40,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const session = useSession();
+  // Switching accounts (or signing out) drops everything cached for the last
+  // one, so nothing of theirs shows to whoever signs in next in this browser.
+  const who = session.status === "signedIn" ? (session.user?.id ?? null) : session.status === "signedOut" ? null : undefined;
+  const lastWho = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (who === undefined) return;
+    if (lastWho.current !== undefined && lastWho.current !== who) client.clear();
+    lastWho.current = who;
+  }, [who, client]);
   // /signin and /signup are the same modal over the feed; closing it there goes home.
   const onAuthPage = pathname === "/signin" || pathname === "/signup";
   function closeAuth() {

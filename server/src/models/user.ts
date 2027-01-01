@@ -141,6 +141,9 @@ export function profileExtras(u: UserDoc) {
   };
 }
 
+/** The stand-in name for an Apple or Google sign-up that shared none. */
+export const PLACEHOLDER_NAME = "Friend";
+
 export function privateUser(u: UserDoc) {
   const ageGroup = ageGroupOf(u);
   return {
@@ -160,6 +163,9 @@ export function privateUser(u: UserDoc) {
     // Social sign-in makes accounts without an age; the app asks before
     // anything else (PUT /users/me/age).
     needsAge: !u.birthYear,
+    // Apple/Google sign-ups that shared no name got the stand-in "Friend";
+    // the app asks them once to pick their own.
+    needsName: u.displayName === PLACEHOLDER_NAME,
     // New members see the first-run steps once, on whichever device.
     needsOnboarding: !u.onboardedAt && (u.createdAt ?? new Date()) >= ONBOARDING_SINCE,
     ...(ageGroup === "kids" ? { parentApproved: u.parentConsent?.status === "approved" } : {}),

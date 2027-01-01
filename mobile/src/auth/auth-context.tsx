@@ -1,4 +1,5 @@
 import { closeSocket } from "@/lib/realtime";
+import { queryClient } from "@/lib/query-client";
 import { unregisterPushNotificationsAsync } from "@/services/notifications";
 import {
   createContext,
@@ -42,6 +43,8 @@ export type Me = {
   /** True until a new member finishes (or skips) the first-run steps. */
   needsOnboarding?: boolean;
   needsAge?: boolean;
+  /** Still called "Friend" (a social sign-up that shared no name): asked once to pick one. */
+  needsName?: boolean;
   /** Which space the account lives in. Absent on servers that predate ages. */
   ageGroup?: AgeGroup;
   /** Kids only: whether a grown-up has approved the account yet. */
@@ -114,12 +117,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const adopt = useCallback(async (res: AuthResponse) => {
     await writeTokens({ accessToken: res.accessToken, refreshToken: res.refreshToken });
+    // A new session starts with nothing cached from whoever was here before.
+    queryClient.clear();
     setUser(res.user);
   }, []);
 
   // A refresh that fails deep inside a query still has to clear the UI.
   useEffect(() => {
-    setSignedOutHandler(() => setUser(null));
+    setSignedOutHandler(() => {
+      queryClient.clear();
+      setUser(null);
+    });
     return () => setSignedOutHandler(null);
   }, []);
 
@@ -239,6 +247,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await unregisterPushNotificationsAsync().catch(() => undefined);
     closeSocket();
     await clearTokens();
+    // Nothing of this account's (feeds, chats, notifications, suggestions)
+    // may show to the next one that signs in on this phone.
+    queryClient.clear();
     setUser(null);
     if (tokens) {
       await api("/auth/logout", {

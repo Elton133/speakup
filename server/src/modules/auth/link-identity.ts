@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { IdentityModel } from "../../models/identity.ts";
-import { UserModel, type UserDoc } from "../../models/user.ts";
+import { PLACEHOLDER_NAME, UserModel, type UserDoc } from "../../models/user.ts";
 import { welcomeNewMember } from "../../lib/welcome.ts";
 import type { ProviderProfile } from "./oauth.ts";
 
@@ -82,7 +82,7 @@ export async function resolveProviderUser(
     }
   }
 
-  const displayName = (displayNameHint || profile.name || "").trim() || "Friend";
+  const displayName = (displayNameHint || profile.name || "").trim() || PLACEHOLDER_NAME;
   // Apple relay addresses are real and deliverable, so a placeholder is only
   // needed when the provider sent nothing at all.
   const email = profile.email ?? `${profile.provider}_${profile.subject}@users.speakup.local`;
@@ -90,7 +90,7 @@ export async function resolveProviderUser(
   const user = await createWithUniqueHandle({
     email,
     displayName: displayName.slice(0, 40),
-    seed: seedHandle(displayName === "Friend" ? null : displayName, profile.email),
+    seed: seedHandle(displayName === PLACEHOLDER_NAME ? null : displayName, profile.email),
   });
   if (profile.emailVerified) {
     user.emailVerifiedAt = new Date();
