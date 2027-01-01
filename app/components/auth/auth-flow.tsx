@@ -41,7 +41,9 @@ export function AuthFlow({ initialMode = "login", reason, onDone }: { initialMod
   const still = Boolean(useReducedMotion());
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [step, setStep] = useState<Step>("choose");
-  const [tab, setTab] = useState<"phone" | "email">("phone");
+  // Phone sign-up is closed for now (the server refuses it too): signing up
+  // is email only. Logging in keeps the phone tab for existing phone accounts.
+  const [tab, setTab] = useState<"phone" | "email">(initialMode === "signup" ? "email" : "phone");
   const [usePassword, setUsePassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,7 +79,7 @@ export function AuthFlow({ initialMode = "login", reason, onDone }: { initialMod
   function switchMode(next: AuthMode) {
     setDir(1);
     setMode(next);
-    setTab("phone");
+    setTab(next === "signup" ? "email" : "phone");
     setUsePassword(false);
     setPassword("");
     go("choose");
@@ -195,7 +197,7 @@ export function AuthFlow({ initialMode = "login", reason, onDone }: { initialMod
                   {mode === "login" ? <SoonOption icon={<QrIcon />} label="Use QR code" /> : null}
                   <button type="button" className="au-option" onClick={() => go("form")}>
                     <PersonIcon />
-                    <span>Use phone or email</span>
+                    <span>{mode === "signup" ? "Use email" : "Use phone or email"}</span>
                   </button>
                   <SoonOption icon={<FacebookLogo />} label="Continue with Facebook" />
                   <GoogleButton mode={mode} onSignedIn={onDone} onError={setError} />
@@ -294,9 +296,7 @@ export function AuthFlow({ initialMode = "login", reason, onDone }: { initialMod
                         <input className="au-field" type="email" autoComplete="email" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} />
                         <PasswordField value={password} onChange={setPassword} autoComplete="new-password" placeholder="Password" />
                         <p className="au-hint">At least 12 characters.</p>
-                        <button type="button" className="au-link" onClick={() => (setTab("phone"), setError(null))}>
-                          Use phone
-                        </button>
+                        <p className="au-hint">Signing up with a phone number isn&apos;t available yet.</p>
                       </>
                     )}
                     </motion.div>

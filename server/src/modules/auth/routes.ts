@@ -60,6 +60,14 @@ const strict = rateLimit({
   message: { error: { code: "rate_limited", message: "Too many attempts. Try again shortly." } },
 });
 
+/**
+ * Phone sign-up is closed for now: new accounts use email. Phone accounts
+ * that already exist still log in. Flip this to open it again.
+ */
+const PHONE_SIGNUP_OPEN = false as boolean;
+/** Shown wherever someone tries to sign up with a phone number. */
+const PHONE_SIGNUP_OFF = "Signing up with a phone number isn't available yet. Use your email instead.";
+
 authRouter.post(
   "/register",
   strict,
@@ -182,6 +190,9 @@ authRouter.post(
   handler(async (req, res) => {
     const { channel, to } = otpSendSchema.parse(req.body);
     const target = targetOf(channel, to);
+    // New accounts sign up with email for now. A phone number that already
+    // has an account still gets its code to log in.
+    if (!PHONE_SIGNUP_OPEN && channel === "sms" && !(await accountFor(channel, target))) throw new HttpError(400, PHONE_SIGNUP_OFF, "phone_signup_unavailable");
     if (env.SIGNUP_CODES === "off") {
       // No code for now: an existing account logs in with its password; a new
       // one goes straight to the profile step with a sign-up ticket.
@@ -260,6 +271,8 @@ authRouter.post(
     if (handleTaken) throw conflict("That username is taken. Try another.");
 
     const proof = await redeemTicket(input.ticket);
+    // A phone ticket from before phone sign-up closed doesn't make an account.
+    if (!PHONE_SIGNUP_OPEN && proof.channel === "sms") throw new HttpError(400, PHONE_SIGNUP_OFF, "phone_signup_unavailable");
     const email = proof.channel === "email" ? proof.target : placeholderEmailForPhone(proof.target);
     if (input.parentEmail && input.parentEmail.toLowerCase() === email) {
       await releaseTicket(input.ticket);

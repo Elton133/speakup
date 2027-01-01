@@ -79,7 +79,9 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [step, setStep] = useState<Step>("choose");
   const [dir, setDir] = useState(1);
-  const [tab, setTab] = useState<"phone" | "email">("phone");
+  // Phone sign-up is closed for now (the server refuses it too): signing up
+  // is email only. Logging in keeps the phone tab for existing phone accounts.
+  const [tab, setTab] = useState<"phone" | "email">(initialMode === "signup" ? "email" : "phone");
   // Log-in codes are off on the server for now, so the password comes first.
   const [usePassword, setUsePassword] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +119,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
   function switchMode(next: AuthMode) {
     setDir(1);
     setMode(next);
-    setTab("phone");
+    setTab(next === "signup" ? "email" : "phone");
     setUsePassword(false);
     setPassword("");
     setError(null);
@@ -243,7 +245,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
                   {mode === "login" ? "log in to " : "sign up for "}
                   <Text style={[styles.brand, { color: ORANGE }]}>forooms</Text>
                 </Text>
-                <Option icon={UserIcon} label="Use phone or email" onPress={() => go("form")} />
+                <Option icon={UserIcon} label={mode === "signup" ? "Use email" : "Use phone or email"} onPress={() => go("form")} />
                 <Providers onError={setError} onDone={done} />
                 {error ? <Text style={styles.error}>{error}</Text> : null}
                 <Text style={styles.legal}>
@@ -310,7 +312,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
                     <Field value={email} onChangeText={setEmail} placeholder="Email address" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} textContentType="emailAddress" autoComplete="email" />
                     <PasswordField value={password} onChange={setPassword} newPassword onSubmit={submitForm} />
                     <Text style={styles.hint}>At least 12 characters.</Text>
-                    <LinkText onPress={() => (setTab("phone"), setError(null))}>Use phone</LinkText>
+                    <Text style={styles.hint}>Signing up with a phone number isn&apos;t available yet.</Text>
                   </>
                 )}
 
