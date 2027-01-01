@@ -809,7 +809,7 @@ export default function PostScreen() {
           </View>
           {expanded ? (
             <Text style={styles.muted}>
-              {[p.scripture, p.topic, relativeTime(p.createdAt)].filter(Boolean).join(" · ")}
+              {[p.scripture, p.topic, relativeTime(p.createdAt), p.editedAt ? "edited" : null].filter(Boolean).join(" · ")}
             </Text>
           ) : null}
 
@@ -826,6 +826,8 @@ export default function PostScreen() {
                 &ldquo;{firstReply.body}&rdquo;{"  "}
                 <Text style={styles.previewLink}>View all comments</Text>
               </Text>
+            ) : p.commentsOff ? (
+              <Text style={styles.muted}>Comments are off</Text>
             ) : (
               <Text style={styles.previewLink}>Add the first comment</Text>
             )}

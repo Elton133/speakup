@@ -15,6 +15,7 @@ import {
   flattenMessages,
   typingLabel,
   useChannelMessages,
+  useDeleteChannelMessage,
   useForum,
   useReactChannelMessage,
   useRoomPeople,
@@ -23,6 +24,7 @@ import {
 } from "@/api/forums";
 import type { MessageMedia } from "@/api/social";
 import { useAuth } from "@/auth/auth-context";
+import { errorText, useToast } from "@/components/toast";
 import { pin } from "@/theme/pin";
 
 const ORANGE = "#EC5800";
@@ -41,6 +43,8 @@ export default function RoomScreen() {
   const liveChannel = useLiveChannel(id, channelId);
   const send = useSendMessage(id ?? "", channelId ?? "");
   const react = useReactChannelMessage(id ?? "", channelId ?? "");
+  const remove = useDeleteChannelMessage(id ?? "", channelId ?? "");
+  const toast = useToast();
   const people = useRoomPeople(id, channelId);
   const toggle = useToggleMembership();
   const [replyTo, setReplyTo] = useState<ChatLine | null>(null);
@@ -50,6 +54,8 @@ export default function RoomScreen() {
   const f = forum.data;
   const room = f?.channels.find((c) => c.id === channelId);
   const member = Boolean(f?.viewerRole);
+  // Moderators can take down anyone's message; everyone can unsend their own.
+  const moderates = canModerate(f);
   const typing = (liveChannel.live ? liveChannel.typing : (room?.typing ?? [])).filter((n) => n !== user?.displayName);
 
   const lines = useMemo<ChatLine[]>(
@@ -62,10 +68,11 @@ export default function RoomScreen() {
         createdAt: m.createdAt,
         mine: m.author.id === user?.id,
         author: m.author,
+        canDelete: m.author.id === user?.id ? ("unsend" as const) : moderates ? ("delete" as const) : false,
         held: m.held,
         replyTo: m.replyTo ? { authorName: m.replyTo.authorName, body: m.replyTo.body } : null,
       })),
-    [messages.data, user?.id],
+    [messages.data, user?.id, moderates],
   );
 
   function post(input: { body?: string; media?: MessageMedia }) {
@@ -132,9 +139,15 @@ export default function RoomScreen() {
         onSendMedia={(media) => post({ media })}
         onReact={member ? (line, emoji) => react.mutate({ messageId: line.id, emoji }) : undefined}
         onReply={member ? setReplyTo : undefined}
+        onDelete={(line) =>
+          remove.mutate(line.id, {
+            onError: (e) => toast({ title: line.mine ? "Couldn't unsend that" : "Couldn't delete that", detail: errorText(e), tone: "error" }),
+          })
+        }
         replyingTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
         onTyping={liveChannel.notifyTyping}
+        reportKind="message"
       />
       {f ? <InviteSheet forumId={f.id} forumName={f.name} visible={sharing} onClose={() => setSharing(false)} /> : null}
       {f && room ? <RoomInviteSheet forumId={f.id} roomId={room.id} visible={inviting} onClose={() => setInviting(false)} /> : null}

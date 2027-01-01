@@ -3,6 +3,8 @@ import {
   ArrowLeft01Icon,
   ArrowRight01Icon,
   HashtagIcon,
+  Notification01Icon,
+  NotificationOff01Icon,
   Settings01Icon,
   UserAdd01Icon,
   LockIcon,
@@ -17,6 +19,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { GlassSurface } from "@/components/glass-surface";
+import { errorText, useToast } from "@/components/toast";
 import { Icon } from "@/components/icon";
 import { LiveCount, LiveDot } from "@/components/live-dot";
 import { PinAvatar, PinHeader } from "@/components/pin-ui";
@@ -27,6 +30,7 @@ import {
   typingLabel,
   useForum,
   useForumCategories,
+  useMuteForum,
   useToggleMembership,
   useUpdateForumImages,
   type Forum,
@@ -112,10 +116,12 @@ export default function ForumScreen() {
   const lives = useLiveRooms(id);
   const liveIn = new Map((lives.data ?? []).filter((l) => l.channel).map((l) => [l.channel!.id, l]));
   const categories = useForumCategories();
+  const toast = useToast();
   const [creating, setCreating] = useState(false);
   const [managing, setManaging] = useState(false);
   const [inviting, setInviting] = useState(false);
   const images = useUpdateForumImages(id ?? "");
+  const mute = useMuteForum(id ?? "");
   const cover = usePhotoChange("cover", Boolean(forum.data?.coverUrl), (coverUrl) => images.mutateAsync({ coverUrl }));
   const avatar = usePhotoChange("avatar", Boolean(forum.data?.avatarUrl), (avatarUrl) => images.mutateAsync({ avatarUrl }));
 
@@ -169,6 +175,25 @@ export default function ForumScreen() {
                 icon={Settings01Icon}
                 label="Foroom settings"
                 onPress={() => router.push({ pathname: "/forum/[id]/settings", params: { id: f.id } })}
+              />
+            ) : null}
+            {f.viewerRole ? (
+              <GlassButton
+                icon={f.viewerMuted ? NotificationOff01Icon : Notification01Icon}
+                label={f.viewerMuted ? "Muted. Tap to unmute this foroom" : "Mute this foroom"}
+                onPress={() => {
+                  const muted = !f.viewerMuted;
+                  Haptics.selectionAsync().catch(() => undefined);
+                  mute.mutate(muted, {
+                    onSuccess: () =>
+                      toast({
+                        title: muted ? "Foroom muted" : "Foroom unmuted",
+                        detail: muted ? "You stay in it, but won't hear from it." : undefined,
+                        tone: "success",
+                      }),
+                    onError: (e) => toast({ title: "Couldn't change that", detail: errorText(e), tone: "error" }),
+                  });
+                }}
               />
             ) : null}
             <GlassButton
@@ -345,12 +370,8 @@ export default function ForumScreen() {
         ) : null}
       </ScrollView>
 
-      {moderates ? (
-        <>
-          <HostRoomSheet forumId={f.id} visible={creating} onClose={() => setCreating(false)} />
-          <ModeratorsSheet forumId={f.id} visible={managing} onClose={() => setManaging(false)} />
-        </>
-      ) : null}
+      {canOpenRooms ? <HostRoomSheet forumId={f.id} visible={creating} onClose={() => setCreating(false)} /> : null}
+      {moderates ? <ModeratorsSheet forumId={f.id} visible={managing} onClose={() => setManaging(false)} /> : null}
       <InviteSheet
         forumId={f.id}
         forumName={f.name}

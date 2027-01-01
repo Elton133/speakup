@@ -2,7 +2,8 @@ import * as Notifications from "expo-notifications";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { useNotificationPrefs, useUpdateNotificationPrefs, type NotificationPrefs } from "@/api/account";
-import { Linking, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ActionSheetIOS, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { useQuietHours, useSetQuietHours } from "@/api/controls";
 import { errorText, useToast } from "@/components/toast";
 import { registerForPushNotificationsAsync } from "@/services/notifications";
 import { setInAppSounds, useInAppSounds } from "@/services/in-app-sounds";
@@ -22,12 +23,41 @@ const options: { key: keyof NotificationPrefs; title: string; detail: string }[]
   { key: "daily", title: "Today's question", detail: "One gentle nudge a day" },
 ];
 
+const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`);
+
+/** "22:00" → "10 pm". */
+function hourLabel(hhmm: string) {
+  const [h = 0, m = 0] = hhmm.split(":").map(Number);
+  const suffix = h < 12 ? "am" : "pm";
+  const twelve = h % 12 === 0 ? 12 : h % 12;
+  return m ? `${twelve}:${String(m).padStart(2, "0")} ${suffix}` : `${twelve} ${suffix}`;
+}
+
+/** Picks an hour from a list (an action sheet on iOS). */
+function pickHour(title: string, onPick: (hhmm: string) => void) {
+  const labels = HOURS.map(hourLabel);
+  if (Platform.OS === "ios") {
+    ActionSheetIOS.showActionSheetWithOptions({ title, options: [...labels, "Cancel"], cancelButtonIndex: labels.length, userInterfaceStyle: "dark" }, (i) => {
+      const h = HOURS[i];
+      if (h) onPick(h);
+    });
+  } else {
+    // Android alerts hold three buttons, so offer the usual ones.
+    const common = ["20:00", "21:00", "22:00", "23:00", "00:00", "06:00", "07:00", "08:00", "09:00"];
+    Alert.alert(title, undefined, [...common.map((h) => ({ text: hourLabel(h), onPress: () => onPick(h) })), { text: "Cancel", style: "cancel" as const }]);
+  }
+}
+
 export default function NotificationSettingsScreen() {
   const insets = useSafeAreaInsets();
   const prefs = useNotificationPrefs();
   const update = useUpdateNotificationPrefs();
   const toast = useToast();
   const sounds = useInAppSounds();
+  const quiet = useQuietHours();
+  const setQuiet = useSetQuietHours();
+  const saveQuiet = (patch: Parameters<typeof setQuiet.mutate>[0]) =>
+    setQuiet.mutate(patch, { onError: (e) => toast({ title: "Couldn't save quiet hours", detail: errorText(e), tone: "error" }) });
   // Whether this iPhone lets Forooms show notifications at all, separate from
   // the account's choices below. Checked each time the screen comes back,
   // since people flip it in iOS Settings.
@@ -125,6 +155,45 @@ export default function NotificationSettingsScreen() {
           </View>
         ))}
 
+        <SectionTitle>Quiet hours</SectionTitle>
+        <View style={styles.row}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.title}>Quiet hours</Text>
+            <Text style={styles.detail}>No push alerts overnight. Everything waits here in your activity.</Text>
+          </View>
+          <Switch
+            accessibilityLabel="Quiet hours"
+            value={quiet.data?.on ?? false}
+            disabled={!quiet.data}
+            onValueChange={(on) => saveQuiet({ on })}
+            trackColor={{ false: pin.fill, true: ORANGE }}
+            thumbColor="#FFFFFF"
+            ios_backgroundColor={pin.fill}
+          />
+        </View>
+        {quiet.data?.on ? (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Quiet from ${hourLabel(quiet.data.start)}`}
+              onPress={() => pickHour("Quiet from", (start) => saveQuiet({ start }))}
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={[styles.title, { flex: 1 }]}>From</Text>
+              <Text style={styles.value}>{hourLabel(quiet.data.start)}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Quiet until ${hourLabel(quiet.data.end)}`}
+              onPress={() => pickHour("Quiet until", (end) => saveQuiet({ end }))}
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={[styles.title, { flex: 1 }]}>Until</Text>
+              <Text style={styles.value}>{hourLabel(quiet.data.end)}</Text>
+            </Pressable>
+          </>
+        ) : null}
+
         <Text style={styles.footnote}>
           Under 18? You only get push alerts for replies, mentions and invites, never likes.
         </Text>
@@ -145,6 +214,7 @@ const styles = StyleSheet.create({
   },
   title: { color: pin.text, fontSize: 17, fontWeight: "500" },
   detail: { color: pin.muted, fontSize: 13 },
+  value: { color: ORANGE, fontSize: 17, fontWeight: "600" },
   deviceCard: {
     flexDirection: "row",
     alignItems: "center",

@@ -77,6 +77,8 @@ type LiveValue = {
   setHand: (up: boolean) => Promise<void>;
   setSpeaker: (userId: string, speaker: boolean) => Promise<void>;
   remove: (userId: string) => Promise<void>;
+  /** For the people running it: turn someone's mic off (they can turn it back on). */
+  muteMic: (userId: string) => Promise<void>;
   /** Forget an ended room (after its summary is dismissed). */
   reset: () => void;
 };
@@ -223,6 +225,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           } else if (topic === "capacity") {
             setCard((c) => (c ? { ...c, capacity: Number(data.capacity) || c.capacity, waiting: Number(data.waiting) || 0 } : c));
             setSeats((s) => ({ waiting: Number(data.waiting) || 0, latest: Number(data.waiting) ? s.latest : null }));
+          } else if (topic === "muted") {
+            // LiveKit has already turned the mic off (TrackMuted refreshes the
+            // button); this just says why. Tapping the mic turns it back on.
+            toast({ title: "Your mic was muted", detail: "Someone running the room muted you. Tap the mic to speak again." });
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
+            refresh();
           }
         } catch {
           // Not one of ours.
@@ -270,7 +278,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         .then(({ messages }) => setChat((live) => [...messages, ...live.filter((m) => !messages.some((h) => h.id === m.id))]))
         .catch(() => undefined);
     },
-    [client, float, refresh, stopAudio],
+    [client, float, refresh, stopAudio, toast],
   );
 
   const disconnect = useCallback(async () => {
@@ -475,6 +483,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       setHand: (up) => guarded(() => liveApi.hand(card!.id, up), up ? "Couldn't raise your hand" : "Couldn't lower your hand"),
       setSpeaker: (userId, speaker) => guarded(() => liveApi.speaker(card!.id, userId, speaker), "Couldn't change that"),
       remove: (userId) => guarded(() => liveApi.remove(card!.id, userId), "Couldn't remove them"),
+      muteMic: (userId) => guarded(() => liveApi.mute(card!.id, userId), "Couldn't mute them"),
       reset: () => {
         setStatus("idle");
         setCard(null);

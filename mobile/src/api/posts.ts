@@ -193,6 +193,19 @@ export function useDeletePost() {
 }
 
 /**
+ * The author edits their post: new text (checked again on the server, marked
+ * edited) and/or comments off or on. The server's copy replaces the cached one.
+ */
+export function useEditPost() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, ...patch }: { postId: string; body?: string; commentsOff?: boolean }) =>
+      api<{ post: ApiPost }>(`/posts/${postId}`, { method: "PATCH", data: patch }),
+    onSuccess: ({ post }) => patchPostInCaches(client, post.id, (p) => ({ ...p, ...post, reason: p.reason, rank: p.rank })),
+  });
+}
+
+/**
  * Like and save share one implementation: both are a toggle that has to feel
  * instant, so both write the new state into every cache before the request
  * leaves. On failure they write the captured previous values back rather than

@@ -1,4 +1,4 @@
-import { ArrowLeft01Icon, BubbleChatAddIcon, Link01Icon, MailAccount01Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, BubbleChatAddIcon, Link01Icon, MailAccount01Icon, NotificationOff01Icon } from "@hugeicons/core-free-icons";
 import { router, type Href } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, Share, StyleSheet, TextInput, View } from "react-native";
@@ -30,6 +30,8 @@ type Row = {
   preview: string;
   at: string | null;
   unread: boolean;
+  /** You muted it: a small bell-off by the name, and a grey dot. */
+  muted: boolean;
 };
 
 /**
@@ -59,6 +61,7 @@ export default function MessagesScreen() {
       preview: `${r.lastFromMe ? "You: " : ""}${r.lastMessagePreview}`,
       at: r.lastMessageAt,
       unread: r.unread,
+      muted: Boolean(r.muted),
     }));
     const groups: Row[] =
       filter === "all"
@@ -73,6 +76,7 @@ export default function MessagesScreen() {
               preview: c.description || "Circle",
               at: c.lastMessageAt,
               unread: c.unread,
+              muted: Boolean(c.muted),
             }))
         : [];
     const q = needle.trim().toLowerCase();
@@ -151,17 +155,18 @@ export default function MessagesScreen() {
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${item.name}${item.unread ? ", unread" : ""}: ${item.preview}`}
+            accessibilityLabel={`${item.name}${item.muted ? ", muted" : ""}${item.unread ? ", unread" : ""}: ${item.preview}`}
             onPress={() => open(item)}
             style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
           >
-            <View style={styles.unreadSlot}>{item.unread ? <View style={styles.dot} /> : null}</View>
+            <View style={styles.unreadSlot}>{item.unread ? <View style={[styles.dot, item.muted && styles.dotMuted]} /> : null}</View>
             <PinAvatar name={item.avatar.name} color={item.avatar.color} url={item.avatar.url} size={44} />
             <View style={{ flex: 1, gap: 2 }}>
               <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
                 <Text numberOfLines={1} style={[styles.name, { flexShrink: 1 }]}>
                   {item.name}
                 </Text>
+                {item.muted ? <Icon icon={NotificationOff01Icon} size={13} color={pin.muted} strokeWidth={2} /> : null}
                 {item.at ? <Text style={styles.time}>{relativeTime(item.at)}</Text> : null}
               </View>
               <Text numberOfLines={1} style={[styles.preview, item.unread && { color: pin.text, fontWeight: "600" }]}>
@@ -280,6 +285,7 @@ const styles = StyleSheet.create({
   filters: { paddingBottom: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingRight: 16, paddingVertical: 10 },
   unreadSlot: { width: 18, alignItems: "center" },
+  dotMuted: { backgroundColor: "#5A5A5A" },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: ORANGE },
   name: { color: pin.text, fontSize: 16, fontWeight: "700" },
   time: { color: pin.muted, fontSize: 12 },

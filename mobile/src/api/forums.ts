@@ -325,6 +325,18 @@ export function useUpdateForumImages(id: string) {
   });
 }
 
+/** The owner deletes the foroom for everyone. */
+export function useDeleteForum(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api(`/forums/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      client.removeQueries({ queryKey: fk.forum(id) });
+      client.invalidateQueries({ queryKey: ["forums"] });
+    },
+  });
+}
+
 /** Owners and moderators: rename the foroom, rewrite its description, change its settings. */
 export function useUpdateForum(id: string) {
   const client = useQueryClient();
@@ -346,6 +358,19 @@ export function useUpdateRoom(forumId: string, channelId: string) {
     mutationFn: (input: { name?: string; topic?: string; access?: "everyone" | "members"; pinned?: RoomPin | null }) =>
       api(`/forums/${forumId}/channels/${channelId}`, { method: "PATCH", data: input }),
     onSuccess: () => client.invalidateQueries({ queryKey: fk.forum(forumId) }),
+  });
+}
+
+/** Unsend your own message in a room, or (moderators) delete anyone's. Photos go with it. */
+export function useDeleteChannelMessage(forumId: string, channelId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (messageId: string) => api(`/forums/${forumId}/channels/${channelId}/messages/${messageId}`, { method: "DELETE" }),
+    onSuccess: (_r, messageId) => {
+      client.setQueryData<{ pages: { messages: { id: string }[] }[]; pageParams: unknown[] }>(fk.messages(forumId, channelId), (data) =>
+        data ? { ...data, pages: data.pages.map((p) => ({ ...p, messages: p.messages.filter((m) => m.id !== messageId) })) } : data,
+      );
+    },
   });
 }
 
@@ -423,5 +448,115 @@ export function useReactChannelMessage(forumId: string, channelId: string) {
     onMutate: ({ messageId, emoji }) => patch(messageId, (r) => withMyReaction(r, emoji)),
     onSuccess: ({ reactions }, { messageId }) => patch(messageId, () => reactions),
     onError: () => client.invalidateQueries({ queryKey: key }),
+  });
+}
+
+/* ----------------------------------------------------------- managing ---- */
+
+export type BannedPerson = ApiAuthor & { bannedAt: string };
+
+function refreshPeople(client: ReturnType<typeof useQueryClient>, forumId: string) {
+  void client.invalidateQueries({ queryKey: ["forums", "members", forumId] });
+  void client.invalidateQueries({ queryKey: ["forums", "bans", forumId] });
+  void client.invalidateQueries({ queryKey: fk.forum(forumId) });
+}
+
+/** The owner hands the foroom to someone in it; they stay on as a moderator. */
+export function useHandOverForum(forumId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => api<{ forum: Forum }>(`/forums/${forumId}/owner`, { method: "POST", data: { userId } }),
+    onSuccess: (data) => client.setQueryData(fk.forum(forumId), data),
+    onSettled: () => {
+      refreshPeople(client, forumId);
+      void client.invalidateQueries({ queryKey: fk.mine() });
+    },
+  });
+}
+
+/** Moderators remove someone (they can join again) or ban them (they can't). */
+export function useRemoveMember(forumId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, ban }: { userId: string; ban: boolean }) =>
+      ban
+        ? api(`/forums/${forumId}/bans`, { method: "POST", data: { userId } })
+        : api(`/forums/${forumId}/members/${userId}`, { method: "DELETE" }),
+    onSettled: () => refreshPeople(client, forumId),
+  });
+}
+
+/** Who's banned from the foroom (moderators only). */
+export function useForumBans(forumId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["forums", "bans", forumId] as const,
+    queryFn: () => api<{ banned: BannedPerson[] }>(`/forums/${forumId}/bans`),
+    select: (d) => d.banned,
+    enabled,
+  });
+}
+
+/** Lift a ban: they can join again. */
+export function useUnban(forumId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => api(`/forums/${forumId}/bans/${userId}`, { method: "DELETE" }),
+    onSettled: () => refreshPeople(client, forumId),
+  });
+}
+
+/** The host or moderators delete a room (its chat goes, a live in it ends). */
+export function useDeleteRoom(forumId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (channelId: string) => api(`/forums/${forumId}/channels/${channelId}`, { method: "DELETE" }),
+    onSuccess: (_r, channelId) => {
+      client.setQueryData<{ forum: Forum }>(fk.forum(forumId), (d) =>
+        d ? { forum: { ...d.forum, channels: d.forum.channels.filter((c) => c.id !== channelId) } } : d,
+      );
+      client.removeQueries({ queryKey: fk.messages(forumId, channelId) });
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: fk.all }),
+  });
+}
+
+/** Moderators put the rooms in order (every room id, top first). Shows at once. */
+export function useReorderRooms(forumId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api(`/forums/${forumId}/channels/order`, { method: "PATCH", data: { ids } }),
+    onMutate: async (ids) => {
+      await client.cancelQueries({ queryKey: fk.forum(forumId) });
+      const before = client.getQueryData<{ forum: Forum }>(fk.forum(forumId));
+      client.setQueryData<{ forum: Forum }>(fk.forum(forumId), (d) => {
+        if (!d) return d;
+        const byId = new Map(d.forum.channels.map((c) => [c.id, c]));
+        return { forum: { ...d.forum, channels: ids.map((i) => byId.get(i)).filter((c): c is ForumChannel => Boolean(c)) } };
+      });
+      return { before };
+    },
+    onError: (_e, _ids, ctx) => {
+      if (ctx?.before) client.setQueryData(fk.forum(forumId), ctx.before);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: fk.forum(forumId) }),
+  });
+}
+
+/** Mute a foroom: you stay in it but hear nothing from it. */
+export function useMuteForum(forumId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (muted: boolean) => api(`/forums/${forumId}/membership`, { method: "PATCH", data: { muted } }),
+    onMutate: (muted) => {
+      client.setQueryData<{ forum: Forum }>(fk.forum(forumId), (d) => (d ? { forum: { ...d.forum, viewerMuted: muted } } : d));
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: fk.forum(forumId) }),
+  });
+}
+
+/** Moderators reset the invite links: every shared link stops working. */
+export function useResetInvites(forumId: string) {
+  return useMutation({
+    mutationFn: () => api<{ revoked: number }>(`/forums/${forumId}/invites`, { method: "DELETE" }),
   });
 }

@@ -1,4 +1,4 @@
-import { Add01Icon, ArrowLeft01Icon, GlobeIcon, LockIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowLeft01Icon, GlobeIcon, LockIcon, NotificationOff01Icon } from "@hugeicons/core-free-icons";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { router, type Href } from "expo-router";
@@ -139,7 +139,7 @@ function CircleTile({ circle, index, width }: { circle: Circle; index: number; w
     <Animated.View entering={reduced ? undefined : FadeInDown.duration(320).delay(Math.min(index, 8) * 50)} style={[{ width }, style]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${circle.name}, ${circle.memberCount} members${circle.unread ? ", new messages" : ""}`}
+        accessibilityLabel={`${circle.name}, ${circle.memberCount} members${circle.muted ? ", muted" : ""}${circle.unread ? ", new messages" : ""}`}
         onPress={() => open(circle)}
         onPressIn={() => press.set(withSpring(0.96, { damping: 26, stiffness: 400 }))}
         onPressOut={() => press.set(withSpring(1, { damping: 26, stiffness: 300 }))}
@@ -149,8 +149,15 @@ function CircleTile({ circle, index, width }: { circle: Circle; index: number; w
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { experimental_backgroundImage: TILE_SHADE }]} />
 
         <View style={styles.tileTop}>
-          <View style={styles.chip}>
-            <Icon icon={isPublic ? GlobeIcon : LockIcon} size={12} color="#FFFFFF" strokeWidth={2} />
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            <View style={styles.chip}>
+              <Icon icon={isPublic ? GlobeIcon : LockIcon} size={12} color="#FFFFFF" strokeWidth={2} />
+            </View>
+            {circle.muted ? (
+              <View style={styles.chip}>
+                <Icon icon={NotificationOff01Icon} size={12} color="#FFFFFF" strokeWidth={2} />
+              </View>
+            ) : null}
           </View>
           {circle.unread ? (
             <View style={styles.newPill}>

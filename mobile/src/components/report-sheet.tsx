@@ -33,7 +33,7 @@ import type { ApiPost } from "@/api/types";
 import { report, type ReportTarget } from "@/api/account";
 import { pin } from "@/theme/pin";
 
-/** The same ten reasons as the post-actions route. */
+/** The same ten reasons as the post-actions route. Used for posts, comments, messages and accounts. */
 const REASONS: SheetOption[] = [
   { key: "Spam", label: "Spam", description: "Misleading or repetitive posts", icon: SpamIcon },
   {
@@ -118,7 +118,7 @@ export function ReportSheet({
       title={reason ? undefined : `Report ${subject?.noun ?? "post"}`}
     >
       {reason ? (
-        <Thanks reason={reason} onDone={onClose} />
+        <Thanks reason={reason} noun={subject?.noun ?? "post"} onDone={onClose} />
       ) : (
         <>
           <Text style={styles.lede}>Why are you reporting this? Only our team sees this.</Text>
@@ -150,7 +150,7 @@ export function ReportSheet({
   );
 }
 
-function Thanks({ reason, onDone }: { reason: string; onDone: () => void }) {
+function Thanks({ reason, noun, onDone }: { reason: string; noun: string; onDone: () => void }) {
   const reduced = useReducedMotion();
   const ring = useSharedValue(reduced ? 1 : 0);
   const check = useSharedValue(reduced ? 1 : 0);
@@ -193,8 +193,8 @@ function Thanks({ reason, onDone }: { reason: string; onDone: () => void }) {
           Thanks for telling us
         </Text>
         <Text style={styles.thanksDetail}>
-          We&apos;ll look at this post for {reason.toLowerCase()}. You won&apos;t be named to the
-          person who shared it.
+          We&apos;ll look at this {noun} for {reason.toLowerCase()}. You won&apos;t be named to
+          the person {noun === "account" ? "you reported" : "who shared it"}.
         </Text>
       </Animated.View>
       <Animated.View entering={reduced ? undefined : FadeIn.delay(360).duration(300)}>

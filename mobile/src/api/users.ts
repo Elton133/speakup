@@ -144,3 +144,12 @@ export function useFollowingRecent(enabled = true) {
     staleTime: 60_000,
   });
 }
+
+/**
+ * Whether a username is free right now (the sign-up lookup). Your own current
+ * one reads as taken, so check that before calling.
+ */
+export async function isHandleAvailable(handle: string) {
+  const { available } = await api<{ suggestions: string[]; available?: boolean }>("/auth/handles", { params: { handle } });
+  return Boolean(available);
+}

@@ -10,7 +10,7 @@ import { Icon } from "@/components/icon";
 import { PinAvatar } from "@/components/pin-ui";
 import { errorText, useToast } from "@/components/toast";
 import { useSetBlocked } from "@/api/account";
-import { sk, useReactRoomMessage, useRoomMessages, useSendRoomMessage, useUnsendRoomMessage } from "@/api/social";
+import { sk, useDeclineRoom, useMuteRoom, useReactRoomMessage, useRoomMessages, useSendRoomMessage, useUnsendRoomMessage } from "@/api/social";
 import { useAuth } from "@/auth/auth-context";
 import { useLiveChat } from "@/lib/realtime";
 import { useToggleFollow } from "@/api/users";
@@ -32,6 +32,8 @@ export default function RoomScreen() {
   const live = useLiveChat("dm", id, sk.room(id), user?.displayName);
   const follow = useToggleFollow();
   const block = useSetBlocked();
+  const mute = useMuteRoom(id);
+  const decline = useDeclineRoom();
   const [note, setNote] = useState<string | null>(null);
   const room = messages.data?.pages[0]?.room;
   const them = room?.with;
@@ -60,37 +62,78 @@ export default function RoomScreen() {
 
   function menu() {
     if (!them) return;
-    const actions = ["View profile", `Block ${first}`, "Delete chat", "Cancel"];
-    const run = (i: number) => {
-      if (i === 0) openProfile?.();
-      if (i === 1)
-        Alert.alert(`Block ${them.displayName}?`, "They won't be able to message you or see your posts.", [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Block",
-            style: "destructive",
-            onPress: () => block.mutate({ userId: them.id, blocked: true }, { onSuccess: () => router.back() }),
-          },
-        ]);
-      if (i === 2)
-        api(`/rooms/${id}`, { method: "DELETE" })
-          .then(() => {
-            void client.invalidateQueries({ queryKey: ["rooms"] });
-            router.back();
-          })
-          .catch((e) => toast({ title: "Couldn't delete the chat", detail: errorText(e), tone: "error" }));
-    };
+    const muted = Boolean(room?.muted);
+    const options: { label: string; destructive?: boolean; run: () => void }[] = [
+      { label: "View profile", run: () => openProfile?.() },
+      {
+        label: muted ? "Unmute" : "Mute",
+        run: () =>
+          mute.mutate(!muted, {
+            onSuccess: () => {
+              Haptics.selectionAsync().catch(() => undefined);
+              toast({ title: muted ? "Unmuted" : `Muted ${first}`, detail: muted ? undefined : "No sounds or alerts from this chat. It still shows when there's something new." });
+            },
+            onError: (e) => toast({ title: "Couldn't change that", detail: errorText(e), tone: "error" }),
+          }),
+      },
+      ...(room?.request
+        ? [
+            {
+              label: "Decline request",
+              destructive: true,
+              run: () =>
+                decline.mutate(id, {
+                  onSuccess: () => {
+                    toast({ title: "Request declined" });
+                    router.back();
+                  },
+                  onError: (e) => toast({ title: "Couldn't decline that", detail: errorText(e), tone: "error" }),
+                }),
+            },
+          ]
+        : []),
+      {
+        label: `Block ${first}`,
+        destructive: true,
+        run: () =>
+          Alert.alert(`Block ${them.displayName}?`, "They won't be able to message you or see your posts.", [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Block",
+              style: "destructive",
+              onPress: () => block.mutate({ userId: them.id, blocked: true }, { onSuccess: () => router.back() }),
+            },
+          ]),
+      },
+      {
+        label: "Delete chat",
+        destructive: true,
+        run: () =>
+          api(`/rooms/${id}`, { method: "DELETE" })
+            .then(() => {
+              void client.invalidateQueries({ queryKey: ["rooms"] });
+              router.back();
+            })
+            .catch((e) => toast({ title: "Couldn't delete the chat", detail: errorText(e), tone: "error" })),
+      },
+    ];
+    const labels = [...options.map((o) => o.label), "Cancel"];
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
-        { options: actions, cancelButtonIndex: 3, destructiveButtonIndex: [1, 2], userInterfaceStyle: "dark" },
-        run,
+        {
+          options: labels,
+          cancelButtonIndex: options.length,
+          destructiveButtonIndex: options.flatMap((o, i) => (o.destructive ? [i] : [])),
+          userInterfaceStyle: "dark",
+        },
+        (i) => {
+          if (i < options.length) options[i]!.run();
+        },
       );
     } else {
       Alert.alert(them.displayName, undefined, [
-        { text: actions[0], onPress: () => run(0) },
-        { text: actions[1], style: "destructive", onPress: () => run(1) },
-        { text: actions[2], style: "destructive", onPress: () => run(2) },
-        { text: "Cancel", style: "cancel" },
+        ...options.map((o) => ({ text: o.label, style: o.destructive ? ("destructive" as const) : ("default" as const), onPress: o.run })),
+        { text: "Cancel", style: "cancel" as const },
       ]);
     }
   }
@@ -131,13 +174,14 @@ export default function RoomScreen() {
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
       <PrivateChatHeader
         title={them?.displayName ?? name ?? "Chat"}
-        subtitle={them ? `@${them.handle} · tap for profile` : undefined}
+        subtitle={them ? `@${them.handle} · ${room?.muted ? "muted" : "tap for profile"}` : undefined}
         avatar={them ? <PinAvatar name={them.displayName} color={them.avatarColor} url={them.avatarUrl} size={38} /> : undefined}
         locked={room ? !room.followsYou : false}
         onPressTitle={openProfile}
         onMore={them ? menu : undefined}
       />
       <Chat
+        reportKind="room_message"
         lines={lines}
         loading={messages.isPending}
         sending={send.isPending}

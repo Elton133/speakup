@@ -1,8 +1,10 @@
 import { Add01Icon, CircleArrowUp01Icon, SentIcon } from "@hugeicons/core-free-icons";
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Pressable,
   ScrollView,
@@ -15,7 +17,8 @@ import { Icon } from "@/components/icon";
 import { PinSheet } from "@/components/pin-sheet";
 import { PinAvatar } from "@/components/pin-ui";
 import { errorText, useToast } from "@/components/toast";
-import { flattenPages, useCreatePost, useReplies } from "@/api/posts";
+import { ReportSheet } from "@/components/report-sheet";
+import { flattenPages, useCreatePost, useDeletePost, useReplies } from "@/api/posts";
 import type { ApiPost } from "@/api/types";
 import { relativeTime } from "@/lib/format";
 import { pin } from "@/theme/pin";
@@ -26,10 +29,18 @@ const ORANGE = "#EC5800";
 /** One-tap replies that keep a conversation going. */
 const QUICK_REPLIES = ["So true", "Tell me more", "Same here", "Thanks for sharing"];
 
-function Comment({ reply }: { reply: ApiPost }) {
+function Comment({ reply, onLongPress }: { reply: ApiPost; onLongPress?: () => void }) {
   const name = reply.author?.displayName ?? "Anonymous";
   return (
-    <View style={styles.comment}>
+    <Pressable
+      disabled={!onLongPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
+      accessibilityHint={onLongPress ? "Long-press for options" : undefined}
+      accessibilityActions={onLongPress ? [{ name: "longpress", label: "Options" }] : undefined}
+      onAccessibilityAction={() => onLongPress?.()}
+      style={({ pressed }) => [styles.comment, pressed && { backgroundColor: "#121212" }]}
+    >
       <Pressable
         disabled={!reply.author}
         onPress={() =>
@@ -48,10 +59,11 @@ function Comment({ reply }: { reply: ApiPost }) {
           <Text style={styles.commentName}>{name}</Text>
           {"  "}
           {relativeTime(reply.createdAt)}
+          {reply.editedAt ? " · edited" : ""}
         </Text>
         <Text style={styles.commentBody}>{reply.body}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -69,9 +81,50 @@ export function CommentsSheet({
   const toast = useToast();
   const replies = useReplies(visible ? post.id : undefined);
   const create = useCreatePost();
+  const remove = useDeletePost();
   const [draft, setDraft] = useState("");
+  const [reporting, setReporting] = useState<ApiPost | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const rows = flattenPages(replies.data);
   const count = post.counts.replies;
+  const commentsOff = Boolean(post.commentsOff);
+  const ownPost = Boolean(post.viewer?.isAuthor);
+
+  /**
+   * Long-press a comment: delete your own; on your own post, remove anyone's;
+   * report other people's.
+   */
+  function options(reply: ApiPost) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    const mine = Boolean(reply.viewer?.isAuthor);
+    const canRemove = mine || ownPost;
+    const del = () =>
+      Alert.alert(
+        mine ? "Delete your comment?" : "Remove this comment?",
+        mine ? undefined : "It's removed from your post for everyone.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: mine ? "Delete" : "Remove",
+            style: "destructive",
+            onPress: () =>
+              remove.mutate(reply, {
+                onSuccess: () => toast({ title: mine ? "Comment deleted." : "Comment removed.", tone: "success" }),
+                onError: (error) => toast({ title: "Couldn't remove it", detail: errorText(error), tone: "error" }),
+              }),
+          },
+        ],
+      );
+    const rep = () => {
+      setReporting(reply);
+      setReportOpen(true);
+    };
+    Alert.alert(mine ? "Your comment" : `Comment by ${reply.author?.displayName ?? "someone"}`, undefined, [
+      ...(canRemove ? [{ text: mine ? "Delete" : "Remove comment", style: "destructive" as const, onPress: del }] : []),
+      ...(mine ? [] : [{ text: "Report", onPress: rep }]),
+      { text: "Cancel", style: "cancel" as const },
+    ]);
+  }
 
   function send(text: string) {
     const body = text.trim();
@@ -110,7 +163,9 @@ export function CommentsSheet({
       <FlatList
         data={rows}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <Comment reply={item} />}
+        renderItem={({ item }) => (
+          <Comment reply={item} onLongPress={post.viewer ? () => options(item) : undefined} />
+        )}
         keyboardShouldPersistTaps="handled"
         // Scrolling down through the comments drags the keyboard away with it.
         keyboardDismissMode="interactive"
@@ -125,12 +180,23 @@ export function CommentsSheet({
           ) : (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>No comments yet</Text>
-              <Text style={styles.emptyDetail}>Say the first honest thing.</Text>
+              <Text style={styles.emptyDetail}>
+                {commentsOff ? "Comments are off for this post." : "Say the first honest thing."}
+              </Text>
             </View>
           )
         }
       />
 
+      {commentsOff ? (
+        <View style={[styles.footer, styles.off]}>
+          <Text style={styles.offText}>
+            {ownPost
+              ? "You turned comments off. Turn them back on from the post's … menu."
+              : "Comments are off for this post."}
+          </Text>
+        </View>
+      ) : (
       <View style={styles.footer}>
         <ScrollView
           horizontal
@@ -188,6 +254,13 @@ export function CommentsSheet({
           </View>
         </View>
       </View>
+      )}
+      <ReportSheet
+        post={null}
+        target={reporting ? { type: "post", id: reporting.id, noun: "comment" } : null}
+        visible={reportOpen}
+        onClose={() => setReportOpen(false)}
+      />
     </PinSheet>
   );
 }
@@ -206,6 +279,8 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     gap: 10,
   },
+  off: { paddingHorizontal: 24, paddingBottom: 14, alignItems: "center" },
+  offText: { color: pin.muted, fontSize: 14, lineHeight: 19, textAlign: "center" },
   quickRow: { gap: 8, paddingHorizontal: 16 },
   quick: {
     height: 36,

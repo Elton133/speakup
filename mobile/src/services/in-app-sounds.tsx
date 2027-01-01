@@ -18,7 +18,7 @@ import { useLive } from "@/live/session";
  *   ping     a reply, a mention, an invite, someone joining your foroom
  *
  * Quiet on purpose for likes, reactions and follows (they'd never stop), for
- * the chat you're already reading, and while you're in a live (it would go
+ * the chat you're already reading, for a DM or circle you muted (`quiet`), and while you're in a live (it would go
  * out over your mic). One sound at most every couple of seconds. People can
  * turn them off in notification settings.
  */
@@ -102,13 +102,13 @@ export function InAppSounds() {
   useEffect(() => {
     const s = getSocket();
     if (!s) return;
-    const onNotification = (n: { type?: string; channelId?: string | null; liveId?: string | null }) => {
+    const onNotification = (n: { type?: string; channelId?: string | null; liveId?: string | null; quiet?: boolean }) => {
       // The bell's count and the list catch up whether or not a sound plays.
       void client.invalidateQueries({ queryKey: ["notifications"], predicate: (q) => q.queryKey[1] !== "prefs" });
       const sound = n.type ? SOUND_FOR[n.type] : undefined;
       const now = Date.now();
       const st = state.current;
-      if (!sound || !enabled || AppState.currentState !== "active" || st.inLive) return;
+      if (!sound || n.quiet || !enabled || AppState.currentState !== "active" || st.inLive) return;
       // Already looking at it: the chat updates on its own.
       if (n.channelId && st.pathname.includes(n.channelId)) return;
       if (n.liveId && st.pathname.includes(n.liveId)) return;

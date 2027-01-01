@@ -81,6 +81,10 @@ export type ApiPost = {
   parentId: string | null;
   rootId: string | null;
   replyAudience: ReplyAudience;
+  /** The author turned comments off: no reply box. */
+  commentsOff?: boolean;
+  /** Set once the author has edited the text (ISO). */
+  editedAt?: string | null;
   counts: { likes: number; replies: number; reposts: number };
   /** Per-type reaction counts. Missing types (or a missing map) mean 0. */
   reactions?: Partial<Record<ReactionType, number>>;

@@ -112,6 +112,7 @@ export default function CircleScreen() {
         {members.length < 3 ? <StagePrompt /> : null}
       </ScrollView>
       <Chat
+        reportKind="circle_message"
         stage={{ hint: member ? "be the first to post in the chat" : "the chat is for members" }}
         footer={joinBar}
         lines={lines}

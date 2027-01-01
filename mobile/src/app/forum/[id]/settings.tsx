@@ -1,14 +1,15 @@
 import { Cancel01Icon, CrownIcon, Radio01Icon, UserGroupIcon, Add01Icon } from "@hugeicons/core-free-icons";
+import { BannedList, InviteReset, MembersSection, RoomsOrder } from "@/components/forum-manage";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { ChoiceRow } from "@/components/choice-row";
 import { Icon } from "@/components/icon";
 import { errorText, useToast } from "@/components/toast";
-import { ROOM_SIZES, canModerate, useForum, useUpdateForum, type ForumSettings } from "@/api/forums";
+import { ROOM_SIZES, canModerate, useDeleteForum, useForum, useUpdateForum, type ForumSettings } from "@/api/forums";
 import { FIELD_FILL, fieldInput } from "@/theme/field";
 import { pin } from "@/theme/pin";
 import { BUTTON_HEIGHT, buttonLabel, hint, sheetTitle, smallLabel } from "@/theme/type";
@@ -20,6 +21,8 @@ const DEFAULTS: ForumSettings = { roomSize: 50, goLive: "members", openRooms: "m
  * Foroom settings (owner and moderators): its name and description, how
  * many fit in a live, who can go live and who can open rooms. Each choice
  * saves as soon as it's tapped; the name and description save together.
+ * Below: the rooms in order, the people (moderators, remove, ban, hand
+ * over), who's banned, the invite link, and (owner) deleting the foroom.
  */
 export default function ForumSettingsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,6 +30,7 @@ export default function ForumSettingsScreen() {
   const toast = useToast();
   const forum = useForum(id);
   const update = useUpdateForum(id ?? "");
+  const remove = useDeleteForum(id ?? "");
   const [name, setName] = useState<string | null>(null);
   const [about, setAbout] = useState<string | null>(null);
   const f = forum.data;
@@ -188,6 +192,39 @@ export default function ForumSettingsScreen() {
             <Icon icon={Radio01Icon} size={16} color={pin.muted} strokeWidth={1.8} />
             <Text style={[styles.hint, { flex: 1 }]}>A foroom can have up to 20 rooms. Changes apply to new lives; one that&apos;s on keeps its size until its host changes it.</Text>
           </View>
+
+          <RoomsOrder forum={f} />
+          <MembersSection forum={f} />
+          <BannedList forumId={f.id} />
+          <InviteReset forumId={f.id} />
+
+          {f.viewerRole === "owner" ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ busy: remove.isPending }}
+              disabled={remove.isPending}
+              onPress={() =>
+                Alert.alert(`Delete “${f.name}” for everyone?`, "Its rooms, chats and photos go for every member, and any live in it ends. This can't be undone.", [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Delete foroom",
+                    style: "destructive",
+                    onPress: () =>
+                      remove.mutate(undefined, {
+                        onSuccess: () => {
+                          toast({ title: "Foroom deleted", tone: "success" });
+                          router.dismissTo("/forums");
+                        },
+                        onError: (e) => toast({ title: "Couldn't delete it", detail: errorText(e), tone: "error" }),
+                      }),
+                  },
+                ])
+              }
+              style={({ pressed }) => [styles.danger, pressed && { opacity: 0.7 }]}
+            >
+              {remove.isPending ? <ActivityIndicator color="#FF6B5B" /> : <Text style={styles.dangerText}>delete foroom</Text>}
+            </Pressable>
+          ) : null}
         </View>
       )}
     </ScrollView>
@@ -215,4 +252,6 @@ const styles = StyleSheet.create({
   sizeText: smallLabel,
   choices: { gap: 4 },
   note: { flexDirection: "row", gap: 8, marginTop: 14, paddingHorizontal: 2 },
+  danger: { marginTop: 30, height: BUTTON_HEIGHT, borderRadius: BUTTON_HEIGHT / 2, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "#5A2A22" },
+  dangerText: { ...buttonLabel, color: "#FF6B5B" },
 });

@@ -1,4 +1,4 @@
-import { ArrowDown01Icon, ArrowLeft01Icon, ArrowTurnBackwardIcon, Cancel01Icon, GlobeIcon, ArrowUp02Icon, Camera01Icon, Clock01Icon, Copy01Icon, Delete02Icon, Image01Icon, StickerIcon, LockIcon, Mic01Icon, MoreHorizontalIcon, Share03Icon, SmileIcon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowLeft01Icon, ArrowTurnBackwardIcon, Cancel01Icon, GlobeIcon, ArrowUp02Icon, Camera01Icon, Clock01Icon, Copy01Icon, Delete02Icon, Flag02Icon, Image01Icon, StickerIcon, LockIcon, Mic01Icon, MoreHorizontalIcon, Share03Icon, SmileIcon } from "@hugeicons/core-free-icons";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { cardFor } from "@/theme/cards";
@@ -17,6 +17,7 @@ import { PhotoBubble, RecordingBar, VideoBubble, VoiceBubble, usePhotoSender, us
 import { StickerMedia, StickerSheet } from "@/components/stickers";
 import { useSaveSticker } from "@/api/stickers";
 import { errorText, useToast } from "@/components/toast";
+import { ReportSheet } from "@/components/report-sheet";
 import { DRAWER_FILL, StageDrawer } from "@/components/stage-drawer";
 import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { goBack } from "@/lib/navigation";
@@ -288,12 +289,14 @@ function TapbackMenu({
   onReact,
   onReply,
   onDelete,
+  onReport,
 }: {
   target: { line: ChatLine; y: number } | null;
   onClose: () => void;
   onReact?: (line: ChatLine, emoji: string | null) => void;
   onReply?: (line: ChatLine) => void;
   onDelete?: (line: ChatLine) => void;
+  onReport?: (line: ChatLine) => void;
 }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -395,6 +398,20 @@ function TapbackMenu({
               <Text style={[styles.menuActionText, { color: "#FF6B6B" }]}>{line.canDelete === "unsend" ? "Unsend" : "Delete"}</Text>
             </Pressable>
           ) : null}
+          {onReport && !line.mine && !line.held ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => undefined);
+                onClose();
+                onReport(line);
+              }}
+              style={({ pressed }) => [styles.menuAction, { alignSelf: "flex-start" }, pressed && { opacity: 0.7 }]}
+            >
+              <Icon icon={Flag02Icon} size={17} color="#FF6B6B" strokeWidth={1.8} />
+              <Text style={[styles.menuActionText, { color: "#FF6B6B" }]}>Report</Text>
+            </Pressable>
+          ) : null}
           {line.body ? (
             <Pressable
               accessibilityRole="button"
@@ -445,6 +462,7 @@ export function Chat({
   onCancelReply,
   onTyping,
   onDelete,
+  reportKind,
   backgroundSeed,
 }: {
   lines: ChatLine[];
@@ -482,6 +500,12 @@ export function Chat({
   onTyping?: () => void;
   /** Unsend or delete a message (lines say which with `canDelete`). */
   onDelete?: (line: ChatLine) => void;
+  /**
+   * Long-press → Report on other people's messages. What kind of message this
+   * chat holds, as the server's report targets name them: "message" (a foroom
+   * room), "room_message" (a DM) or "circle_message".
+   */
+  reportKind?: "message" | "room_message" | "circle_message";
   /** Picks this chat's background card (e.g. the conversation's id), so each chat keeps its own. */
   backgroundSeed?: string;
 }) {
@@ -505,6 +529,9 @@ export function Chat({
   const [open, setOpen] = useState(false);
   const bottomPad = stage && keyboard ? 10 : Math.max(insets.bottom, 10);
   const [pressed, setPressed] = useState<{ line: ChatLine; y: number } | null>(null);
+  // The message being reported; kept while the sheet slides away.
+  const [reporting, setReporting] = useState<ChatLine | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [stickers, setStickers] = useState(false);
   // A chat photo opened full screen.
   const [viewing, setViewing] = useState<string | null>(null);
@@ -778,7 +805,30 @@ export function Chat({
   );
   const overlays = (
     <>
-      <TapbackMenu target={pressed} onClose={() => setPressed(null)} onReact={onReact} onReply={onReply} onDelete={onDelete} />
+      <TapbackMenu
+        target={pressed}
+        onClose={() => setPressed(null)}
+        onReact={onReact}
+        onReply={onReply}
+        onDelete={onDelete}
+        onReport={
+          reportKind
+            ? (line) => {
+                setReporting(line);
+                // Let the menu's fade finish before the sheet rises.
+                setTimeout(() => setReportOpen(true), 220);
+              }
+            : undefined
+        }
+      />
+      {reportKind ? (
+        <ReportSheet
+          post={null}
+          target={reporting ? { type: reportKind, id: reporting.id, noun: "message" } : null}
+          visible={reportOpen}
+          onClose={() => setReportOpen(false)}
+        />
+      ) : null}
       {onSendMedia ? (
         <StickerSheet
           visible={stickers}
@@ -956,7 +1006,7 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: "#161616",
   },
-  input: { flex: 1, maxHeight: 120, paddingTop: 6, paddingBottom: 6, color: pin.text, fontSize: 19, fontFamily: "GoogleSansFlex" },
+  input: { flex: 1, maxHeight: 120, paddingTop: 7, paddingBottom: 7, color: pin.text, fontSize: 16, lineHeight: 21, fontFamily: "GoogleSansFlex" },
   send: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   intro: { alignItems: "center", gap: 10, maxWidth: 300 },
   introTitle: { color: pin.text, fontSize: 20, fontWeight: "700", textAlign: "center", marginTop: 8 },

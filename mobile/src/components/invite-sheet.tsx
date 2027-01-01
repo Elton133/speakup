@@ -55,10 +55,15 @@ export function InviteSheet({
   // Only members can invite: the link is made once we know you're in.
   const member = Boolean(forum.data?.viewerRole);
   const join = useToggleMembership();
-  const { mutate, isIdle } = create;
+  const { mutate, isIdle, reset } = create;
   useEffect(() => {
     if (visible && isIdle && member) mutate();
   }, [visible, isIdle, member, mutate]);
+  // Ask again each time it opens: the server hands back the same link unless
+  // a moderator reset the links meanwhile.
+  useEffect(() => {
+    if (!visible) reset();
+  }, [visible, reset]);
 
   useEffect(() => {
     if (!copied) return;
