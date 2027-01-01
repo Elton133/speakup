@@ -8,7 +8,7 @@ import Animated, { Extrapolation, interpolate, useAnimatedStyle, useSharedValue,
 import { scheduleOnRN } from "react-native-worklets";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
-import { useSuggestedPeople, useToggleFollow, type SuggestedPerson } from "@/api/users";
+import { usePassPerson, useSuggestedPeople, useToggleFollow, type SuggestedPerson } from "@/api/users";
 import { formatCount } from "@/lib/format";
 import { pin } from "@/theme/pin";
 
@@ -22,8 +22,9 @@ const DECIDE_AT = 110;
  * Make friends screen and in onboarding.
  */
 export function MakeFriendsDeck({ height = 440 }: { height?: number }) {
-  const suggested = useSuggestedPeople();
+  const suggested = useSuggestedPeople(true, 20);
   const toggle = useToggleFollow();
+  const pass = usePassPerson();
   const [index, setIndex] = useState(0);
   const people = suggested.data ?? [];
   const left = people.slice(index);
@@ -36,6 +37,19 @@ export function MakeFriendsDeck({ height = 440 }: { height?: number }) {
         <Text style={styles.doneText}>
           {people.length ? "Check back soon for more people to meet." : "As more people join, you'll find them here."}
         </Text>
+        {people.length ? (
+          // People you followed or passed on drop out, so this brings new faces.
+          <Pressable
+            accessibilityRole="button"
+            disabled={suggested.isFetching}
+            onPress={() => {
+              void suggested.refetch().then(() => setIndex(0));
+            }}
+            style={({ pressed }) => [styles.more, (pressed || suggested.isFetching) && { opacity: 0.7 }]}
+          >
+            <Text style={styles.moreText}>{suggested.isFetching ? "looking…" : "show me more"}</Text>
+          </Pressable>
+        ) : null}
       </View>
     );
   }
@@ -48,6 +62,8 @@ export function MakeFriendsDeck({ height = 440 }: { height?: number }) {
       onDecide={(follow) => {
         const person = left[0];
         if (follow) toggle.mutate({ userId: person.id, handle: person.handle, on: true });
+        // "Not now" is remembered, so they don't come straight back.
+        else pass.mutate(person.id);
         setIndex((i) => i + 1);
       }}
     />
@@ -163,6 +179,11 @@ function Face({ person }: { person: SuggestedPerson }) {
         <Text numberOfLines={1} style={styles.handle}>
           @{person.handle}
         </Text>
+        {person.reason ? (
+          <Text numberOfLines={1} style={styles.reason}>
+            {person.reason}
+          </Text>
+        ) : null}
         <View style={styles.counts}>
           <View>
             <Text style={styles.count}>{formatCount(person.followers ?? 0)}</Text>
@@ -196,6 +217,9 @@ const styles = StyleSheet.create({
   initial: { color: "#FFFFFF", fontSize: 44, fontWeight: "800" },
   name: { color: pin.text, fontSize: 21, fontWeight: "800", lineHeight: 26 },
   handle: { color: pin.muted, fontSize: 14 },
+  reason: { color: "#EC5800", fontSize: 13, fontWeight: "600", marginTop: 2 },
+  more: { marginTop: 16, alignSelf: "center", height: 44, paddingHorizontal: 22, borderRadius: 22, justifyContent: "center", backgroundColor: "#EC5800" },
+  moreText: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 16, lineHeight: 21 },
   counts: { flexDirection: "row", gap: 22, marginTop: 10 },
   count: { color: pin.text, fontSize: 18, fontWeight: "800" },
   countLabel: { color: pin.muted, fontSize: 13 },

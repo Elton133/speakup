@@ -8,7 +8,10 @@ import { handler } from "../../lib/async-handler.ts";
 import { optionalAuth, requireAuth } from "../../middleware/auth.ts";
 import { cardInput } from "../../models/post.ts";
 import { teamAccount } from "../../lib/welcome.ts";
-import { HANDLE_CHANGE_DAYS, UserModel, handleChangeAvailableAt, isMinor, privateUser, publicUser } from "../../models/user.ts";
+import { HANDLE_CHANGE_DAYS, UserModel, ageGroupOf, handleChangeAvailableAt, isMinor, privateUser, publicUser } from "../../models/user.ts";
+import { PassModel } from "../../models/pass.ts";
+import { ForumMemberModel } from "../../models/forum.ts";
+import { CircleMemberModel } from "../../models/circle.ts";
 import { RESERVED_HANDLES } from "../../lib/handles.ts";
 import { PostModel } from "../../models/post.ts";
 import { FollowModel } from "../../models/follow.ts";
@@ -279,48 +282,137 @@ usersRouter.get(
 );
 
 /**
- * GET /users/suggested → { people }: who to follow. Friends of friends first
- * (people followed by those you follow), then active voices, never people you
- * already follow, have blocked or who blocked you, and only discoverable
- * accounts. Under-18s are only suggested to under-18s, and vice versa.
+ * GET /users/suggested?limit= → { people }: who to meet (Make friends, and
+ * the "people to follow" rails). Real members first, in this order:
+ *   1. people who follow you (follow back)
+ *   2. friends of friends (followed by people you follow)
+ *   3. people in your forooms and circles
+ *   4. active voices (posted in the last 30 days)
+ *   5. new members
+ * Never you, people you follow, people you've blocked or who blocked you,
+ * people you passed on ("not now", for 30 days), suspended or undiscoverable
+ * accounts, or kids. Under-18s only meet under-18s, and adults adults. The
+ * official account leads until you follow it (or pass on it).
  */
+/** Demo accounts (made for screenshots and testing) are never suggested to real people. */
+const DEMO_EMAIL = /@demo\.forooms\.local$/i;
+
+const SUGGEST_REASON = {
+  followsYou: "follows you",
+  mutual: (n: number) => (n === 1 ? "1 friend in common" : `${n} friends in common`),
+  shared: "in your forooms and circles",
+  active: "active lately",
+  new: "new to forooms",
+} as const;
+
 usersRouter.get(
   "/suggested",
   requireAuth,
   handler(async (req, res) => {
+    const limit = z.coerce.number().int().min(1).max(30).default(8).parse(req.query.limit);
     const me = await UserModel.findById(req.userId).select("birthYear").lean();
-    const iFollow = (await FollowModel.find({ followerId: req.userId }).select("followeeId").lean()).map((f) => f.followeeId);
-    const blocks = await BlockModel.find({ $or: [{ blockerId: req.userId }, { blockedId: req.userId }] }).lean();
-    const exclude = [new Types.ObjectId(req.userId), ...iFollow, ...blocks.map((b) => (String(b.blockerId) === req.userId ? b.blockedId : b.blockerId))];
+    const meId = new Types.ObjectId(req.userId);
+    const [iFollowRows, blocks, passes, followers] = await Promise.all([
+      FollowModel.find({ followerId: meId }).select("followeeId").lean(),
+      BlockModel.find({ $or: [{ blockerId: meId }, { blockedId: meId }] }).lean(),
+      PassModel.find({ userId: meId }).select("passedId").lean(),
+      FollowModel.find({ followeeId: meId }).sort({ createdAt: -1 }).limit(60).select("followerId").lean(),
+    ]);
+    const iFollow = iFollowRows.map((f) => f.followeeId);
+    const exclude = [
+      meId,
+      ...iFollow,
+      ...blocks.map((b) => (String(b.blockerId) === req.userId ? b.blockedId : b.blockerId)),
+      ...passes.map((p) => p.passedId),
+    ];
+    const excluded = new Set(exclude.map(String));
 
-    const friendsOfFriends = iFollow.length
-      ? await FollowModel.aggregate<{ _id: Types.ObjectId; n: number }>([
-          { $match: { followerId: { $in: iFollow }, followeeId: { $nin: exclude } } },
-          { $group: { _id: "$followeeId", n: { $sum: 1 } } },
-          { $sort: { n: -1 } },
-          { $limit: 30 },
-        ])
-      : [];
+    // Who we'd suggest, best reason first; a person keeps their first reason.
+    const reasons = new Map<string, string>();
+    const add = (ids: Types.ObjectId[], reason: string) => {
+      for (const id of ids) {
+        const key = String(id);
+        if (!excluded.has(key) && !reasons.has(key)) reasons.set(key, reason);
+      }
+    };
+
+    add(followers.map((f) => f.followerId), SUGGEST_REASON.followsYou);
+
+    const mutualCount = new Map<string, number>();
+    if (iFollow.length) {
+      const fof = await FollowModel.aggregate<{ _id: Types.ObjectId; n: number }>([
+        { $match: { followerId: { $in: iFollow }, followeeId: { $nin: exclude } } },
+        { $group: { _id: "$followeeId", n: { $sum: 1 } } },
+        { $sort: { n: -1 } },
+        { $limit: 40 },
+      ]);
+      for (const r of fof) mutualCount.set(String(r._id), r.n);
+      for (const r of fof) add([r._id], SUGGEST_REASON.mutual(r.n));
+    }
+
+    // People you share a foroom or circle with.
+    const [myForums, myCircles] = await Promise.all([
+      ForumMemberModel.find({ userId: meId, bannedAt: null }).select("forumId").limit(50).lean(),
+      CircleMemberModel.find({ userId: meId, status: "active" }).select("circleId").limit(50).lean(),
+    ]);
+    const [forumPeers, circlePeers] = await Promise.all([
+      myForums.length
+        ? ForumMemberModel.find({ forumId: trusted({ $in: myForums.map((m) => m.forumId) }), bannedAt: null, userId: trusted({ $nin: exclude }) })
+            .sort({ updatedAt: -1 })
+            .limit(60)
+            .select("userId")
+            .lean()
+        : [],
+      myCircles.length
+        ? CircleMemberModel.find({ circleId: trusted({ $in: myCircles.map((m) => m.circleId) }), status: "active", userId: trusted({ $nin: exclude }) })
+            .limit(60)
+            .select("userId")
+            .lean()
+        : [],
+    ]);
+    add([...circlePeers, ...forumPeers].map((m) => m.userId), SUGGEST_REASON.shared);
+
     const active = await PostModel.aggregate<{ _id: Types.ObjectId; n: number }>([
       { $match: { parentId: null, deletedAt: null, status: "live", isAnonymous: false, authorId: { $nin: exclude }, createdAt: { $gte: new Date(Date.now() - 30 * 86_400_000) } } },
       { $group: { _id: "$authorId", n: { $sum: 1 } } },
       { $sort: { n: -1 } },
-      { $limit: 30 },
+      { $limit: 40 },
     ]);
-    const order = [...new Set([...friendsOfFriends, ...active].map((r) => String(r._id)))];
-    const users = await UserModel.find({ _id: trusted({ $in: order.map((id) => new Types.ObjectId(id)) }), deletedAt: null, isDiscoverable: true });
+    add(active.map((r) => r._id), SUGGEST_REASON.active);
+
+    // Everyone else who has joined, newest first, so new members are found
+    // even before they post.
+    if (reasons.size < limit * 3) {
+      // Not "onboarded" only: people who joined before onboarding existed never got that mark.
+      const newest = await UserModel.find({ _id: trusted({ $nin: exclude }), deletedAt: null, isDiscoverable: true, email: trusted({ $not: DEMO_EMAIL }) })
+        .sort({ createdAt: -1 })
+        .limit(80)
+        .select("_id")
+        .lean();
+      add(newest.map((u) => u._id), SUGGEST_REASON.new);
+    }
+
+    const order = [...reasons.keys()];
+    const users = await UserModel.find({
+      _id: trusted({ $in: order.map((id) => new Types.ObjectId(id)) }),
+      deletedAt: null,
+      isDiscoverable: true,
+      "standing.state": trusted({ $ne: "suspended" }),
+      email: trusted({ $not: DEMO_EMAIL }),
+    });
     const byId = new Map(users.map((u) => [String(u._id), u]));
-    const mutualCount = new Map(friendsOfFriends.map((r) => [String(r._id), r.n]));
     const people = order
       .map((id) => byId.get(id))
-      .filter((u): u is NonNullable<typeof u> => Boolean(u) && (!me || isMinor(me) === isMinor(u!)))
-      .slice(0, 8)
-      .map((u) => ({ ...publicUser(u), followedByYourFollows: mutualCount.get(String(u._id)) ?? 0 }));
-    // The official account leads the list until you follow it.
+      .filter((u): u is NonNullable<typeof u> => Boolean(u) && ageGroupOf(u!) !== "kids" && (!me || isMinor(me) === isMinor(u!)))
+      .slice(0, limit)
+      .map((u) => ({ ...publicUser(u), followedByYourFollows: mutualCount.get(String(u._id)) ?? 0, reason: reasons.get(String(u._id)) ?? null }));
+    // The official account leads the list until you follow it or pass on it.
     const team = await teamAccount();
-    if (!exclude.some((id) => String(id) === String(team._id))) {
-      people.unshift({ ...publicUser(team), followedByYourFollows: 0 });
-      people.splice(8);
+    if (!excluded.has(String(team._id))) {
+      const at = people.findIndex((p) => p.id === String(team._id));
+      if (at >= 0) people.splice(at, 1);
+      people.unshift({ ...publicUser(team), followedByYourFollows: 0, reason: null });
+      people.splice(limit);
     }
     // Followers and friends (mutual follows) for each card in Make friends.
     const ids = people.map((p) => new Types.ObjectId(p.id));
@@ -331,11 +423,30 @@ usersRouter.get(
       ]),
       FollowModel.find({ $or: [{ followerId: trusted({ $in: ids }) }, { followeeId: trusted({ $in: ids }) }] }).select("followerId followeeId").lean(),
     ]);
-    const followers = new Map(followerRows.map((r) => [String(r._id), r.n]));
+    const followerCount = new Map(followerRows.map((r) => [String(r._id), r.n]));
     const edges = new Set(followRows.map((f) => `${f.followerId}>${f.followeeId}`));
     const friendsOf = (id: string) =>
       followRows.filter((f) => String(f.followerId) === id && edges.has(`${f.followeeId}>${id}`)).length;
-    res.json({ people: people.map((p) => ({ ...p, followers: followers.get(p.id) ?? 0, friends: friendsOf(p.id) })) });
+    res.json({ people: people.map((p) => ({ ...p, followers: followerCount.get(p.id) ?? 0, friends: friendsOf(p.id) })) });
+  }),
+);
+
+/**
+ * POST /users/:id/pass → 204. "Not now" in Make friends: they're left out of
+ * your suggestions for PASS_DAYS. Passing twice is fine.
+ */
+usersRouter.post(
+  "/:id/pass",
+  requireAuth,
+  handler(async (req, res) => {
+    const targetId = objectId(req.params.id, "user id");
+    if (targetId === req.userId) throw badRequest("That's you.");
+    await PassModel.updateOne(
+      { userId: req.userId, passedId: targetId },
+      { $set: { createdAt: new Date() } },
+      { upsert: true },
+    );
+    res.status(204).end();
   }),
 );
 

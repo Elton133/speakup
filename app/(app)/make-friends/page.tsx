@@ -39,7 +39,7 @@ export default function MakeFriendsPage() {
 }
 
 function Deck() {
-  const suggested = useSuggestedPeople(true);
+  const suggested = useSuggestedPeople(true, 20);
   const client = useQueryClient();
   const toast = useToast();
   const follow = useMutation({
@@ -60,6 +60,17 @@ function Deck() {
         <Empty title={people.length ? "That's everyone for now" : "You're early"}>
           {people.length ? "Check back soon for more people to meet." : "As more people join, you'll find them here."}
         </Empty>
+        {people.length ? (
+          <button
+            type="button"
+            className="dx-pill dx-pill--orange"
+            style={{ margin: "16px auto 0", display: "flex" }}
+            disabled={suggested.isFetching}
+            onClick={() => void suggested.refetch().then(() => setIndex(0))}
+          >
+            {suggested.isFetching ? "looking…" : "show me more"}
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -76,6 +87,8 @@ function Deck() {
           person={left[0]}
           onDecide={(yes) => {
             if (yes) follow.mutate(left[0]);
+            // "Not now" is remembered on the server for 30 days.
+            else void api(`/users/${left[0].id}/pass`, { method: "POST" }).catch(() => undefined);
             setIndex((i) => i + 1);
           }}
         />
@@ -153,6 +166,7 @@ function Face({ person }: { person: SuggestedPerson }) {
       <div style={{ minWidth: 0 }}>
         <h2>{person.displayName}</h2>
         <span className="dx-muted" style={{ fontSize: 14 }}>@{person.handle}</span>
+        {person.reason ? <span style={{ color: "#EC5800", fontSize: 13, fontWeight: 600 }}>{person.reason}</span> : null}
         <div className="dx-face__counts">
           <div>
             <strong>{compact(person.followers ?? 0)}</strong>
