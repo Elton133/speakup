@@ -29,6 +29,8 @@ export type Me = {
   role?: "member" | "moderator" | "admin";
   ageGroup?: "kids" | "teens" | "young_adults" | "adults";
   needsAge?: boolean;
+  /** Still called "Friend" (a social sign-up that shared no name): asked once to pick one. */
+  needsName?: boolean;
   /** New accounts go through onboarding (topics, photo, people) once. */
   needsOnboarding?: boolean;
   bio?: string;
