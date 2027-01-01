@@ -79,9 +79,10 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [step, setStep] = useState<Step>("choose");
   const [dir, setDir] = useState(1);
-  // Phone sign-up is closed for now (the server refuses it too): signing up
-  // is email only. Logging in keeps the phone tab for existing phone accounts.
-  const [tab, setTab] = useState<"phone" | "email">(initialMode === "signup" ? "email" : "phone");
+  // Phone is off for now, both ways (the server refuses phone sign-ups).
+  // Logging in is by email or username; the server still accepts a phone
+  // number typed there, so existing phone accounts aren't locked out.
+  const [tab, setTab] = useState<"phone" | "email">("email");
   // Log-in codes are off on the server for now, so the password comes first.
   const [usePassword, setUsePassword] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -119,7 +120,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
   function switchMode(next: AuthMode) {
     setDir(1);
     setMode(next);
-    setTab(next === "signup" ? "email" : "phone");
+    setTab("email");
     setUsePassword(false);
     setPassword("");
     setError(null);
@@ -245,7 +246,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
                   {mode === "login" ? "log in to " : "sign up for "}
                   <Text style={[styles.brand, { color: ORANGE }]}>forooms</Text>
                 </Text>
-                <Option icon={UserIcon} label={mode === "signup" ? "Use email" : "Use phone or email"} onPress={() => go("form")} />
+                <Option icon={UserIcon} label={mode === "signup" ? "Use email" : "Use email or username"} onPress={() => go("form")} />
                 <Providers onError={setError} onDone={done} />
                 {error ? <Text style={styles.error}>{error}</Text> : null}
                 <Text style={styles.legal}>
@@ -265,9 +266,7 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
             {step === "form" ? (
               <>
                 <Text maxFontSizeMultiplier={1.3} style={styles.title}>{mode === "login" ? "log in" : "sign up"}</Text>
-                {mode === "login" ? (
-                  <Tabs value={tab} onChange={(t) => (setTab(t), setError(null))} reduced={reduced} />
-                ) : (
+                {mode === "login" ? null : (
                   <Text style={styles.label}>
                     {signupEmail ? "Enter your email" : "Enter your phone number"} <Text style={{ color: "#FF4060" }}>*</Text>
                   </Text>
@@ -581,6 +580,8 @@ function Providers({ onDone, onError }: { onDone: () => void; onError: (m: strin
  * two halves are the same width, so only the highlight's position animates
  * (a transform: no layout work per frame).
  */
+// Kept for when phone log-in comes back (the log-in form shows it above the fields).
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function Tabs({ value, onChange, reduced }: { value: "phone" | "email"; onChange: (v: "phone" | "email") => void; reduced: boolean }) {
   const [half, setHalf] = useState(0);
   const x = useSharedValue(0);
