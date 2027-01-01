@@ -25,6 +25,9 @@ import {
   type ForumDoc,
 } from "../../models/forum.ts";
 import { registerTarget } from "../reports/targets.ts";
+import { endForumLives } from "../live/routes.ts";
+import { rooms as liveKitRooms } from "../../lib/livekit.ts";
+import { LiveRoomModel } from "../../models/live.ts";
 import { serializeForum, serializeForums, serializeMessages } from "./serialize.ts";
 import { deleteReplacedImage, isOwnImageUpload, isOwnMediaUrl } from "../media/routes.ts";
 import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, savedMedia, setReaction, imagesToScreen } from "../../lib/message-media.ts";
@@ -43,6 +46,17 @@ import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, s
  *   POST   /forums/:id/review { decision, note? }  → { forum }   (team: approve or decline)
  *   PATCH  /forums/:id/channels/:cid { name?, topic?, access?, pinned? } → { channel } (host or moderators)
  *   GET    /forums/:id/channels/:cid/people        → { host, people }  (who's in the room now)
+ *   POST   /forums/:id/owner { userId }            → { forum }  (owner hands the foroom over; they become a moderator)
+ *   DELETE /forums/:id/members/:userId             → 204  (remove; they can join again)
+ *   POST   /forums/:id/bans { userId }             → 204  (remove and keep out)
+ *   GET    /forums/:id/bans                        → { banned }  (staff)
+ *   DELETE /forums/:id/bans/:userId                → 204  (lift a ban; they can join again)
+ *   DELETE /forums/:id/channels/:cid               → 204  (host or moderators; ends a live in it)
+ *   PATCH  /forums/:id/channels/order { ids }      → { channels }  (moderators)
+ *   DELETE /forums/:id/invites                     → { revoked }  (moderators: every link stops working)
+ *
+ * Who can act on whom: moderators act on members; only the owner acts on
+ * moderators; nobody acts on the owner (they hand the foroom over first).
  *
  * New forooms are "pending" until the team approves them; only their creator
  * sees them meanwhile. Team accounts (moderator/admin role) skip the wait.
@@ -289,6 +303,26 @@ forumsRouter.patch(
   }),
 );
 
+/**
+ * DELETE /forums/:id → 204. Only the owner deletes a foroom. It disappears
+ * for everyone at once (lists, search, links), any live in its rooms ends,
+ * and anyone looking at it is sent back (`forum_deleted`). The rows stay
+ * behind, soft-deleted, for reports and the team.
+ */
+forumsRouter.delete(
+  "/:id",
+  requireAuth,
+  handler(async (req, res) => {
+    const forum = await liveForum(oid(req.params.id), req.userId);
+    if (String(forum.ownerId) !== req.userId) throw forbidden("Only the person who started this foroom can delete it.");
+    forum.deletedAt = new Date();
+    await forum.save();
+    await endForumLives(forum._id);
+    emitTo(`forum:${forum._id}`, "forum_deleted", { id: String(forum._id) });
+    res.status(204).end();
+  }),
+);
+
 /* -------------------------------------------------------------- create ---- */
 
 const createSchema = z.object({
@@ -371,7 +405,7 @@ forumsRouter.delete(
   handler(async (req, res) => {
     const forumId = oid(req.params.id);
     const member = await membership(forumId, req.userId);
-    if (member?.role === "owner") throw badRequest("Hand the forum to another moderator before leaving it.");
+    if (member?.role === "owner") throw badRequest("Hand the foroom over to someone else first: foroom settings → members.");
     // A banned member stays recorded so the ban holds.
     const removed = await ForumMemberModel.deleteOne({ forumId, userId: req.userId, bannedAt: null });
     if (removed.deletedCount) await ForumModel.updateOne({ _id: forumId }, { $inc: { memberCount: -1 } });
@@ -453,6 +487,140 @@ forumsRouter.get(
   }),
 );
 
+/**
+ * Checks the viewer may act on `target` in this foroom: moderators act on
+ * members, only the owner acts on moderators, nobody acts on the owner or on
+ * themselves. Returns both memberships (the target's may be null).
+ */
+async function staffOver(forumId: Types.ObjectId, viewerId: string, target: Types.ObjectId) {
+  const me = await membership(forumId, viewerId);
+  if (!isStaff(me?.role) || me?.bannedAt) throw forbidden("Only the foroom's owner and moderators can do that.");
+  if (String(target) === viewerId) throw badRequest("You can't do that to yourself.");
+  const them = await ForumMemberModel.findOne({ forumId, userId: target }).lean();
+  if (them?.role === "owner") throw forbidden("Nobody can do that to the foroom's owner.");
+  if (them?.role === "moderator" && me?.role !== "owner") throw forbidden("Only the owner can do that to a moderator.");
+  return { me: me!, them };
+}
+
+/**
+ * The owner hands the foroom to someone in it (usually a moderator). They
+ * become the owner; the old owner stays on as a moderator and can then leave.
+ */
+forumsRouter.post(
+  "/:id/owner",
+  requireAuth,
+  handler(async (req, res) => {
+    const forum = await liveForum(oid(req.params.id), req.userId);
+    const { userId } = z.object({ userId: z.string() }).parse(req.body);
+    const target = oid(userId, "user id");
+    if (String(forum.ownerId) !== req.userId) throw forbidden("Only the owner can hand the foroom over.");
+    if (String(target) === req.userId) throw badRequest("It's already yours.");
+    const them = await ForumMemberModel.findOne({ forumId: forum._id, userId: target, bannedAt: null }).lean();
+    if (!them) throw badRequest("They need to be a member first.");
+    const user = await UserModel.findOne({ _id: target, deletedAt: null }).select("_id").lean();
+    if (!user) throw badRequest("That account is no longer here.");
+    // Forum first, and only if it's still yours: two handovers at once can't
+    // both win. A half-done handover still leaves one owner of the foroom
+    // itself; the roles follow.
+    const moved = await ForumModel.updateOne({ _id: forum._id, ownerId: new Types.ObjectId(req.userId) }, { $set: { ownerId: target } });
+    if (!moved.modifiedCount) throw forbidden("Only the owner can hand the foroom over.");
+    forum.ownerId = target;
+    await ForumMemberModel.updateOne({ _id: them._id }, { $set: { role: "owner" } });
+    await ForumMemberModel.updateOne({ forumId: forum._id, userId: req.userId }, { $set: { role: "moderator" } });
+    void notify({ userId: target, type: "forum_role", actorId: req.userId, forumId: forum._id, text: `You now own “${forum.name}”` });
+    res.json({ forum: await serializeForum(forum, req.userId) });
+  }),
+);
+
+/** Remove someone: they leave the foroom but can join again. */
+forumsRouter.delete(
+  "/:id/members/:userId",
+  requireAuth,
+  handler(async (req, res) => {
+    const forumId = oid(req.params.id);
+    await liveForum(forumId, req.userId);
+    const target = oid(req.params.userId, "user id");
+    const { them } = await staffOver(forumId, req.userId!, target);
+    if (!them || them.bannedAt) throw notFound("They're not in this foroom.");
+    const removed = await ForumMemberModel.deleteOne({ _id: them._id, bannedAt: null });
+    if (removed.deletedCount) await ForumModel.updateOne({ _id: forumId, memberCount: trusted({ $gt: 0 }) }, { $inc: { memberCount: -1 } });
+    res.status(204).end();
+  }),
+);
+
+/** Ban someone: they're removed and can't join again until it's lifted. */
+forumsRouter.post(
+  "/:id/bans",
+  requireAuth,
+  handler(async (req, res) => {
+    const forumId = oid(req.params.id);
+    await liveForum(forumId, req.userId);
+    const { userId } = z.object({ userId: z.string() }).parse(req.body);
+    const target = oid(userId, "user id");
+    const { them } = await staffOver(forumId, req.userId!, target);
+    if (them?.bannedAt) {
+      res.status(204).end();
+      return;
+    }
+    if (them) {
+      const banned = await ForumMemberModel.updateOne(
+        { _id: them._id, bannedAt: null },
+        { $set: { bannedAt: new Date(), bannedRole: them.role, role: "member", muted: true } },
+      );
+      if (banned.modifiedCount) await ForumModel.updateOne({ _id: forumId, memberCount: trusted({ $gt: 0 }) }, { $inc: { memberCount: -1 } });
+    } else {
+      // Not in it (say, removed a moment ago): the ban still keeps them out.
+      if (!(await UserModel.exists({ _id: target }))) throw notFound("That account is no longer here.");
+      await ForumMemberModel.updateOne(
+        { forumId, userId: target },
+        { $setOnInsert: { role: "member", bannedAt: new Date(), bannedRole: "member", muted: true } },
+        { upsert: true },
+      );
+    }
+    res.status(204).end();
+  }),
+);
+
+/** The people banned from the foroom, newest ban first. Staff only. */
+forumsRouter.get(
+  "/:id/bans",
+  requireAuth,
+  handler(async (req, res) => {
+    const forumId = oid(req.params.id);
+    await liveForum(forumId, req.userId);
+    if (!isStaff((await membership(forumId, req.userId))?.role)) throw forbidden("Only moderators can see who's banned.");
+    const rows = await ForumMemberModel.find({ forumId, bannedAt: trusted({ $ne: null }) }).sort({ bannedAt: -1 }).limit(200).lean();
+    const users = await UserModel.find({ _id: trusted({ $in: rows.map((r) => r.userId) }), deletedAt: null });
+    const byId = new Map(users.map((u) => [String(u._id), u]));
+    const banned = rows.flatMap((r) => {
+      const u = byId.get(String(r.userId));
+      return u ? [{ ...publicUser(u), bannedAt: r.bannedAt!.toISOString() }] : [];
+    });
+    res.json({ banned });
+  }),
+);
+
+/** Lift a ban. They're not put back in; they can join again themselves. */
+forumsRouter.delete(
+  "/:id/bans/:userId",
+  requireAuth,
+  handler(async (req, res) => {
+    const forumId = oid(req.params.id);
+    await liveForum(forumId, req.userId);
+    const mine = await membership(forumId, req.userId);
+    if (!isStaff(mine?.role) || mine?.bannedAt) throw forbidden("Only moderators can lift a ban.");
+    const row = await ForumMemberModel.findOne({ forumId, userId: oid(req.params.userId, "user id"), bannedAt: trusted({ $ne: null }) }).lean();
+    if (!row) {
+      res.status(204).end();
+      return;
+    }
+    // Only the owner acts on moderators, so only the owner lifts a ban on one.
+    if (row.bannedRole === "moderator" && mine?.role !== "owner") throw forbidden("Only the owner can lift this ban.");
+    await ForumMemberModel.deleteOne({ _id: row._id });
+    res.status(204).end();
+  }),
+);
+
 /* ------------------------------------------------------------ channels ---- */
 
 forumsRouter.post(
@@ -503,6 +671,75 @@ const pinnedSchema = z.object({
   url: z.string().url().max(2048).nullable().optional(),
 });
 
+/**
+ * PATCH /forums/:id/channels/order { ids } → { channels }. Moderators put the
+ * rooms in order; `ids` is every room, top first. Registered before the
+ * `/:channelId` routes so "order" isn't read as a room id.
+ */
+forumsRouter.patch(
+  "/:id/channels/order",
+  requireAuth,
+  handler(async (req, res) => {
+    const forumId = oid(req.params.id);
+    await liveForum(forumId, req.userId);
+    if (!isStaff((await membership(forumId, req.userId))?.role)) throw forbidden("Only moderators can reorder rooms.");
+    const { ids } = z.object({ ids: z.array(z.string().refine((v) => Types.ObjectId.isValid(v))).min(1).max(20) }).parse(req.body);
+    const existing = await ForumChannelModel.find({ forumId }).select("_id").lean();
+    const known = new Set(existing.map((c) => String(c._id)));
+    if (new Set(ids).size !== ids.length || ids.length !== known.size || ids.some((i) => !known.has(i))) {
+      throw badRequest("The rooms changed. Pull to refresh and try again.");
+    }
+    await ForumChannelModel.bulkWrite(
+      ids.map((i, position) => ({ updateOne: { filter: { _id: new Types.ObjectId(i), forumId }, update: { $set: { position } } } })),
+    );
+    emitTo(`forum:${forumId}`, "forum_updated", { id: String(forumId) });
+    res.json({ channels: ids });
+  }),
+);
+
+/**
+ * DELETE /forums/:id/channels/:channelId → 204. The room's host or the
+ * foroom's moderators delete a room: it goes from the list, its chat goes
+ * with it (kept soft-deleted for reports), and a live in it ends. A foroom
+ * keeps at least one room.
+ */
+forumsRouter.delete(
+  "/:id/channels/:channelId",
+  requireAuth,
+  handler(async (req, res) => {
+    const { forumId, channel } = await channelOf(req);
+    const mine = await membership(forumId, req.userId);
+    // The host counts only while still in good standing in the foroom.
+    const hostHere = String(channel.hostId) === req.userId && Boolean(mine) && !mine?.bannedAt;
+    if (!isStaff(mine?.role) && !hostHere) throw forbidden("Only the host and moderators can delete this room.");
+    if ((await ForumChannelModel.countDocuments({ forumId })) <= 1) throw badRequest("A foroom needs at least one room.");
+    await ForumChannelModel.deleteOne({ _id: channel._id });
+    // Two deletes at once could both pass the count above: if this one left
+    // the foroom with no rooms, put it back.
+    if ((await ForumChannelModel.countDocuments({ forumId })) === 0) {
+      await ForumChannelModel.create(channel.toObject());
+      throw badRequest("A foroom needs at least one room.");
+    }
+    for (const live of await LiveRoomModel.find({ forumId, channelId: channel._id, status: "live" })) {
+      live.status = "ended";
+      live.endedAt = new Date();
+      await live.save();
+      await liveKitRooms()
+        .deleteRoom(String(live._id))
+        .catch(() => undefined);
+    }
+    await ChannelMessageModel.updateMany({ channelId: channel._id, deletedAt: null }, { $set: { deletedAt: new Date() } });
+    // Close the gap so positions stay 0..n-1.
+    const rest = await ForumChannelModel.find({ forumId }).sort({ position: 1, _id: 1 }).select("_id").lean();
+    if (rest.length) {
+      await ForumChannelModel.bulkWrite(rest.map((c, position) => ({ updateOne: { filter: { _id: c._id }, update: { $set: { position } } } })));
+    }
+    emitTo(`channel:${forumId}:${channel._id}`, "channel_deleted", { id: String(channel._id) });
+    emitTo(`forum:${forumId}`, "forum_updated", { id: String(forumId) });
+    res.status(204).end();
+  }),
+);
+
 /** The host or the foroom's moderators change a room: its name, topic, who can read it, what's pinned. */
 forumsRouter.patch(
   "/:id/channels/:channelId",
@@ -510,7 +747,8 @@ forumsRouter.patch(
   handler(async (req, res) => {
     const { forumId, channel } = await channelOf(req);
     const mine = await membership(forumId, req.userId);
-    if (!isStaff(mine?.role) && String(channel.hostId) !== req.userId) throw forbidden("Only the host and moderators can change this room.");
+    const hostHere = String(channel.hostId) === req.userId && Boolean(mine) && !mine?.bannedAt;
+    if (!isStaff(mine?.role) && !hostHere) throw forbidden("Only the host and moderators can change this room.");
     const input = z
       .object({
         name: z.string().trim().min(1).max(60).optional(),
@@ -884,6 +1122,24 @@ forumsRouter.post(
         })
       ).code;
     res.status(201).json({ code, url: `${env.WEB_URL.replace(/\/$/, "")}/invite/${code}` });
+  }),
+);
+
+/**
+ * DELETE /forums/:id/invites → { revoked }. Moderators reset the foroom's
+ * invite links: every link anyone shared stops working at once, and the next
+ * share makes a new one.
+ */
+forumsRouter.delete(
+  "/:id/invites",
+  requireAuth,
+  handler(async (req, res) => {
+    const forumId = oid(req.params.id);
+    await liveForum(forumId, req.userId);
+    if (!isStaff((await membership(forumId, req.userId))?.role)) throw forbidden("Only moderators can reset the invite links.");
+    const now = new Date();
+    const revoked = await ForumInviteModel.updateMany({ forumId, expiresAt: trusted({ $gt: now }) }, { $set: { expiresAt: now } });
+    res.json({ revoked: revoked.modifiedCount });
   }),
 );
 

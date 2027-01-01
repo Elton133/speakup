@@ -32,6 +32,8 @@ import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, s
  *   DELETE /circles/:id/membership          → 204             (leave)
  *   DELETE /circles/:id/members/:userId     → 204             (owner removes anyone; admins remove members)
  *   POST   /circles/:id/members/:userId/role { role } → 204  (owner: admin | member)
+ *   POST   /circles/:id/owner { userId }    → 204             (owner hands the circle over; they become an admin)
+ *   POST   /circles/:id/mute { muted }      → { muted }       (yours only: no push or chime; unread still shows)
  *   GET    /circles/:id/link                → { code }        (members: the invite link)
  *   POST   /circles/:id/link/reset          → { code }        (owner or admin: old links stop working)
  *   GET    /circles/join/:code              → { circle, member }   (preview an invite link; signed out: name and size only)
@@ -162,6 +164,7 @@ async function serializeCircles(circles: CircleDoc[], viewerId: string, withMemb
       memberCount: c.memberCount,
       lastMessageAt: c.lastMessageAt ? c.lastMessageAt.toISOString() : null,
       viewerRole: me?.status === "active" ? me.role : null,
+      muted: Boolean(me?.muted),
       unread: Boolean(c.lastMessageAt && me?.status === "active" && (!me.lastReadAt || c.lastMessageAt > me.lastReadAt)),
       ...(withMembers
         ? {
@@ -428,7 +431,7 @@ circlesRouter.delete(
   requireAuth,
   handler(async (req, res) => {
     const circle = await liveCircle(oid(req.params.id));
-    if (String(circle.ownerId) === req.userId) throw badRequest("You started this circle. Delete it instead of leaving.");
+    if (String(circle.ownerId) === req.userId) throw badRequest("You own this circle. Hand it over to someone first, or delete it.");
     const removed = await CircleMemberModel.deleteOne({ circleId: circle._id, userId: req.userId, status: "active" });
     if (removed.deletedCount) await CircleModel.updateOne({ _id: circle._id }, { $inc: { memberCount: -1 } });
     changed(circle._id);
@@ -467,6 +470,47 @@ circlesRouter.post(
     if (!updated.matchedCount) throw notFound("They're not in this circle.");
     changed(circle._id);
     res.status(204).end();
+  }),
+);
+
+/**
+ * POST /circles/:id/owner { userId } → 204: the owner hands the circle to
+ * someone in it. They become the owner; the old owner stays on as an admin
+ * (and can leave now).
+ */
+circlesRouter.post(
+  "/:id/owner",
+  requireAuth,
+  handler(async (req, res) => {
+    const circle = await liveCircle(oid(req.params.id));
+    if (String(circle.ownerId) !== req.userId) throw forbidden("Only the circle's owner can hand it over.");
+    const { userId } = z.object({ userId: z.string() }).parse(req.body);
+    const target = oid(userId, "user id");
+    if (String(target) === req.userId) throw badRequest("It's already yours.");
+    const them = await membership(circle._id, String(target));
+    if (!them || them.status !== "active") throw notFound("They're not in this circle.");
+    if (await isBlockedEitherWay(req.userId!, String(target))) throw forbidden("You can't hand it to them.");
+    // Ownership moves only if it's still yours (two taps, two phones).
+    const moved = await CircleModel.updateOne({ _id: circle._id, ownerId: new Types.ObjectId(req.userId) }, { $set: { ownerId: target } });
+    if (!moved.modifiedCount) throw badRequest("This circle has already been handed over.");
+    await CircleMemberModel.updateOne({ circleId: circle._id, userId: target }, { $set: { role: "owner" } });
+    await CircleMemberModel.updateOne({ circleId: circle._id, userId: req.userId }, { $set: { role: "admin" } });
+    void notify({ userId: target, type: "circle_invite", actorId: req.userId, channelId: circle._id, text: `You're now the owner of “${circle.name}”` });
+    changed(circle._id);
+    res.status(204).end();
+  }),
+);
+
+/** POST /circles/:id/mute { muted } → { muted }: only for you; nobody else is told. */
+circlesRouter.post(
+  "/:id/mute",
+  requireAuth,
+  handler(async (req, res) => {
+    const circle = await liveCircle(oid(req.params.id));
+    await requireMember(circle._id, req.userId!);
+    const { muted } = z.object({ muted: z.boolean() }).parse(req.body);
+    await CircleMemberModel.updateOne({ circleId: circle._id, userId: req.userId }, { $set: { muted } });
+    res.json({ muted });
   }),
 );
 

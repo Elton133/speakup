@@ -2,6 +2,8 @@ import { trackPost } from "@/api/events";
 import {
   Bookmark02Icon,
   Comment01Icon,
+  CommentRemove01Icon,
+  Edit02Icon,
   Delete02Icon,
   FavouriteIcon,
   Flag02Icon,
@@ -23,8 +25,9 @@ import {
 } from "@hugeicons/core-free-icons";
 import { Image } from "expo-image";
 import { router, type Href } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { LikeHeart } from "@/components/like-heart";
@@ -33,7 +36,7 @@ import { ReportSheet } from "@/components/report-sheet";
 import { ShareCardSurface, postUrl, useShareCard } from "@/components/share-card";
 import { toShareablePost } from "@/components/shareable-post-card";
 import { errorText, useToast } from "@/components/toast";
-import { useDeletePost, useToggleLike, useToggleSave } from "@/api/posts";
+import { useDeletePost, useEditPost, useToggleLike, useToggleSave } from "@/api/posts";
 import { useProfile, useToggleFollow } from "@/api/users";
 import { sendFeedback } from "@/api/feedback";
 import type { ApiAuthor, ApiPost } from "@/api/types";
@@ -46,6 +49,9 @@ import { GoLiveSheet } from "@/components/go-live-sheet";
 import { useAuth } from "@/auth/auth-context";
 import { StartForoomSheet } from "@/components/start-foroom-sheet";
 import { cardFor } from "@/theme/cards";
+import { field, fieldMultiline } from "@/theme/field";
+import { BUTTON_HEIGHT, buttonLabel, hint } from "@/theme/type";
+import { goBack } from "@/lib/navigation";
 
 
 type IconType = ComponentProps<typeof Icon>["icon"];
@@ -79,7 +85,9 @@ function BigButton({
   );
 }
 
-function Row({ icon, label, onPress }: { icon: IconType; label: string; onPress: () => void }) {
+const DANGER = "#FF6B6B";
+
+function Row({ icon, label, onPress, danger }: { icon: IconType; label: string; onPress: () => void; danger?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -87,8 +95,8 @@ function Row({ icon, label, onPress }: { icon: IconType; label: string; onPress:
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}
     >
-      <Icon icon={icon} size={22} color={pin.text} strokeWidth={1.6} />
-      <Text style={styles.rowLabel}>{label}</Text>
+      <Icon icon={icon} size={22} color={danger ? DANGER : pin.text} strokeWidth={1.6} />
+      <Text style={[styles.rowLabel, danger && { color: DANGER }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -151,10 +159,14 @@ export function PostActionsSheet({
   const like = useToggleLike();
   const save = useToggleSave();
   const remove = useDeletePost();
+  const edit = useEditPost();
   const [sharing, setSharing] = useState(false);
   const [reporting, setReporting] = useState(false);
   // Kept after this sheet closes, so the report sheet still knows its post.
   const [reported, setReported] = useState<ApiPost | null>(null);
+  // The post being edited, likewise kept while this sheet slides away.
+  const [editing, setEditing] = useState<ApiPost | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
 
   const liked = Boolean(post?.viewer?.liked);
   const saved = Boolean(post?.viewer?.saved);
@@ -173,10 +185,73 @@ export function PostActionsSheet({
     setTimeout(() => setReporting(true), 260);
   }
 
+  function startEdit() {
+    if (!post) return;
+    setEditing(post);
+    onClose();
+    setTimeout(() => setEditOpen(true), 260);
+  }
+
+  function toggleComments() {
+    if (!post) return;
+    const off = !post.commentsOff;
+    onClose();
+    edit.mutate(
+      { postId: post.id, commentsOff: off },
+      {
+        onSuccess: () => toast({ title: off ? "Comments turned off." : "Comments turned on.", tone: "success" }),
+        onError: (error) => toast({ title: "Couldn't change comments", detail: errorText(error), tone: "error" }),
+      },
+    );
+  }
+
+  function confirmDelete() {
+    if (!post || remove.isPending) return;
+    const target = post;
+    Alert.alert("Delete this post?", "It's removed for everyone, with its comments.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () =>
+          remove.mutate(target, {
+            onSuccess: () => {
+              onClose();
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+              toast({ title: "Post deleted.", tone: "success" });
+              // On its own page there's nothing left to look at.
+              if (variant === "detail") goBack();
+            },
+            onError: (error) =>
+              toast({
+                title: "Could not delete",
+                detail: errorText(error),
+                tone: "error",
+              }),
+          }),
+      },
+    ]);
+  }
+
+  // Your own post: edit (text posts and captions), comments, delete.
+  const ownRows =
+    post?.viewer?.isAuthor ? (
+      <>
+        <Row icon={Edit02Icon} label="Edit" onPress={startEdit} />
+        <Row
+          icon={post.commentsOff ? Comment01Icon : CommentRemove01Icon}
+          label={post.commentsOff ? "Turn on comments" : "Turn off comments"}
+          onPress={toggleComments}
+        />
+        <Row icon={Delete02Icon} label={remove.isPending ? "Deleting…" : "Delete"} danger onPress={confirmDelete} />
+      </>
+    ) : null;
+
   return (
     <>
       <ShareSheet post={post} visible={sharing} onClose={() => setSharing(false)} />
       <ReportSheet post={reported} visible={reporting} onClose={() => setReporting(false)} />
+      <EditPostSheet post={editing} visible={editOpen} onClose={() => setEditOpen(false)} />
       <PinSheet
         visible={visible && Boolean(post)}
         onClose={onClose}
@@ -189,7 +264,7 @@ export function PostActionsSheet({
             {variant === "detail" ? (
               <View>
                 {post.author && !post.viewer?.isAuthor ? <FollowRow author={post.author} /> : null}
-                {post.viewer?.isAuthor ? null : (
+                {post.viewer?.isAuthor ? ownRows : (
                   <Row
                     icon={Flag02Icon}
                     label="Report"
@@ -249,25 +324,7 @@ export function PostActionsSheet({
                     }}
                   />
                   {post.viewer?.isAuthor ? (
-                    <Row
-                      icon={Delete02Icon}
-                      label={remove.isPending ? "Deleting…" : "Delete"}
-                      onPress={() => {
-                        if (remove.isPending) return;
-                        remove.mutate(post, {
-                          onSuccess: () => {
-                            onClose();
-                            toast({ title: "Post deleted.", tone: "success" });
-                          },
-                          onError: (error) =>
-                            toast({
-                              title: "Could not delete",
-                              detail: errorText(error),
-                              tone: "error",
-                            }),
-                        });
-                      }}
-                    />
+                    ownRows
                   ) : (
                     <Row
                       icon={Flag02Icon}
@@ -282,6 +339,85 @@ export function PostActionsSheet({
         ) : null}
       </PinSheet>
     </>
+  );
+}
+
+/* ------------------------------------------------------------- edit ---- */
+
+/**
+ * Change a post's text (or a photo's caption). Media, poll and topic stay as
+ * they are; the server checks the new text like a new post and marks it edited.
+ */
+export function EditPostSheet({
+  post,
+  visible,
+  onClose,
+}: {
+  post: ApiPost | null;
+  visible: boolean;
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const edit = useEditPost();
+  const [draft, setDraft] = useState(post?.body ?? "");
+  // Each time it opens, start from the post's current text.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) setDraft(post?.body ?? "");
+  }
+
+  const body = draft.trim();
+  const hasOther = Boolean(post && (post.media.length || post.poll));
+  const changed = Boolean(post) && body !== (post?.body ?? "");
+  const canSave = changed && (body.length > 0 || hasOther) && !edit.isPending;
+
+  function save() {
+    if (!post || !canSave) return;
+    edit.mutate(
+      { postId: post.id, body },
+      {
+        onSuccess: () => {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+          onClose();
+          toast({ title: "Post updated.", tone: "success" });
+        },
+        onError: (error) => toast({ title: "Couldn't save", detail: errorText(error), tone: "error" }),
+      },
+    );
+  }
+
+  return (
+    <PinSheet visible={visible && Boolean(post)} onClose={onClose} title="edit post">
+      <View style={styles.editBody}>
+        <TextInput
+          value={draft}
+          onChangeText={setDraft}
+          multiline
+          autoFocus
+          maxLength={600}
+          placeholder={hasOther ? "Add a caption" : "Say something"}
+          placeholderTextColor={pin.muted}
+          keyboardAppearance="dark"
+          selectionColor="#EC5800"
+          accessibilityLabel="Post text"
+          style={[field, fieldMultiline, { maxHeight: 220 }]}
+        />
+        <Text style={styles.editHint}>
+          {draft.length}/600 · people will see it was edited
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Save"
+          accessibilityState={{ disabled: !canSave }}
+          disabled={!canSave}
+          onPress={save}
+          style={({ pressed }) => [styles.editSave, !canSave && { opacity: 0.4 }, pressed && { opacity: 0.85 }]}
+        >
+          {edit.isPending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={buttonLabel}>save</Text>}
+        </Pressable>
+      </View>
+    </PinSheet>
   );
 }
 
@@ -526,6 +662,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   rowLabel: { color: pin.text, fontSize: 17, fontWeight: "500" },
+  editBody: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, gap: 10 },
+  editHint: { ...hint, textAlign: "right", marginRight: 4 },
+  editSave: {
+    height: BUTTON_HEIGHT,
+    borderRadius: BUTTON_HEIGHT / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EC5800",
+    marginTop: 4,
+  },
   createRow: {
     flexDirection: "row",
     justifyContent: "center",

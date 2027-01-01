@@ -168,6 +168,7 @@ export default function LiveRoomScreen() {
     }
     const options = [
       { label: "View profile", run: async () => openPerson(person) },
+      ...(person.role !== "listener" && person.micOn ? [{ label: "Mute mic", run: () => live.muteMic(person.id) }] : []),
       person.role === "speaker"
         ? { label: "Move to listeners", run: () => live.setSpeaker(person.id, false) }
         : { label: "Invite to speak", run: () => live.setSpeaker(person.id, true) },

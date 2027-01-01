@@ -2,7 +2,7 @@
 
 import { RoomLive } from "../../_ui/live/room-live";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api, useSession } from "../../../lib/forooms-api";
@@ -15,9 +15,10 @@ import { useAuthPrompt } from "../../_ui/providers";
 import { CloseIcon, ForumIcon, InfoIcon, LockGlyph, PlusIcon, UserAddIcon } from "../../_ui/icons";
 import { Chat, ChatHead, type ChatLine, type ChatSend } from "../../_ui/chat/chat";
 import { dropMessage, prependMessage, sendReaction } from "../../_ui/chat/cache";
-import { useMyForums, type ForumFull } from "../../../lib/forums";
+import { settingsOf, useMyForums, type ForumFull } from "../../../lib/forums";
+import { ForumSettingsSheet } from "../_parts/settings";
 import { AboutPanel } from "../_parts/about";
-import { ForumMark, PinGlyph, RoomSettingsIcon } from "../_parts/bits";
+import { ForumMark, PinGlyph, RoomSettingsIcon, SettingsIcon } from "../_parts/bits";
 import { EditRoomSheet, HostRoomSheet, InviteFriendsSheet, ModeratorsSheet, PinBannerSheet, RoomPinned } from "../_parts/sheets";
 
 type Page = { messages: ChannelMessage[]; nextCursor: string | null };
@@ -49,9 +50,12 @@ export default function ForumPage() {
   const [roomsOpen, setRoomsOpen] = useState(false);
   // The about panel (a drawer below 1400px), and the sheets for running the foroom.
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [sheet, setSheet] = useState<"host" | "edit" | "pin" | "mods" | "invite" | null>(null);
+  const [sheet, setSheet] = useState<"host" | "edit" | "pin" | "mods" | "invite" | "settings" | null>(null);
+  const router = useRouter();
   const [pinDismissed, setPinDismissed] = useState<Set<string>>(() => new Set());
-  const channelId = picked ?? forum.data?.liveChannelId ?? forum.data?.channels[0]?.id ?? null;
+  // A picked room that's since been deleted falls back to the busiest one.
+  const pickedRoom = picked && forum.data?.channels.some((c) => c.id === picked) ? picked : null;
+  const channelId = pickedRoom ?? forum.data?.liveChannelId ?? forum.data?.channels[0]?.id ?? null;
   const channel = forum.data?.channels.find((c) => c.id === channelId);
   const key = useMemo(() => ["forum-messages", id, channelId] as const, [id, channelId]);
   const signedIn = session.status === "signedIn";
@@ -86,6 +90,10 @@ export default function ForumPage() {
   const member = Boolean(f?.viewerRole);
   const staff = f?.viewerRole === "owner" || f?.viewerRole === "moderator";
   // The room's host and the foroom's moderators run the room.
+  // Moderators always can open rooms; members too when the foroom lets them.
+  const canOpenRooms = staff || (member && settingsOf(f).openRooms === "members");
+  // The same for going live in a room.
+  const canGoLive = staff || (member && settingsOf(f).goLive === "members");
   const canManage = staff || Boolean(channel?.hostId && me?.id && channel.hostId === me.id);
   const lines = useMemo<ChatLine[]>(
     () =>
@@ -208,7 +216,7 @@ export default function ForumPage() {
             {c.activeNow ? <small>{c.activeNow} here</small> : null}
           </button>
         ))}
-        {staff ? (
+        {canOpenRooms ? (
           <button type="button" className="ck-pillbtn ck-pillbtn--orange ck-pillbtn--sm fr-sidehost" onClick={() => { setRoomsOpen(false); setSheet("host"); }}>
             <PlusIcon size={15} /> host a room
           </button>
@@ -242,6 +250,11 @@ export default function ForumPage() {
                   <RoomSettingsIcon size={21} />
                 </button>
               ) : null}
+              {staff ? (
+                <button type="button" className="ck-iconbtn" aria-label="Foroom settings" title="Foroom settings" onClick={() => setSheet("settings")}>
+                  <SettingsIcon size={21} />
+                </button>
+              ) : null}
               <button type="button" className="ck-iconbtn fr-about-toggle" aria-label={`About ${f.name}`} title={`About ${f.name}`} onClick={() => setAboutOpen(true)}>
                 <InfoIcon size={22} />
               </button>
@@ -260,7 +273,7 @@ export default function ForumPage() {
           </div>
         ) : null}
         {/* The live that's on in this room, or "go live in this room" for adult members. Not before the foroom is approved. */}
-        {f && channel && !pending ? <RoomLive forumId={f.id} forumName={f.name} channelId={channel.id} roomName={channel.name} member={member} /> : null}
+        {f && channel && !pending ? <RoomLive forumId={f.id} forumName={f.name} channelId={channel.id} roomName={channel.name} member={canGoLive} /> : null}
         {/* What the host pinned: a banner or a link. */}
         {channel ? (
           <RoomPinned
@@ -344,8 +357,30 @@ export default function ForumPage() {
           setAboutOpen(false);
           setSheet("mods");
         }}
+        onSettings={() => {
+          setAboutOpen(false);
+          setSheet("settings");
+        }}
       />
       {staff ? (
+        <ForumSettingsSheet
+          forum={f}
+          open={sheet === "settings"}
+          onClose={() => setSheet(null)}
+          onRoomDeleted={(roomId) => {
+            if (roomId === channelId) {
+              setPicked(null);
+              setReplyTo(null);
+              setNote(null);
+            }
+          }}
+          onDeleted={() => {
+            setSheet(null);
+            router.push("/forums");
+          }}
+        />
+      ) : null}
+      {canOpenRooms ? (
         <HostRoomSheet
           forumId={f.id}
           open={sheet === "host"}

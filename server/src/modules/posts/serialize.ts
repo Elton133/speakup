@@ -23,6 +23,10 @@ export type SerializedPost = {
   parentId: string | null;
   rootId: string | null;
   replyAudience: string;
+  /** No new replies while true; the app shows "comments are off". */
+  commentsOff: boolean;
+  /** Set once the author has edited the text. */
+  editedAt: string | null;
   counts: { likes: number; replies: number; reposts: number };
   reactions: Partial<Record<ReactionType, number>>;
   createdAt: string;
@@ -111,6 +115,8 @@ export async function serializePosts(
       parentId: p.parentId ? String(p.parentId) : null,
       rootId: p.rootId ? String(p.rootId) : null,
       replyAudience: p.replyAudience,
+      commentsOff: Boolean(p.commentsOff),
+      editedAt: p.editedAt ? p.editedAt.toISOString() : null,
       counts: { likes: p.likeCount, replies: p.replyCount, reposts: p.repostCount },
       reactions: {
         with_you: p.reactionCounts?.with_you ?? 0,

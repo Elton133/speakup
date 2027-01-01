@@ -2,7 +2,7 @@ import { Add01Icon, ArrowLeft01Icon, Image01Icon, Link01Icon, Location01Icon, Pa
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,6 +15,7 @@ import { useAuth } from "@/auth/auth-context";
 import { MAX_INTERESTS, interestKey, useFeedSettings, useToggleInterest } from "@/api/feed";
 import { TOPICS } from "@/data/topics";
 import { api } from "@/lib/api-client";
+import { isHandleAvailable } from "@/api/users";
 import { goBack } from "@/lib/navigation";
 import { POST_CARDS, cardById, cardFor } from "@/theme/cards";
 import { pin, tileColors } from "@/theme/pin";
@@ -28,6 +29,17 @@ const PRONOUNS = ["she/her", "he/him", "they/them"];
 const VIBES = ["✨", "🔥", "😎", "🎧", "📚", "🙏", "⚽️", "🎨", "🌍", "💭", "😂", "❤️", "🌱", "☕️", "🎮", "🇬🇭"];
 const AVATAR = 104;
 
+/** The sign-up rules for a username (server: auth/schemas.ts). */
+function handleProblem(h: string) {
+  if (h.length < 3) return "At least 3 characters.";
+  if (h.length > 24) return "At most 24 characters.";
+  if (!/^[A-Za-z0-9](?:[A-Za-z0-9_]*[A-Za-z0-9])?$/.test(h)) return "Letters, numbers and underscores only, not at the start or end.";
+  if (h.includes("__")) return "No double underscores.";
+  return null;
+}
+
+type HandleState = "same" | "invalid" | "checking" | "available" | "taken";
+
 /**
  * Edit profile: your card, photo and vibe up top, then who you are, where you
  * are and what you're into. Name, bio and the rest save together with Save;
@@ -40,6 +52,40 @@ export default function EditProfileScreen() {
   const { user, refreshUser } = useAuth();
   const client = useQueryClient();
   const [name, setName] = useState(user?.displayName ?? "");
+  const [handle, setHandle] = useState(user?.handle ?? "");
+  // When the next username change is allowed (once every 14 days).
+  const handleLockedUntil = (user as { handleChangeAvailableAt?: string | null } | null)?.handleChangeAvailableAt ?? null;
+  const handleTrim = handle.trim();
+  const sameHandle = handleTrim === (user?.handle ?? "");
+  const sameIgnoringCase = handleTrim.toLowerCase() === (user?.handle ?? "").toLowerCase();
+  const problem = sameHandle ? null : handleProblem(handleTrim);
+  const [lookup, setLookup] = useState<{ handle: string; available: boolean } | null>(null);
+  const handleState: HandleState = sameHandle
+    ? "same"
+    : problem
+      ? "invalid"
+      : sameIgnoringCase
+        ? "available"
+        : lookup?.handle === handleTrim.toLowerCase()
+          ? lookup.available
+            ? "available"
+            : "taken"
+          : "checking";
+  // Is a new username free? Asked a moment after typing stops.
+  useEffect(() => {
+    if (handleState !== "checking") return;
+    const h = handleTrim.toLowerCase();
+    let live = true;
+    const timer = setTimeout(() => {
+      isHandleAvailable(h)
+        .then((available) => live && setLookup({ handle: h, available }))
+        .catch(() => undefined);
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [handleState, handleTrim]);
   const [bio, setBio] = useState(user?.bio ?? "");
   const [pronouns, setPronouns] = useState(user?.pronouns ?? "");
   const [location, setLocation] = useState(user?.location ?? "");
@@ -78,6 +124,14 @@ export default function EditProfileScreen() {
       toast({ title: "Add your name", tone: "error" });
       return;
     }
+    if (!sameHandle && handleState !== "available") {
+      toast({
+        title: handleState === "taken" ? "That username is taken" : handleState === "checking" ? "Still checking that username" : "Check your username",
+        detail: problem ?? undefined,
+        tone: "error",
+      });
+      return;
+    }
     setSaving(true);
     try {
       // Everything public is screened like posts on the server.
@@ -85,6 +139,7 @@ export default function EditProfileScreen() {
         method: "PATCH",
         data: {
           displayName: name.trim(),
+          ...(sameHandle ? {} : { handle: handleTrim }),
           bio: bio.trim(),
           avatarColor: color,
           pronouns: pronouns.trim(),
@@ -223,7 +278,7 @@ export default function EditProfileScreen() {
             {name || "your name"}
           </Text>
           <Text numberOfLines={1} style={styles.previewHandle}>
-            @{user?.handle}
+            @{handleTrim || user?.handle}
             {pronouns ? `  ·  ${pronouns}` : ""}
             {location ? `  ·  📍 ${location}` : ""}
           </Text>
@@ -252,6 +307,36 @@ export default function EditProfileScreen() {
 
         <Section title="about you">
           <Field label="name" value={name} onChangeText={setName} maxLength={40} textContentType="name" autoComplete="name" autoCapitalize="words" />
+          <View style={{ gap: 6 }}>
+            <Field
+              label="username"
+              prefix="@"
+              value={handle}
+              onChangeText={(v) => setHandle(v.replace(/^@/, "").replace(/\s/g, ""))}
+              maxLength={24}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="off"
+              textContentType="none"
+              editable={!handleLockedUntil}
+            />
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.handleNote, handleState === "available" && { color: "#5BD68A" }, (handleState === "taken" || handleState === "invalid") && { color: "#FF6B6B" }]}
+            >
+              {handleLockedUntil
+                ? `You can change your username again on ${new Date(handleLockedUntil).toLocaleDateString(undefined, { day: "numeric", month: "long" })}.`
+                : handleState === "same"
+                  ? "You can change this once every 14 days. Old links to @" + (user?.handle ?? "") + " stop working."
+                  : handleState === "invalid"
+                    ? problem
+                    : handleState === "checking"
+                      ? "Checking…"
+                      : handleState === "taken"
+                        ? "That username is taken."
+                        : `@${handleTrim} is available. Saves with the rest.`}
+            </Text>
+          </View>
           <View style={{ gap: 8 }}>
             <Field label="pronouns" value={pronouns} onChangeText={setPronouns} maxLength={24} autoCapitalize="none" placeholder="optional" />
             <View style={styles.chips}>
@@ -326,7 +411,7 @@ export default function EditProfileScreen() {
         </Section>
 
         <Text style={styles.note}>
-          Your card, photo, name, bio and the rest are public. Your username can&apos;t be changed yet. You can still post anonymously whenever you need to.
+          Your card, photo, name, username, bio and the rest are public. You can still post anonymously whenever you need to.
         </Text>
       </ScrollView>
     </View>
@@ -366,12 +451,15 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 function Field({
   label,
   icon,
+  prefix,
   multiline,
   counter,
   ...props
 }: TextInputProps & {
   label: string;
   icon?: typeof Link01Icon;
+  /** Fixed text before the input, e.g. "@". */
+  prefix?: string;
   multiline?: boolean;
   counter?: boolean;
   value: string;
@@ -383,6 +471,7 @@ function Field({
       <Text style={styles.label}>{label}</Text>
       <View style={[styles.field, multiline ? { minHeight: 110, alignItems: "flex-start", paddingVertical: 14 } : null]}>
         {icon ? <Icon icon={icon} size={18} color={pin.muted} strokeWidth={1.8} /> : null}
+        {prefix ? <Text style={[styles.input, { flex: 0, color: pin.muted }]}>{prefix}</Text> : null}
         <TextInput
           accessibilityLabel={label}
           {...props}
@@ -462,6 +551,7 @@ const styles = StyleSheet.create({
   label: { color: pin.muted, fontSize: 13, fontWeight: "600", marginLeft: 4 },
   field: { ...fieldBox },
   input: { ...fieldInput },
+  handleNote: { color: pin.muted, fontSize: 12, lineHeight: 17, marginLeft: 4 },
   counter: { alignSelf: "flex-end", color: pin.muted, fontSize: 12, marginRight: 4 },
 
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

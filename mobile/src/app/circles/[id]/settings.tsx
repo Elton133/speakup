@@ -4,7 +4,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
@@ -18,7 +18,9 @@ import { useAuth } from "@/auth/auth-context";
 import {
   useCircle,
   useCircleLink,
+  useHandOverCircle,
   useLeaveCircle,
+  useMuteCircle,
   useRemoveCircleMember,
   useResetCircleLink,
   useSetCircleRole,
@@ -54,6 +56,8 @@ export default function CircleSettingsScreen() {
   const setRole = useSetCircleRole(id);
   const remove = useRemoveCircleMember(id);
   const leave = useLeaveCircle(id, owner);
+  const handOver = useHandOverCircle(id);
+  const mute = useMuteCircle(id);
   const [name, setName] = useState<string | null>(null);
   const [about, setAbout] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -90,6 +94,31 @@ export default function CircleSettingsScreen() {
           ? { label: "Remove as admin", run: () => setRole.mutate({ userId: m.id, role: "member" }) }
           : { label: "Make admin", run: () => setRole.mutate({ userId: m.id, role: "admin" }) },
       );
+    }
+    if (owner) {
+      options.push({
+        label: "Make owner",
+        run: () =>
+          Alert.alert(
+            `Make ${m.displayName} the owner?`,
+            `“${c!.name}” becomes theirs: they can delete it and choose admins. You stay on as an admin and can leave whenever you like.`,
+            [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "Make owner",
+                style: "destructive",
+                onPress: () =>
+                  handOver.mutate(m.id, {
+                    onSuccess: () => {
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+                      toast({ title: `${m.displayName.split(" ")[0]} owns the circle now`, detail: "You're an admin.", tone: "success" });
+                    },
+                    onError: (e) => toast({ title: "Couldn't hand it over", detail: errorText(e), tone: "error" }),
+                  }),
+              },
+            ],
+          ),
+      });
     }
     if (owner || (role === "admin" && m.role === "member")) {
       options.push({
@@ -216,6 +245,26 @@ export default function CircleSettingsScreen() {
           })}
         </View>
 
+        <Text style={styles.section}>notifications</Text>
+        <View style={[styles.card, styles.muteRow]}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.muteTitle}>Mute this circle</Text>
+            <Text style={styles.muteDetail}>No sounds or alerts. It still shows when there&apos;s something new.</Text>
+          </View>
+          <Switch
+            accessibilityLabel="Mute this circle"
+            value={Boolean(c.muted)}
+            disabled={mute.isPending}
+            onValueChange={(v) => {
+              Haptics.selectionAsync().catch(() => undefined);
+              mute.mutate(v, { onError: (e) => toast({ title: "Couldn't change that", detail: errorText(e), tone: "error" }) });
+            }}
+            trackColor={{ false: pin.fill, true: ORANGE }}
+            thumbColor="#FFFFFF"
+            ios_backgroundColor={pin.fill}
+          />
+        </View>
+
         <Text style={styles.section}>bring people in</Text>
         {staff || c.visibility === "public" ? (
           <Pressable
@@ -294,7 +343,11 @@ export default function CircleSettingsScreen() {
             </Pressable>
           ))}
         </View>
-        {staff ? <Text style={styles.hint}>Tap someone to {owner ? "make them an admin or " : ""}remove them.</Text> : null}
+        {staff ? (
+          <Text style={styles.hint}>
+            {owner ? "Tap someone to make them an admin, hand them the circle, or remove them." : "Tap someone to remove them."}
+          </Text>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -316,6 +369,9 @@ export default function CircleSettingsScreen() {
         >
           <Text style={styles.dangerText}>{owner ? "delete circle" : "leave circle"}</Text>
         </Pressable>
+        {owner && members.length > 1 ? (
+          <Text style={[styles.hint, { textAlign: "center", marginLeft: 0 }]}>Want to leave instead? Make someone else the owner first.</Text>
+        ) : null}
       </View>
       <CircleInviteSheet circle={c} visible={inviting} onClose={() => setInviting(false)} />
       {link.data ? (
@@ -376,6 +432,9 @@ const styles = StyleSheet.create({
   rolePill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: "#262626" },
   roleText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
   hint: { color: pin.muted, fontSize: 13, marginLeft: 6 },
+  muteRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  muteTitle: { color: pin.text, fontSize: 16, fontWeight: "700" },
+  muteDetail: { color: pin.muted, fontSize: 13 },
   danger: { marginTop: 30, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "#5A2A22" },
   dangerText: { ...buttonLabel, color: "#FF6B5B" },
 });

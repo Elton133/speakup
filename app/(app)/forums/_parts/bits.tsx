@@ -1,7 +1,7 @@
 "use client";
 
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { PinIcon as HugePin, Settings02Icon } from "@hugeicons/core-free-icons";
+import { PinIcon as HugePin, Settings01Icon, Settings02Icon } from "@hugeicons/core-free-icons";
 import { cardFor } from "../../../lib/cards";
 import "../../_ui/chat/chat.css";
 import "../forums.css";
@@ -18,6 +18,7 @@ function make(icon: IconSvgElement) {
 /** Icons only the foroom screens use (the shared set lives in _ui/icons.tsx). */
 export const PinGlyph = make(HugePin);
 export const RoomSettingsIcon = make(Settings02Icon);
+export const SettingsIcon = make(Settings01Icon);
 
 /** The foroom's mark: its photo, else an art card with its initial, like the app's ForumMark. */
 export function ForumMark({ forum, size = 44 }: { forum: { id: string; name: string; avatarUrl?: string | null }; size?: number }) {

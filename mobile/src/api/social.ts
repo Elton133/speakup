@@ -34,6 +34,8 @@ export type Room = {
   pending?: boolean;
   youFollow?: boolean;
   followsYou?: boolean;
+  /** You muted it: no push or sound for it (it still shows unread). */
+  muted?: boolean;
 };
 
 export type MessageMedia =
@@ -76,6 +78,34 @@ export function useOpenRoom() {
   return useMutation({ mutationFn: (userId: string) => api<{ room: Room }>("/rooms", { method: "POST", data: { userId } }) });
 }
 
+/**
+ * Decline a message request: it leaves your requests and won't come back (or
+ * notify you) if they write again, until you open a chat with them yourself.
+ * They aren't told.
+ */
+export function useDeclineRoom() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (roomId: string) => api(`/rooms/${roomId}/decline`, { method: "POST", data: {} }),
+    onMutate: (roomId) => client.setQueryData<{ rooms: Room[] }>(sk.rooms, (d) => (d ? { rooms: d.rooms.filter((r) => r.id !== roomId) } : d)),
+    onSettled: () => client.invalidateQueries({ queryKey: sk.rooms }),
+  });
+}
+
+/** Mute or unmute a DM, for you only. */
+export function useMuteRoom(roomId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (muted: boolean) => api<{ muted: boolean }>(`/rooms/${roomId}/mute`, { method: "POST", data: { muted } }),
+    onSuccess: ({ muted }) => {
+      client.setQueryData<InfiniteData<RoomPage>>(sk.room(roomId), (d) =>
+        d ? { ...d, pages: d.pages.map((p) => ({ ...p, room: { ...p.room, muted } })) } : d,
+      );
+      client.setQueryData<{ rooms: Room[] }>(sk.rooms, (d) => (d ? { rooms: d.rooms.map((r) => (r.id === roomId ? { ...r, muted } : r)) } : d));
+    },
+  });
+}
+
 export function useRoomMessages(id: string) {
   return useInfiniteQuery({
     queryKey: sk.room(id),
@@ -115,6 +145,8 @@ export type Circle = {
   memberCount: number;
   lastMessageAt: string | null;
   viewerRole: "owner" | "admin" | "member" | null;
+  /** You muted it: no push or sound for it (it still shows unread). */
+  muted?: boolean;
   /** private: invite or link only. public: anyone can find it and join. */
   visibility?: "private" | "public";
   unread: boolean;
@@ -290,6 +322,32 @@ export function useSetCircleRole(id: string) {
     mutationFn: ({ userId, role }: { userId: string; role: "admin" | "member" }) =>
       api(`/circles/${id}/members/${userId}/role`, { method: "POST", data: { role } }),
     onSettled: () => client.invalidateQueries({ queryKey: sk.circle(id) }),
+  });
+}
+
+/** The owner hands the circle to a member; the old owner stays on as an admin. */
+export function useHandOverCircle(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => api(`/circles/${id}/owner`, { method: "POST", data: { userId } }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: sk.circle(id) });
+      void client.invalidateQueries({ queryKey: sk.circles });
+    },
+  });
+}
+
+/** Mute or unmute a circle, for you only. */
+export function useMuteCircle(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (muted: boolean) => api<{ muted: boolean }>(`/circles/${id}/mute`, { method: "POST", data: { muted } }),
+    onSuccess: ({ muted }) => {
+      client.setQueryData<{ circle: Circle }>(sk.circle(id), (d) => (d ? { circle: { ...d.circle, muted } } : d));
+      client.setQueryData<{ circles: Circle[]; invites: Circle[] }>(sk.circles, (d) =>
+        d ? { ...d, circles: d.circles.map((c) => (c.id === id ? { ...c, muted } : c)) } : d,
+      );
+    },
   });
 }
 

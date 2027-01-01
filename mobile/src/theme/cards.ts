@@ -16,10 +16,10 @@ export type PostCard = { id: string; name: string; image: ImageSourcePropType; b
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles images through static requires. */
 export const POST_CARDS: PostCard[] = [
   { id: "aurora", name: "aurora", image: require("@/assets/images/cards/aurora.jpg"), bg: "#622C69", fg: "#FFFFFF" },
-  { id: "red-1", name: "red", image: require("@/assets/images/cards/red-1.jpg"), bg: "#5C1113", fg: "#FFFFFF" },
-  { id: "red-2", name: "eye", image: require("@/assets/images/cards/red-2.jpg"), bg: "#9B2E3C", fg: "#FFFFFF" },
-  { id: "red-3", name: "glow", image: require("@/assets/images/cards/red-3.jpg"), bg: "#A4253B", fg: "#FFFFFF" },
-  { id: "red-4", name: "wave", image: require("@/assets/images/cards/red-4.jpg"), bg: "#841C23", fg: "#FFFFFF" },
+  { id: "red-1", name: "red", image: require("@/assets/images/cards/red-1.jpg"), bg: "#3C1C1B", fg: "#FFFFFF" },
+  { id: "red-2", name: "eye", image: require("@/assets/images/cards/red-2.jpg"), bg: "#47201C", fg: "#FFFFFF" },
+  { id: "red-3", name: "glow", image: require("@/assets/images/cards/red-3.jpg"), bg: "#42211D", fg: "#FFFFFF" },
+  { id: "red-4", name: "wave", image: require("@/assets/images/cards/red-4.jpg"), bg: "#3E1F1D", fg: "#FFFFFF" },
   { id: "lagoon", name: "lagoon", image: require("@/assets/images/cards/lagoon.jpg"), bg: "#226F5B", fg: "#FFFFFF" },
   { id: "kente", name: "kente", image: require("@/assets/images/cards/kente.jpg"), bg: "#7D661E", fg: "#FFFFFF" },
 ];

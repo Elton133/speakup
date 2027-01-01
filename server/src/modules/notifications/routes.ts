@@ -11,7 +11,10 @@ import { UserModel, publicUser } from "../../models/user.ts";
 /**
  *   GET    /notifications?cursor=            → { notifications, nextCursor, unread }
  *   POST   /notifications/read { ids? }      → 204   (no ids: mark all read)
- *   GET    /notifications/preferences        → { push, likes, replies, follows, community, daily }
+ *   DELETE /notifications/:id                → 204   (one of yours)
+ *   DELETE /notifications                    → 204   (clear all of yours)
+ *   GET    /notifications/preferences        → { push, likes, replies, follows, community, daily,
+ *                                                 quietHours: { on, start, end, tz } }
  *   PATCH  /notifications/preferences {...}  → { ...preferences }
  *   POST   /notifications/push-token { token, platform } → 204
  *   DELETE /notifications/push-token { token }           → 204   (sign-out on this device)
@@ -84,10 +87,26 @@ notificationsRouter.post(
         ...(ids ? { _id: trusted({ $in: ids.map((id) => new Types.ObjectId(id)) }) } : {}),
       },
       { $set: { readAt: new Date() } },
+      // updatedAt is when it last happened (shown as its time); reading it
+      // isn't a new event.
+      { timestamps: false },
     );
     res.status(204).end();
   }),
 );
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "A time like 22:00.");
+const timeZone = z
+  .string()
+  .max(64)
+  .refine((tz) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Unknown time zone.");
 
 const prefsSchema = z
   .object({
@@ -97,12 +116,15 @@ const prefsSchema = z
     follows: z.boolean(),
     community: z.boolean(),
     daily: z.boolean(),
+    quietHours: z.object({ on: z.boolean(), start: hhmm, end: hhmm, tz: timeZone }).partial(),
   })
   .partial();
 
 function prefsOf(u: { notify?: Record<string, unknown> | null } | null) {
   const n = (u?.notify ?? {}) as Record<string, boolean | undefined>;
+  const q = ((u?.notify ?? {}) as { quietHours?: { on?: boolean; start?: string; end?: string; tz?: string } }).quietHours ?? {};
   return {
+    quietHours: { on: Boolean(q.on), start: q.start ?? "22:00", end: q.end ?? "07:00", tz: q.tz ?? "UTC" },
     push: n.push !== false,
     likes: n.likes !== false,
     replies: n.replies !== false,
@@ -124,8 +146,9 @@ notificationsRouter.patch(
   "/preferences",
   requireAuth,
   handler(async (req, res) => {
-    const input = prefsSchema.parse(req.body);
-    const set = Object.fromEntries(Object.entries(input).map(([k, v]) => [`notify.${k}`, v]));
+    const { quietHours, ...input } = prefsSchema.parse(req.body);
+    const set: Record<string, unknown> = Object.fromEntries(Object.entries(input).map(([k, v]) => [`notify.${k}`, v]));
+    for (const [k, v] of Object.entries(quietHours ?? {})) if (v !== undefined) set[`notify.quietHours.${k}`] = v;
     const user = await UserModel.findByIdAndUpdate(req.userId, { $set: set }, { returnDocument: "after" })
       .select("notify")
       .lean();
@@ -194,6 +217,30 @@ notificationsRouter.delete(
   handler(async (req, res) => {
     const { token } = z.object({ token: z.string().min(10).max(200) }).parse(req.body);
     await PushTokenModel.deleteOne({ token, userId: req.userId });
+    res.status(204).end();
+  }),
+);
+
+/* ------------------------------------------------------------ clearing ---- */
+
+/** DELETE /notifications → 204: clears all of yours. */
+notificationsRouter.delete(
+  "/",
+  requireAuth,
+  handler(async (req, res) => {
+    await NotificationModel.deleteMany({ userId: req.userId });
+    res.status(204).end();
+  }),
+);
+
+/** DELETE /notifications/:id → 204: one of yours (gone already is fine). */
+notificationsRouter.delete(
+  "/:id",
+  requireAuth,
+  handler(async (req, res, next) => {
+    const id = req.params.id;
+    if (typeof id !== "string" || !Types.ObjectId.isValid(id)) return next();
+    await NotificationModel.deleteOne({ _id: new Types.ObjectId(id), userId: req.userId });
     res.status(204).end();
   }),
 );

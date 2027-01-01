@@ -82,6 +82,10 @@ const postSchema = new Schema(
     rootId: { type: Schema.Types.ObjectId, ref: "Post", default: null },
 
     replyAudience: { type: String, enum: REPLY_AUDIENCES, default: "everyone" },
+    /** The author turned comments off: no new replies (existing ones stay). */
+    commentsOff: { type: Boolean, default: false },
+    /** When the author last changed the text (PATCH /posts/:id). */
+    editedAt: { type: Date, default: null },
 
     // Denormalised counters, moved with $inc. Counting on read would cost three
     // extra queries per post — sixty for a twenty-post feed page.

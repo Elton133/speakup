@@ -135,3 +135,11 @@ export const oauthSchema = z.object({
    */
   displayName: z.string().trim().max(40).optional(),
 });
+
+/** Changing the password while signed in. `current` is left out by accounts that don't have one yet. */
+export const changePasswordSchema = z.object({
+  current: z.string().max(200).optional(),
+  next: password,
+  /** Setting a first password: the code emailed by POST /auth/password/code. */
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code.").optional(),
+});

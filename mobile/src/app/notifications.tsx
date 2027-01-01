@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Metro bundles static image assets. */
-import { ArrowLeft01Icon, Comment01Icon, FavouriteIcon, Notification01Icon, UserAdd01Icon, UserCheck01Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, Comment01Icon, FavouriteIcon, MoreHorizontalIcon, Notification01Icon, UserAdd01Icon, UserCheck01Icon } from "@hugeicons/core-free-icons";
 import * as Haptics from "expo-haptics";
 import { router, type Href } from "expo-router";
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActionSheetIOS, Alert, FlatList, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   useMarkNotificationsRead,
@@ -23,6 +23,8 @@ import { EmptyState, ListState, SkeletonList } from "@/components/screen-state";
 import { relativeTime } from "@/lib/relative-time";
 import { pin } from "@/theme/pin";
 import { usePullRefresh } from "@/hooks/use-pull-refresh";
+import { useClearNotifications, useDeleteNotification } from "@/api/controls";
+import { errorText, useToast } from "@/components/toast";
 
 const ORANGE = "#EC5800";
 
@@ -62,6 +64,8 @@ const BADGE: Record<NoticeKind, string> = {
   community: ORANGE,
 };
 
+const GROUPS = ["today", "this week", "earlier"] as const;
+
 /** "today", "this week", "earlier": rows are grouped by when they happened. */
 function whenGroup(iso: string) {
   const d = new Date(iso);
@@ -90,15 +94,19 @@ function destination(n: ApiNotification): Href | null {
   if (n.postId) return `/post/${n.postId}` as Href;
   if (n.forumId && n.channelId) return { pathname: "/forum/[id]/channel/[channelId]", params: { id: n.forumId, channelId: n.channelId } } as Href;
   if (n.forumId) return `/forum/${n.forumId}` as Href;
+  // DMs and circles carry their own id in channelId.
+  if (n.type === "room_message" && n.channelId) return { pathname: "/rooms/[id]", params: { id: n.channelId } } as Href;
+  if (n.type === "circle_message" && n.channelId) return { pathname: "/circles/[id]", params: { id: n.channelId } } as Href;
+  if (n.type === "circle_invite") return "/circles";
   if (n.channelId) return `/channel/${n.channelId}` as Href;
   if (n.type === "follow" && n.actors[0]) return `/member/${n.actors[0].id}` as Href;
   if (n.type === "room_message") return "/rooms";
-  if (n.type === "circle_message" || n.type === "circle_invite") return "/circles";
+  if (n.type === "circle_message") return "/circles";
   return null;
 }
 
 /** One thing that happened: who did it (with a badge for what), the line, and when. */
-function NoticeRow({ notice, onPress }: { notice: ApiNotification; onPress: () => void }) {
+function NoticeRow({ notice, onPress, onLongPress }: { notice: ApiNotification; onPress: () => void; onLongPress: () => void }) {
   const unread = !notice.read;
   const kind = kindOf(notice.type);
   const openable = Boolean(destination(notice));
@@ -107,8 +115,11 @@ function NoticeRow({ notice, onPress }: { notice: ApiNotification; onPress: () =
     <Pressable
       accessibilityRole={openable ? "button" : "text"}
       accessibilityLabel={notice.text}
-      accessibilityHint={openable ? "Opens it" : undefined}
+      accessibilityHint={openable ? "Opens it. Long press to delete." : "Long press to delete."}
+      accessibilityActions={[{ name: "delete", label: "Delete" }]}
+      onAccessibilityAction={(e) => e.nativeEvent.actionName === "delete" && onLongPress()}
       onPress={onPress}
+      onLongPress={onLongPress}
       style={({ pressed }) => [styles.row, unread && styles.rowUnread, pressed && openable && { opacity: 0.7 }]}
     >
       <View>
@@ -141,16 +152,18 @@ function FollowRow({
   notice,
   following,
   onFollowBack,
+  onLongPress,
 }: {
   notice: ApiNotification;
   following: boolean;
   onFollowBack: (person: ApiAuthor) => void;
+  onLongPress: () => void;
 }) {
   const person = notice.actors[0];
   if (!person) return null;
   const first = person.displayName.split(" ")[0];
   return (
-    <View style={styles.follow}>
+    <Pressable accessibilityHint="Long press to delete." onLongPress={onLongPress} style={styles.follow}>
       <Text style={styles.followLine}>
         <Text style={{ color: pin.text, fontWeight: "800" }}>{first}</Text>
         {notice.actorCount > 1 ? ` and ${notice.actorCount - 1} more` : ""} added you.{" "}
@@ -185,8 +198,29 @@ function FollowRow({
           </Pressable>
         )}
       </View>
-    </View>
+    </Pressable>
   );
+}
+
+/** An action sheet on iOS, an alert elsewhere. */
+function choose(title: string, options: { label: string; destructive?: boolean; run: () => void }[]) {
+  if (Platform.OS === "ios") {
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title,
+        options: [...options.map((o) => o.label), "Cancel"],
+        cancelButtonIndex: options.length,
+        destructiveButtonIndex: options.flatMap((o, i) => (o.destructive ? [i] : [])),
+        userInterfaceStyle: "dark",
+      },
+      (i) => options[i]?.run(),
+    );
+  } else {
+    Alert.alert(title, undefined, [
+      ...options.map((o) => ({ text: o.label, style: o.destructive ? ("destructive" as const) : ("default" as const), onPress: o.run })),
+      { text: "Cancel", style: "cancel" as const },
+    ]);
+  }
 }
 
 export default function NotificationsScreen() {
@@ -217,14 +251,22 @@ export default function NotificationsScreen() {
   const notices = useNotifications();
   const pull = usePullRefresh(notices.refetch);
   const markRead = useMarkNotificationsRead();
+  const remove = useDeleteNotification();
+  const clear = useClearNotifications();
+  const toast = useToast();
 
   const all = useMemo(() => notices.data?.pages.flatMap((p) => p.notifications) ?? [], [notices.data]);
   const rows = useMemo(() => all.filter((n) => !filter || kindOf(n.type) === filter), [all, filter]);
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
     let last = "";
+    let rank = 0;
     for (const n of rows) {
-      const g = whenGroup(n.createdAt);
+      // The list is in arrival order but a grouped row shows its latest
+      // activity, so its group can look newer than the one above it. Headings
+      // only ever move older ("today" → "this week" → "earlier").
+      rank = Math.max(rank, GROUPS.indexOf(whenGroup(n.createdAt)));
+      const g = GROUPS[rank];
       if (g !== last) {
         out.push({ kind: "header", label: g, key: `h:${g}` });
         last = g;
@@ -234,6 +276,41 @@ export default function NotificationsScreen() {
     return out;
   }, [rows]);
   const unread = useMemo(() => all.filter((n) => !n.read).map((n) => n.id), [all]);
+
+  function rowMenu(notice: ApiNotification) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    choose(notice.text, [
+      ...(notice.read ? [] : [{ label: "Mark as read", run: () => markRead.mutate([notice.id]) }]),
+      {
+        label: "Delete",
+        destructive: true,
+        run: () => remove.mutate(notice.id, { onError: (e) => toast({ title: "Couldn't delete that", detail: errorText(e), tone: "error" }) }),
+      },
+    ]);
+  }
+
+  function headerMenu() {
+    choose("Notifications", [
+      ...(unread.length ? [{ label: "Mark all as read", run: () => markRead.mutate(undefined) }] : []),
+      {
+        label: "Clear all",
+        destructive: true,
+        run: () =>
+          Alert.alert("Clear all notifications?", "They're deleted for good. New ones still arrive as usual.", [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Clear all",
+              style: "destructive",
+              onPress: () =>
+                clear.mutate(undefined, {
+                  onSuccess: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined),
+                  onError: (e) => toast({ title: "Couldn't clear them", detail: errorText(e), tone: "error" }),
+                }),
+            },
+          ]),
+      },
+    ]);
+  }
 
   function openNotice(notice: ApiNotification) {
     if (!notice.read) markRead.mutate([notice.id]);
@@ -247,6 +324,7 @@ export default function NotificationsScreen() {
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={() => goBack()} style={styles.round}>
           <Icon icon={ArrowLeft01Icon} size={22} color={pin.text} strokeWidth={2} />
         </Pressable>
+        <View style={{ flex: 1 }} />
         {unread.length ? (
           <Pressable
             accessibilityRole="button"
@@ -258,6 +336,11 @@ export default function NotificationsScreen() {
             style={({ pressed }) => [styles.markAllPill, pressed && { opacity: 0.8 }]}
           >
             <Text style={styles.markAll}>mark all read</Text>
+          </Pressable>
+        ) : null}
+        {all.length ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="More: mark all read, clear all" hitSlop={8} onPress={headerMenu} style={[styles.round, { marginLeft: 8 }]}>
+            <Icon icon={MoreHorizontalIcon} size={22} color={pin.text} strokeWidth={2} />
           </Pressable>
         ) : null}
       </View>
@@ -359,9 +442,10 @@ export default function NotificationsScreen() {
               notice={item.notice}
               following={iFollow.has(item.notice.actors[0].id) || Boolean(followedNow[item.notice.actors[0].id])}
               onFollowBack={followBack}
+              onLongPress={() => rowMenu(item.notice)}
             />
           ) : (
-            <NoticeRow notice={item.notice} onPress={() => openNotice(item.notice)} />
+            <NoticeRow notice={item.notice} onPress={() => openNotice(item.notice)} onLongPress={() => rowMenu(item.notice)} />
           )
         }
       />

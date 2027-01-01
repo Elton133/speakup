@@ -83,6 +83,8 @@ const memberSchema = new Schema(
     muted: { type: Boolean, default: false },
     // Removed by a moderator: cannot rejoin until lifted.
     bannedAt: { type: Date, default: null },
+    // The role they had when banned: only the owner lifts a moderator's ban.
+    bannedRole: { type: String, enum: [...FORUM_ROLES, null], default: null },
     lastReadAt: { type: Date, default: null },
   },
   { timestamps: true, versionKey: false },

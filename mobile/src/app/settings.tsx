@@ -5,7 +5,10 @@ import {
   BookOpen01Icon,
   CheckmarkBadge01Icon,
   Globe02Icon,
+  LaptopPhoneSyncIcon,
   LegalDocument01Icon,
+  LockPasswordIcon,
+  Logout03Icon,
   Logout01Icon,
   Megaphone01Icon,
   Notification01Icon,
@@ -19,9 +22,13 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import * as WebBrowser from "expo-web-browser";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { deleteAccount } from "@/api/account";
-import { errorText } from "@/components/toast";
+import { changePassword, sendPasswordCode, signOutEverywhere, signOutOtherDevices } from "@/api/controls";
+import { errorText, useToast } from "@/components/toast";
+import { PinSheet } from "@/components/pin-sheet";
+import { field } from "@/theme/field";
+import { BUTTON_HEIGHT, buttonLabel, hint } from "@/theme/type";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { PinAvatar } from "@/components/pin-ui";
@@ -47,7 +54,42 @@ function open(path: string) {
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { user, signOut } = useAuth();
+  const toast = useToast();
   const [sharingProfile, setSharingProfile] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  function confirmSignOutOthers() {
+    Alert.alert("Sign out other devices?", "Every other phone, tablet and browser signed in to your account is signed out. You stay signed in here.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign out others",
+        style: "destructive",
+        onPress: () =>
+          signOutOtherDevices()
+            .then(({ revoked }) =>
+              toast({
+                title: revoked ? `Signed out ${revoked} other ${revoked === 1 ? "device" : "devices"}` : "No other devices were signed in",
+                tone: "success",
+              }),
+            )
+            .catch((err) => toast({ title: "Couldn't sign them out", detail: errorText(err), tone: "error" })),
+      },
+    ]);
+  }
+
+  function confirmSignOutEverywhere() {
+    Alert.alert("Sign out everywhere?", "Every device signed in to your account is signed out, this one too.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign out everywhere",
+        style: "destructive",
+        onPress: () =>
+          signOutEverywhere()
+            .then(() => signOut())
+            .catch((err) => toast({ title: "Couldn't sign out everywhere", detail: errorText(err), tone: "error" })),
+      },
+    ]);
+  }
 
   function confirmDelete() {
     Alert.alert(
@@ -165,6 +207,13 @@ export default function SettingsScreen() {
           <Row icon={CheckmarkBadge01Icon} label="account standing" onPress={() => router.push("/account-standing")} last />
         </Group>
 
+        <Text style={styles.section}>sign-in & security</Text>
+        <Group>
+          <Row icon={LockPasswordIcon} label={user?.hasPassword === false ? "set a password" : "change password"} onPress={() => setChangingPassword(true)} />
+          <Row icon={LaptopPhoneSyncIcon} label="sign out other devices" onPress={confirmSignOutOthers} />
+          <Row icon={Logout03Icon} label="sign out everywhere" onPress={confirmSignOutEverywhere} last />
+        </Group>
+
         <Text style={styles.section}>help & legal</Text>
         <Group>
           <Row icon={Megaphone01Icon} label="community guidelines" external onPress={() => open("/community-guidelines")} />
@@ -195,6 +244,7 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
       </ScrollView>
+      <PasswordSheet visible={changingPassword} hasPassword={user?.hasPassword !== false} onClose={() => setChangingPassword(false)} />
       {user ? (
         <ArtShareSheet
           visible={sharingProfile}
@@ -206,6 +256,116 @@ export default function SettingsScreen() {
         />
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Change (or, for accounts made with Apple, Google or a code, set) the
+ * password. Same rule as sign-up: at least 12 characters. Other devices are
+ * signed out; this one stays in.
+ */
+function PasswordSheet({ visible, hasPassword, onClose }: { visible: boolean; hasPassword: boolean; onClose: () => void }) {
+  const toast = useToast();
+  const { refreshUser } = useAuth();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [again, setAgain] = useState("");
+  // No password yet: a code emailed to you proves it's you first.
+  const [code, setCode] = useState("");
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  function close() {
+    setCurrent("");
+    setNext("");
+    setAgain("");
+    setCode("");
+    setCodeSentTo(null);
+    setProblem(null);
+    onClose();
+  }
+
+  async function save() {
+    if (hasPassword && !current) return setProblem("Enter your current password.");
+    if (!hasPassword && !codeSentTo) return setProblem("Get a code by email first.");
+    if (!hasPassword && !/^\d{6}$/.test(code.trim())) return setProblem("Enter the 6-digit code from the email.");
+    if (next.length < 12) return setProblem("Your new password needs at least 12 characters.");
+    if (next !== again) return setProblem("The two new passwords don't match.");
+    setBusy(true);
+    setProblem(null);
+    try {
+      await changePassword(hasPassword ? { current, next } : { next, code: code.trim() });
+      if (!hasPassword) await refreshUser().catch(() => undefined);
+      toast({ title: hasPassword ? "Password changed" : "Password set", detail: "Other devices were signed out.", tone: "success" });
+      close();
+    } catch (e) {
+      setProblem(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function emailCode() {
+    setSending(true);
+    setProblem(null);
+    try {
+      const { to } = await sendPasswordCode();
+      setCodeSentTo(to);
+    } catch (e) {
+      setProblem(errorText(e));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const input = {
+    secureTextEntry: true,
+    autoCapitalize: "none" as const,
+    autoCorrect: false,
+    keyboardAppearance: "dark" as const,
+    selectionColor: "#EC5800",
+    placeholderTextColor: pin.muted,
+    style: field,
+  };
+  return (
+    <PinSheet visible={visible} onClose={close} title={hasPassword ? "change password" : "set a password"}>
+      <View style={styles.form}>
+        {hasPassword ? (
+          <TextInput {...input} value={current} onChangeText={setCurrent} placeholder="current password" textContentType="password" autoComplete="current-password" accessibilityLabel="Current password" />
+        ) : (
+          <>
+            <Text style={hint}>You sign in with Apple, Google or a code. A password lets you sign in with your handle too. First, we&apos;ll email you a code to make sure it&apos;s you.</Text>
+            {codeSentTo ? (
+              <TextInput
+                value={code}
+                onChangeText={setCode}
+                placeholder={`code sent to ${codeSentTo}`}
+                placeholderTextColor={pin.muted}
+                keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
+                maxLength={6}
+                keyboardAppearance="dark"
+                selectionColor="#EC5800"
+                accessibilityLabel="Code from the email"
+                style={field}
+              />
+            ) : null}
+            <Pressable accessibilityRole="button" disabled={sending} onPress={emailCode} style={({ pressed }) => [styles.codeButton, (pressed || sending) && { opacity: 0.7 }]}>
+              <Text style={[buttonLabel, { color: pin.text, fontSize: 14, lineHeight: 18 }]}>{sending ? "sending…" : codeSentTo ? "send another code" : "email me a code"}</Text>
+            </Pressable>
+          </>
+        )}
+        <TextInput {...input} value={next} onChangeText={setNext} placeholder="new password (12+ characters)" textContentType="newPassword" autoComplete="new-password" accessibilityLabel="New password" />
+        <TextInput {...input} value={again} onChangeText={setAgain} placeholder="new password again" textContentType="newPassword" autoComplete="new-password" accessibilityLabel="New password again" onSubmitEditing={save} />
+        {problem ? <Text style={[hint, { color: "#FF6B5B" }]}>{problem}</Text> : <Text style={hint}>Other devices signed in to your account will be signed out.</Text>}
+        <Pressable accessibilityRole="button" disabled={busy} onPress={save} style={({ pressed }) => [styles.save, (pressed || busy) && { opacity: 0.8 }]}>
+          <Text style={buttonLabel}>{busy ? "saving…" : hasPassword ? "change password" : "set password"}</Text>
+        </Pressable>
+      </View>
+    </PinSheet>
   );
 }
 
@@ -264,6 +424,9 @@ const styles = StyleSheet.create({
   logout: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, height: 50, borderRadius: 25, backgroundColor: "#141414", borderWidth: 1, borderColor: "#262626" },
   logoutText: { color: pin.text, fontSize: 16, fontFamily: "TitanOne", lineHeight: 21 },
   delete: { paddingVertical: 4 },
+  form: { gap: 10, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
+  save: { height: BUTTON_HEIGHT, borderRadius: BUTTON_HEIGHT / 2, alignItems: "center", justifyContent: "center", backgroundColor: "#EC5800", marginTop: 6 },
+  codeButton: { alignSelf: "flex-start", height: 36, paddingHorizontal: 16, borderRadius: 18, justifyContent: "center", backgroundColor: "#1C1C1C" },
   deleteText: { color: "#FF5A4E", fontSize: 14, fontWeight: "700" },
   space: {
     marginHorizontal: 16,

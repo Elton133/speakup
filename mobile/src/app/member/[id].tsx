@@ -3,6 +3,7 @@ import {
   Award01Icon,
   GridViewIcon,
   BubbleChatIcon,
+  MoreHorizontalIcon,
   PencilEdit02Icon,
   SparklesIcon,
   Share03Icon,
@@ -26,6 +27,8 @@ import { flattenPages, useAuthorPosts, useSavedPosts } from "@/api/posts";
 import { useProfileById, useToggleFollow } from "@/api/users";
 import { useCreatorByHandle, type CreatorProfile } from "@/api/creators";
 import { ArtShareSheet, ProfileArtCard, profileLink } from "@/components/art-share";
+import { useProfileActions } from "@/components/profile-actions";
+import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
 import { coverOf } from "@/theme/cards";
 
@@ -110,6 +113,8 @@ export default function ProfileScreen() {
   // Your own profile opens on Saved; anyone else's on what they created.
   const [picked, setPicked] = useState<Tab | null>(null);
   const [sharingProfile, setSharingProfile] = useState(false);
+  // Report or block; after a block their profile is gone for you, so leave it.
+  const actions = useProfileActions(isMe ? null : person, () => goBack());
 
   if (profile.isPending) {
     return (
@@ -142,11 +147,16 @@ export default function ProfileScreen() {
     <View>
       <PinHeader
         right={
-          <HeaderIcon
-            icon={Share03Icon}
-            label="Share profile"
-            onPress={() => setSharingProfile(true)}
-          />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 18 }}>
+            <HeaderIcon
+              icon={Share03Icon}
+              label="Share profile"
+              onPress={() => setSharingProfile(true)}
+            />
+            {isMe ? null : (
+              <HeaderIcon icon={MoreHorizontalIcon} label="More options" onPress={actions.open} />
+            )}
+          </View>
         }
       />
       {/* Their card, set in Edit profile (or one picked from their id). */}
@@ -357,6 +367,7 @@ export default function ProfileScreen() {
           />
         }
       />
+      {actions.sheets}
       <ArtShareSheet
         visible={sharingProfile}
         onClose={() => setSharingProfile(false)}

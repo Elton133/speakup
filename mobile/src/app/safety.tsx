@@ -1,102 +1,112 @@
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { ListRow, PinHeader, SectionTitle } from "@/components/pin-ui";
-import { useToast } from "@/components/toast";
+import { errorText, useToast } from "@/components/toast";
 import { useAuth } from "@/auth/auth-context";
+import { useBlockedMembers, useMutedTopics, useStanding, type Standing } from "@/api/account";
+import { api } from "@/lib/api-client";
 import { pin } from "@/theme/pin";
 
 const ORANGE = "#EC5800";
+const WEB = process.env.EXPO_PUBLIC_WEB_URL ?? "https://www.forooms.co";
+
+const STANDING: Record<Standing["state"], string> = {
+  good: "All good",
+  warned: "Warning on your account",
+  limited: "Reach limited for now",
+  suspended: "Suspended",
+};
+
+function openWeb(path: string) {
+  WebBrowser.openBrowserAsync(`${WEB}${path}`, {
+    presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+  }).catch(() => undefined);
+}
+
+function count(n: number | undefined, one: string, many: string) {
+  if (n === undefined) return "…";
+  if (n === 0) return `No ${many}`;
+  return `${n} ${n === 1 ? one : many}`;
+}
 
 export default function SafetyScreen() {
   const toast = useToast();
-  const { signOut } = useAuth();
+  const { user, signOut, refreshUser } = useAuth();
   const insets = useSafeAreaInsets();
-  const [privateActivity, setPrivateActivity] = useState(true);
-  const [quietHours, setQuietHours] = useState(false);
+  const blocked = useBlockedMembers();
+  const muted = useMutedTopics();
+  const standing = useStanding();
+  // Shown at once; put back if the server says no.
+  const [discoverable, setDiscoverable] = useState<boolean | null>(null);
+  const shown = discoverable ?? user?.isDiscoverable ?? true;
+
+  async function changeDiscoverable(on: boolean) {
+    setDiscoverable(on);
+    try {
+      await api("/users/me", { method: "PATCH", data: { isDiscoverable: on } });
+      await refreshUser();
+    } catch (e) {
+      setDiscoverable(!on);
+      toast({ title: "Couldn't change that", detail: errorText(e), tone: "error" });
+    }
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
       <PinHeader title="privacy and safety" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
         <Text style={styles.intro}>
-          Control privacy, safety and how forooms gets your attention.
+          Who can find you, who you&apos;ve blocked, and how your account is doing.
         </Text>
 
         <SectionTitle>Privacy</SectionTitle>
         <ToggleRow
-          title="Private activity"
-          detail="Hide your saves and joined rooms"
-          value={privateActivity}
-          onChange={setPrivateActivity}
+          title="Show me in search and suggestions"
+          detail={
+            shown
+              ? "People can find you by name or @username, and you may be suggested to follow"
+              : "You're hidden from search and suggestions. People with your link can still see your profile"
+          }
+          value={shown}
+          onChange={(on) => void changeDiscoverable(on)}
         />
         <LinkRow
           title="Blocked people"
-          detail="3 accounts"
+          detail={blocked.isError ? "See who you've blocked" : count(blocked.data?.length, "account", "accounts")}
           onPress={() => router.push("/blocked-members")}
         />
         <LinkRow
+          title="Muted topics"
+          detail={muted.isError ? "Topics you don't want to see" : count(muted.data?.length, "topic", "topics")}
+          onPress={() => router.push("/muted-topics")}
+        />
+        <LinkRow
           title="Account standing"
-          detail="All good"
+          detail={standing.data ? STANDING[standing.data.state] : standing.isError ? "See your standing" : "Checking…"}
           onPress={() => router.push("/account-standing")}
         />
 
         <SectionTitle>Attention</SectionTitle>
-        <ToggleRow
-          title="Quiet hours"
-          detail="Pause social notifications tonight"
-          value={quietHours}
-          onChange={setQuietHours}
-        />
         <LinkRow
-          title="Notification choices"
-          detail="Replies, follows and Circles"
+          title="Notifications and quiet hours"
+          detail="What you hear about, and when to pause"
           onPress={() => router.push("/notification-settings")}
-        />
-
-        <SectionTitle>Experience</SectionTitle>
-        <LinkRow
-          title="Content preferences"
-          detail="Topics, muted words and recommendations"
-          onPress={() =>
-            Alert.alert(
-              "Content preferences",
-              "This UI will connect to the recommendation service later.",
-            )
-          }
-        />
-        <LinkRow
-          title="Accessibility"
-          detail="Motion, contrast and text size"
-          onPress={() =>
-            Alert.alert("Accessibility", "Accessibility controls are ready for the next UI pass.")
-          }
-        />
-        <LinkRow
-          title="Language"
-          detail="English"
-          onPress={() => toast({ title: "Language", detail: "English is currently selected." })}
         />
 
         <SectionTitle>About</SectionTitle>
         <LinkRow
           title="Community guidelines"
           detail="How we keep conversation human"
-          onPress={() =>
-            Alert.alert(
-              "Community guidelines",
-              "Be honest, be useful, protect people. Full policy will connect to the new backend later.",
-            )
-          }
+          onPress={() => openWeb("/community-guidelines")}
         />
-        <LinkRow
-          title="Privacy and terms"
-          detail="Plain-language policies"
-          onPress={() => toast({ title: "Privacy and terms", detail: "These links are not ready yet." })}
-        />
+        <LinkRow title="Privacy policy" detail="What we keep and why" onPress={() => openWeb("/privacy")} />
+        <LinkRow title="Terms of service" detail="The plain-language rules" onPress={() => openWeb("/terms")} />
 
         <SectionTitle>Login</SectionTitle>
         <ListRow

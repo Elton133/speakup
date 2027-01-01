@@ -38,6 +38,8 @@ const circleMemberSchema = new Schema(
     status: { type: String, enum: ["invited", "active"], default: "invited" },
     invitedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
     lastReadAt: { type: Date, default: null },
+    /** Muted: no push or chime for its messages, unread still shows. */
+    muted: { type: Boolean, default: false },
   },
   { timestamps: true, versionKey: false },
 );

@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, useSession } from "./forooms-api";
 import { keys } from "./queries";
-import type { Author, Forum, ForumChannel, RoomPin } from "./types";
+import type { Author, Forum, ForumChannel, ForumSettings, RoomPin } from "./types";
 
 /**
  * Starting and running forooms on the web, like the app (mobile/src/api/
@@ -21,6 +21,16 @@ export type ForumFull = Forum & {
 export type ForumCategory = { id: string; name: string; description: string; color: string };
 export type ForumMember = Author & { role: "owner" | "moderator" | "member" };
 export type RoomAccess = "everyone" | "members";
+export type BannedPerson = Author & { bannedAt: string };
+
+/** The room sizes a foroom (or a host) can pick from, as in the app. */
+export const ROOM_SIZES = [25, 50, 100, 200, 500] as const;
+export const DEFAULT_SETTINGS: ForumSettings = { roomSize: 50, goLive: "members", openRooms: "moderators" };
+
+/** The foroom's settings, with the defaults for an older server. */
+export function settingsOf(forum: { settings?: ForumSettings } | undefined): ForumSettings {
+  return { ...DEFAULT_SETTINGS, ...forum?.settings };
+}
 
 export function useForumCategories() {
   return useQuery({
@@ -137,6 +147,102 @@ export function useMuteForum(id: string) {
   return useMutation({
     mutationFn: (muted: boolean) => api<void>(`/forums/${id}/membership`, { method: "PATCH", json: { muted } }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.forum(id) }),
+  });
+}
+
+/** Owners and moderators: rename the foroom, rewrite its description, change its settings. */
+export function useUpdateForum(id: string) {
+  const refresh = useRefreshForum(id);
+  return useMutation({
+    mutationFn: (input: { name?: string; description?: string; settings?: Partial<ForumSettings> }) =>
+      api<{ forum: ForumFull }>(`/forums/${id}`, { method: "PATCH", json: input }),
+    onSuccess: refresh,
+  });
+}
+
+/** The owner deletes the foroom for everyone. */
+export function useDeleteForum(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>(`/forums/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      client.removeQueries({ queryKey: keys.forum(id) });
+      void client.invalidateQueries({ queryKey: ["forums-mine"] });
+      void client.invalidateQueries({ queryKey: ["forums"] });
+    },
+  });
+}
+
+function useRefreshPeople(id: string) {
+  const client = useQueryClient();
+  const refresh = useRefreshForum(id);
+  return () => {
+    refresh();
+    void client.invalidateQueries({ queryKey: ["forum-members", id] });
+    void client.invalidateQueries({ queryKey: ["forum-bans", id] });
+  };
+}
+
+/** The owner hands the foroom to someone in it; they stay on as a moderator. */
+export function useHandOverForum(id: string) {
+  const refresh = useRefreshPeople(id);
+  return useMutation({
+    mutationFn: (userId: string) => api<{ forum: ForumFull }>(`/forums/${id}/owner`, { method: "POST", json: { userId } }),
+    onSettled: refresh,
+  });
+}
+
+/** Moderators remove someone (they can join again) or ban them (they can't). */
+export function useRemoveMember(id: string) {
+  const refresh = useRefreshPeople(id);
+  return useMutation({
+    mutationFn: ({ userId, ban }: { userId: string; ban: boolean }) =>
+      ban ? api<void>(`/forums/${id}/bans`, { method: "POST", json: { userId } }) : api<void>(`/forums/${id}/members/${userId}`, { method: "DELETE" }),
+    onSettled: refresh,
+  });
+}
+
+/** Who's banned from the foroom (moderators only). */
+export function useForumBans(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["forum-bans", id],
+    enabled,
+    queryFn: () => api<{ banned: BannedPerson[] }>(`/forums/${id}/bans`),
+    select: (d) => d.banned,
+  });
+}
+
+/** Lift a ban: they can join again. */
+export function useUnban(id: string) {
+  const refresh = useRefreshPeople(id);
+  return useMutation({
+    mutationFn: (userId: string) => api<void>(`/forums/${id}/bans/${userId}`, { method: "DELETE" }),
+    onSettled: refresh,
+  });
+}
+
+/** The host or moderators delete a room: its chat goes, a live in it ends. */
+export function useDeleteRoom(id: string) {
+  const refresh = useRefreshForum(id);
+  return useMutation({
+    mutationFn: (channelId: string) => api<void>(`/forums/${id}/channels/${channelId}`, { method: "DELETE" }),
+    onSettled: refresh,
+  });
+}
+
+/** Moderators put the rooms in order: every room id, top first. */
+export function useReorderRooms(id: string) {
+  const refresh = useRefreshForum(id);
+  return useMutation({
+    mutationFn: (ids: string[]) => api<{ channels: string[] }>(`/forums/${id}/channels/order`, { method: "PATCH", json: { ids } }),
+    onSettled: refresh,
+  });
+}
+
+/** Moderators reset the invite links: every link shared so far stops working. */
+export function useResetInvites(id: string) {
+  return useMutation({
+    mutationFn: () => api<{ revoked: number }>(`/forums/${id}/invites`, { method: "DELETE" }),
   });
 }
 

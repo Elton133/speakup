@@ -6,6 +6,8 @@ const userSchema = new Schema(
     // Stored lowercase; `handleDisplay` keeps whatever casing they typed.
     handle: { type: String, required: true, lowercase: true, trim: true },
     handleDisplay: { type: String, required: true, trim: true },
+    /** Last time they picked a new username (Edit profile); changes are rate-limited. */
+    handleChangedAt: { type: Date, default: null },
     displayName: { type: String, required: true, trim: true, maxlength: 40 },
     email: { type: String, required: true, lowercase: true, trim: true },
     // A verified phone number, E.164 ("+233241234567"). Accounts made with a
@@ -63,6 +65,14 @@ const userSchema = new Schema(
       follows: { type: Boolean, default: true },
       community: { type: Boolean, default: true },
       daily: { type: Boolean, default: true },
+      // No pushes between start and end (local "HH:MM" in tz); rows and the
+      // in-app bell still update.
+      quietHours: {
+        on: { type: Boolean, default: false },
+        start: { type: String, default: "22:00" },
+        end: { type: String, default: "07:00" },
+        tz: { type: String, default: "UTC" },
+      },
     },
     feed: {
       // Off: the For you feed stops using anything learned from behaviour and
@@ -136,6 +146,8 @@ export function privateUser(u: UserDoc) {
     phone: u.phone ?? null,
     hasPassword: Boolean(u.passwordHash),
     isDiscoverable: u.isDiscoverable,
+    /** When they may next pick a new username; null means now. */
+    handleChangeAvailableAt: handleChangeAvailableAt(u)?.toISOString() ?? null,
     standing: u.standing,
     // Your own role only; never on publicUser.
     role: u.role,
@@ -147,6 +159,16 @@ export function privateUser(u: UserDoc) {
     needsOnboarding: !u.onboardedAt && (u.createdAt ?? new Date()) >= ONBOARDING_SINCE,
     ...(ageGroup === "kids" ? { parentApproved: u.parentConsent?.status === "approved" } : {}),
   };
+}
+
+/** A username can be changed once per this many days (changing only its capitals is free). */
+export const HANDLE_CHANGE_DAYS = 14;
+
+/** When the next username change is allowed, or null if it is allowed now. */
+export function handleChangeAvailableAt(u: { handleChangedAt?: Date | null }) {
+  if (!u.handleChangedAt) return null;
+  const next = new Date(u.handleChangedAt.getTime() + HANDLE_CHANGE_DAYS * 86_400_000);
+  return next > new Date() ? next : null;
 }
 
 /**

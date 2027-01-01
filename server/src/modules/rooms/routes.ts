@@ -13,6 +13,7 @@ import { isBlockedEitherWay } from "../../models/block.ts";
 import { UserModel, isMinor, publicUser } from "../../models/user.ts";
 import { TEAM_EMAIL } from "../../lib/welcome.ts";
 import { RoomMessageModel, RoomModel, type RoomDoc } from "../../models/room.ts";
+import { NotificationModel } from "../../models/notification.ts";
 import { registerTarget } from "../reports/targets.ts";
 import { isOwnMediaUrl } from "../media/routes.ts";
 import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, savedMedia, setReaction, imagesToScreen } from "../../lib/message-media.ts";
@@ -28,6 +29,9 @@ import { mediaPreview, mediaUrl, messageInput, reactionInput, reactionSummary, s
  *   POST   /rooms/:id/messages/:messageId/reaction { emoji | null } → { reactions }
  *   DELETE /rooms/:id/messages/:messageId → 204   unsend your own message
  *   DELETE /rooms/:id                  → 204          hides it from your list until a new message
+ *   POST   /rooms/:id/decline { block? } → 204        decline a message request: gone for good (and no
+ *                                                     notifications) until you open a chat with them yourself
+ *   POST   /rooms/:id/mute { muted }    → { muted }  no push or chime for it; unread still shows
  *
  * Who can message whom (checked when a room opens AND on every message, so a
  * block or unfollow takes effect at once):
@@ -109,6 +113,7 @@ async function serializeRooms(rooms: RoomDoc[], viewerId: string) {
         pending: !team && startedByMe && !followsMe.has(String(otherId)),
         youFollow: iFollow.has(String(otherId)),
         followsYou: followsMe.has(String(otherId)),
+        muted: (r.mutedBy ?? []).some((p) => String(p) === viewerId),
       };
     })
     .filter(Boolean);
@@ -119,7 +124,7 @@ roomsRouter.get(
   requireAuth,
   handler(async (req, res) => {
     const me = new Types.ObjectId(req.userId);
-    const rooms = await RoomModel.find({ participants: me, hiddenFor: trusted({ $ne: me }), lastMessageAt: trusted({ $ne: null }) })
+    const rooms = await RoomModel.find({ participants: me, hiddenFor: trusted({ $ne: me }), declinedBy: trusted({ $ne: me }), lastMessageAt: trusted({ $ne: null }) })
       .sort({ lastMessageAt: -1 })
       .limit(100);
     res.json({ rooms: await serializeRooms(rooms, req.userId!) });
@@ -155,7 +160,8 @@ roomsRouter.post(
       { key },
       {
         $setOnInsert: { key, participants: [new Types.ObjectId(req.userId), new Types.ObjectId(userId)], startedBy: new Types.ObjectId(req.userId) },
-        $pull: { hiddenFor: new Types.ObjectId(req.userId) },
+        // Opening a chat yourself undoes hiding it, or declining their request.
+        $pull: { hiddenFor: new Types.ObjectId(req.userId), declinedBy: new Types.ObjectId(req.userId) },
       },
       { upsert: true, returnDocument: "after" },
     );
@@ -171,6 +177,42 @@ roomsRouter.delete(
     const room = await loadRoom(oid(req.params.id), req.userId!);
     await RoomModel.updateOne({ _id: room._id }, { $addToSet: { hiddenFor: new Types.ObjectId(req.userId) } });
     res.status(204).end();
+  }),
+);
+
+/**
+ * POST /rooms/:id/decline { block? } → 204. Only for a request (they wrote
+ * first and you don't follow them). It leaves your list and requests, and
+ * more messages from them in it don't bring it back or notify you. They
+ * aren't told. With `block`, the app blocks them too (through /safety).
+ */
+roomsRouter.post(
+  "/:id/decline",
+  requireAuth,
+  handler(async (req, res) => {
+    const room = await loadRoom(oid(req.params.id), req.userId!);
+    const otherId = room.participants.find((p) => String(p) !== req.userId);
+    const startedByThem = Boolean(room.startedBy) && String(room.startedBy) === String(otherId);
+    const iFollow = otherId ? await FollowModel.exists({ followerId: req.userId, followeeId: otherId }) : null;
+    if (!startedByThem || iFollow) throw badRequest("That's not a message request.");
+    const me = new Types.ObjectId(req.userId);
+    await RoomModel.updateOne({ _id: room._id }, { $addToSet: { declinedBy: me, hiddenFor: me } });
+    // And the "sent you a message" row it left in your notifications.
+    await NotificationModel.deleteMany({ userId: me, type: "room_message", subjectKey: `channel:${room._id}` });
+    res.status(204).end();
+  }),
+);
+
+/** POST /rooms/:id/mute { muted } → { muted }: yours only; the other person isn't told. */
+roomsRouter.post(
+  "/:id/mute",
+  requireAuth,
+  handler(async (req, res) => {
+    const room = await loadRoom(oid(req.params.id), req.userId!);
+    const { muted } = z.object({ muted: z.boolean() }).parse(req.body);
+    const me = new Types.ObjectId(req.userId);
+    await RoomModel.updateOne({ _id: room._id }, muted ? { $addToSet: { mutedBy: me } } : { $pull: { mutedBy: me } });
+    res.json({ muted });
   }),
 );
 
@@ -240,7 +282,10 @@ roomsRouter.post(
     const preview = mediaPreview(body, saved);
     const base = { id: String(message._id), roomId: String(room._id), authorId: req.userId!, body, media: saved, reactions: [], createdAt: message.createdAt.toISOString(), held: check.status === "held" };
     if (check.status === "live") {
-      // A new message brings the room back for anyone who had hidden it.
+      // A new message brings the room back for anyone who had hidden it, but
+      // not for someone who declined the request (writing in it yourself
+      // takes back your own decline).
+      const stillDeclined = (room.declinedBy ?? []).filter((p) => String(p) !== req.userId);
       await RoomModel.updateOne(
         { _id: room._id },
         {
@@ -249,12 +294,14 @@ roomsRouter.post(
             lastMessagePreview: preview.slice(0, 120),
             lastAuthorId: new Types.ObjectId(req.userId),
             [`readAt.${req.userId}`]: new Date(),
-            hiddenFor: [],
+            hiddenFor: stillDeclined,
+            declinedBy: stillDeclined,
           },
         },
       );
       emitTo(`dm:${room._id}`, "dm_message", base);
-      void notify({ userId: otherId, type: "room_message", actorId: req.userId, channelId: room._id });
+      const declined = stillDeclined.some((p) => String(p) === otherId);
+      if (!declined) void notify({ userId: otherId, type: "room_message", actorId: req.userId, channelId: room._id });
     }
     res.status(201).json({ message: { ...base, fromMe: true }, moderation: { status: check.status, crisis: check.crisis } });
   }),

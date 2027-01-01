@@ -1,4 +1,4 @@
-import { ArrowDown01Icon, Cancel01Icon, GlobeIcon, Link01Icon, LockIcon, PinIcon, Share03Icon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, Cancel01Icon, GlobeIcon, Link01Icon, LockIcon, MoreHorizontalIcon, PinIcon, Share03Icon } from "@hugeicons/core-free-icons";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
@@ -8,7 +8,8 @@ import { Icon } from "@/components/icon";
 import { SheetGrabber } from "@/components/chat";
 import { PinSheet } from "@/components/pin-sheet";
 import { errorText, useToast } from "@/components/toast";
-import { useUpdateRoom, type Forum, type ForumChannel } from "@/api/forums";
+import { useDeleteRoom, useUpdateRoom, type Forum, type ForumChannel } from "@/api/forums";
+import { confirmAction, showMenu } from "@/components/forum-manage";
 import { goBack } from "@/lib/navigation";
 import { pin } from "@/theme/pin";
 import { field, fieldMultiline } from "@/theme/field";
@@ -33,8 +34,32 @@ export function RoomTop({
 }) {
   const [dismissed, setDismissed] = useState(false);
   const [editing, setEditing] = useState(false);
+  const toast = useToast();
+  const remove = useDeleteRoom(forum?.id ?? "");
   const members = room?.access === "members";
   const pinned = room?.pinned ?? null;
+
+  // The host's and moderators' menu: the pinned banner, deleting the room.
+  function manage() {
+    if (!forum || !room) return;
+    showMenu(room.name, [
+      { label: pinned ? "Edit pinned banner" : "Pin a host banner", run: () => setEditing(true) },
+      {
+        label: "Delete room",
+        destructive: true,
+        run: () =>
+          confirmAction(`Delete “${room.name}”?`, "Its chat goes for everyone, and a live in it ends. This can't be undone.", "Delete room", () =>
+            remove.mutate(room.id, {
+              onSuccess: () => {
+                toast({ title: "Room deleted", tone: "success" });
+                goBack();
+              },
+              onError: (e) => toast({ title: "Couldn't delete it", detail: errorText(e), tone: "error" }),
+            }),
+          ),
+      },
+    ]);
+  }
 
   return (
     <View style={[styles.wrap, { paddingTop: 8 }]}>
@@ -44,6 +69,11 @@ export function RoomTop({
           <Icon icon={ArrowDown01Icon} size={22} color={pin.text} strokeWidth={2} />
         </Pressable>
         <View style={{ flex: 1 }} />
+        {canManage && forum && room ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Manage this room" hitSlop={8} onPress={manage} style={styles.round}>
+            <Icon icon={MoreHorizontalIcon} size={20} color={pin.text} strokeWidth={2} />
+          </Pressable>
+        ) : null}
         <Pressable accessibilityRole="button" accessibilityLabel="Invite people" hitSlop={8} onPress={onInvite} style={styles.round}>
           <Icon icon={Share03Icon} size={19} color={pin.text} strokeWidth={1.9} />
         </Pressable>

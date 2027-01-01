@@ -1,4 +1,4 @@
-import { ArrowRight01Icon, BubbleChatIcon, CheckmarkCircle02Icon, Share03Icon, UserAdd01Icon, UserCheck01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, BubbleChatIcon, CheckmarkCircle02Icon, MoreHorizontalIcon, Share03Icon, UserAdd01Icon, UserCheck01Icon } from "@hugeicons/core-free-icons";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
 import * as Haptics from "expo-haptics";
@@ -14,6 +14,7 @@ import { OfficialBadge } from "@/components/official-badge";
 import { ArtShareSheet, ProfileArtCard, profileLink } from "@/components/art-share";
 import { coverOf } from "@/theme/cards";
 import { SayHiSheet } from "@/components/say-hi-sheet";
+import { useProfileActions } from "@/components/profile-actions";
 import { errorText, useToast } from "@/components/toast";
 import { useOpenRoom } from "@/api/social";
 import { useProfileById, useToggleFollow } from "@/api/users";
@@ -48,6 +49,8 @@ export default function PersonSheet() {
   const [sayHi, setSayHi] = useState<ApiAuthor | null>(null);
   const [sharing, setSharing] = useState(false);
   const p = profile.data;
+  // Report or block. A block closes this sheet: they're gone for you now.
+  const actions = useProfileActions(p?.viewer?.isMe ? null : p, () => router.back());
 
   if (!p) {
     // Never a spinner forever: a deleted account, or one that blocked you,
@@ -119,9 +122,14 @@ export default function PersonSheet() {
             ) : null}
           </View>
           {!isMe ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Share profile" hitSlop={6} onPress={() => setSharing(true)} style={styles.round}>
-              <Icon icon={Share03Icon} size={19} color={pin.text} strokeWidth={1.9} />
-            </Pressable>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Share profile" hitSlop={6} onPress={() => setSharing(true)} style={styles.round}>
+                <Icon icon={Share03Icon} size={19} color={pin.text} strokeWidth={1.9} />
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="More options" hitSlop={6} onPress={actions.open} style={styles.round}>
+                <Icon icon={MoreHorizontalIcon} size={19} color={pin.text} strokeWidth={1.9} />
+              </Pressable>
+            </View>
           ) : null}
         </View>
 
@@ -203,6 +211,7 @@ export default function PersonSheet() {
       </View>
 
       <SayHiSheet person={sayHi} onClose={() => setSayHi(null)} />
+      {actions.sheets}
       <ArtShareSheet
         visible={sharing}
         onClose={() => setSharing(false)}

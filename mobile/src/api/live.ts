@@ -75,6 +75,8 @@ export const liveApi = {
   speaker: (id: string, userId: string, speaker: boolean) =>
     api(`/live/${id}/speakers`, { method: "POST", data: { userId, speaker } }),
   remove: (id: string, userId: string) => api(`/live/${id}/remove`, { method: "POST", data: { userId } }),
+  /** Host or mods turn someone's mic off; they can turn it back on. */
+  mute: (id: string, userId: string) => api(`/live/${id}/mute`, { method: "POST", data: { userId } }),
   end: (id: string) => api(`/live/${id}/end`, { method: "POST" }),
   chat: (id: string) => api<{ messages: LiveChat[] }>(`/live/${id}/chat`),
   say: (id: string, body: string) => api<{ message: LiveChat }>(`/live/${id}/chat`, { method: "POST", data: { body } }),

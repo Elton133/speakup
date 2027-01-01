@@ -11,7 +11,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { useLocalSearchParams } from "expo-router";
 import { useState, type ComponentProps } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { SkeletonList, ErrorState } from "@/components/screen-state";
@@ -22,6 +22,7 @@ import { toShareablePost } from "@/components/shareable-post-card";
 import { authorHandle } from "@/components/avatar";
 import { pin } from "@/theme/pin";
 import { goBack } from "@/lib/navigation";
+import { report, useSetBlocked, useSetTopicMuted } from "@/api/account";
 
 const DANGER = "#FF5C70";
 
@@ -46,6 +47,8 @@ export default function PostActionsScreen() {
   const post = query.data;
   const deletePost = useDeletePost();
   const toggleSave = useToggleSave();
+  const setBlocked = useSetBlocked();
+  const setMuted = useSetTopicMuted();
   // One surface, for one post. Mounting this per row in the feed would put a
   // hidden 360pt render behind every post on screen.
   const share = useShareCard(post ? toShareablePost(post) : undefined);
@@ -131,7 +134,9 @@ export default function PostActionsScreen() {
                   danger
                   onPress={() => {
                     if (deletePost.isPending) return;
-                    deletePost.mutate(post, {
+                    Alert.alert("Delete this post?", "It's removed for everyone, with its comments.", [
+                      { text: "Cancel", style: "cancel" },
+                      { text: "Delete", style: "destructive", onPress: () => deletePost.mutate(post, {
                       onSuccess: () => done("Post deleted."),
                       onError: (error) => {
                         goBack();
@@ -141,7 +146,8 @@ export default function PostActionsScreen() {
                           tone: "error",
                         });
                       },
-                    });
+                    }) },
+                    ]);
                   }}
                 />
               ) : null}
@@ -170,16 +176,40 @@ export default function PostActionsScreen() {
                 <Action
                   icon={VolumeOffIcon}
                   title={`Mute ${post.topic}`}
-                  detail="Not connected yet — muting needs its endpoint"
-                  onPress={() => done(`Muting topics is not live yet.`)}
+                  detail="See fewer posts about it. Undo in Muted topics"
+                  onPress={() => {
+                    const topic = post.topic!;
+                    setMuted.mutate(
+                      { topic, muted: true },
+                      { onError: (error) => toast({ title: "Couldn't mute it", detail: errorText(error), tone: "error" }) },
+                    );
+                    done(`Muted ${topic}.`);
+                  }}
                 />
               ) : null}
-              {post.author ? (
+              {post.author && !post.viewer?.isAuthor ? (
                 <Action
                   icon={UserBlock01Icon}
                   title={`Block ${authorHandle(post.author)}`}
-                  detail="Not connected yet — blocking needs its endpoint"
-                  onPress={() => done("Blocking is not live yet.")}
+                  detail="They can't see your posts or message you"
+                  onPress={() => {
+                    const author = post.author!;
+                    Alert.alert(`Block ${authorHandle(author)}?`, "They won't be able to see your profile or posts, follow you or message you. They aren't told.", [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Block",
+                        style: "destructive",
+                        onPress: () =>
+                          setBlocked.mutate(
+                            { userId: author.id, blocked: true },
+                            {
+                              onSuccess: () => done(`${author.displayName} is blocked.`),
+                              onError: (error) => toast({ title: "Couldn't block", detail: errorText(error), tone: "error" }),
+                            },
+                          ),
+                      },
+                    ]);
+                  }}
                 />
               ) : null}
               <Action
@@ -197,13 +227,15 @@ export default function PostActionsScreen() {
                   })
                 }
               />
-              <Action
-                icon={Flag02Icon}
-                title="Report post"
-                detail="Tell us what is wrong"
-                danger
-                onPress={() => setReporting(true)}
-              />
+              {post.viewer?.isAuthor ? null : (
+                <Action
+                  icon={Flag02Icon}
+                  title="Report post"
+                  detail="Tell us what is wrong"
+                  danger
+                  onPress={() => setReporting(true)}
+                />
+              )}
             </View>
           ) : (
             <View>
@@ -215,7 +247,12 @@ export default function PostActionsScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={item.title}
                   accessibilityHint={item.detail}
-                  onPress={() => done(`Report submitted for ${item.title}.`)}
+                  onPress={() => {
+                    // Sent in the background; retried once, as in the report sheet.
+                    const send = () => report({ targetType: "post", targetId: post.id, reason: item.title });
+                    send().catch(() => setTimeout(() => send().catch(() => undefined), 3000));
+                    done("Thanks for telling us. Our team will look at it.");
+                  }}
                   style={({ pressed }) => [styles.reason, pressed && { opacity: 0.6 }]}
                 >
                   <View style={{ flex: 1, gap: 3 }}>
