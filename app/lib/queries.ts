@@ -276,6 +276,20 @@ export function useDeletePost() {
   });
 }
 
+/**
+ * The author edits their post: new text (checked again on the server, marked
+ * edited) and/or comments off or on. PATCH /posts/:id { body?, commentsOff? }.
+ * The server's copy replaces the cached one everywhere.
+ */
+export function useEditPost() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ post, ...patch }: { post: Post; body?: string; commentsOff?: boolean }) =>
+      api<{ post: Post }>(`/posts/${post.id}`, { method: "PATCH", json: patch }),
+    onSuccess: ({ post }) => patchPost(client, post.id, (p) => ({ ...p, ...post, reason: p.reason, rank: p.rank })),
+  });
+}
+
 /** Blocks someone: their posts leave every list on this screen straight away. */
 export function useBlock() {
   const client = useQueryClient();

@@ -56,12 +56,12 @@ export default function PostPage() {
             {p.author ? (
               <Link href={`/@${p.author.handle}`} className="fx-list-row" style={{ padding: 0 }}>
                 <Avatar author={p.author} size={44} />
-                <span><strong>{p.author.displayName}<OfficialBadge size={14} show={p.author.official} /></strong><span className="fx-muted">@{p.author.handle} · {ago(p.createdAt)}</span></span>
+                <span><strong>{p.author.displayName}<OfficialBadge size={14} show={p.author.official} /></strong><span className="fx-muted">@{p.author.handle} · {ago(p.createdAt)}{p.editedAt ? " · edited" : ""}</span></span>
               </Link>
             ) : (
               <span className="fx-list-row" style={{ padding: 0 }}>
                 <Avatar author={null} size={44} />
-                <span><strong>Anonymous</strong><span className="fx-muted">{ago(p.createdAt)}</span></span>
+                <span><strong>Anonymous</strong><span className="fx-muted">{ago(p.createdAt)}{p.editedAt ? " · edited" : ""}</span></span>
               </span>
             )}
             {hasMedia && p.body ? <p className="fp-postbody">{p.body}</p> : null}

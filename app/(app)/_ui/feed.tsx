@@ -232,6 +232,7 @@ function Slide({ post, active, onComments }: { post: Post; active: boolean; onCo
           <div className="fx-caption__meta">
             {post.topic ? <Link href={`/?topic=${encodeURIComponent(post.topic)}`} className="fx-chip">#{post.topic}</Link> : null}
             {post.reason ? <span className="fx-reason">{post.reason}</span> : null}
+            {post.editedAt ? <span className="fx-reason">edited</span> : null}
           </div>
         </motion.div>
       </div>
