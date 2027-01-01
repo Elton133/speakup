@@ -26,6 +26,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { Image } from "expo-image";
 import { AppText as Text } from "@/components/app-text";
+import { useHandleSuggestions } from "@/components/handle-suggestions";
 import { AppTextInput } from "@/components/app-text-input";
 import { Icon } from "@/components/icon";
 import { ListSheet } from "@/components/option-sheet";
@@ -33,7 +34,6 @@ import { errorText } from "@/components/toast";
 import { useAuth, type CodeChannel } from "@/auth/auth-context";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { appleSignIn, googleSignIn, isAppleSignInReady, isGoogleConfigured } from "@/auth/providers";
-import { api } from "@/lib/api-client";
 import { EASE_OUT } from "@/theme/motion";
 import { pin } from "@/theme/pin";
 
@@ -427,31 +427,6 @@ export function AuthFlow({ initialMode }: { initialMode: AuthMode }) {
 }
 
 /* ------------------------------------------------------- usernames ---- */
-
-/**
- * Usernames built from the name as it's typed, and whether the current one
- * is free. Asked a moment after typing stops, not on every keystroke.
- */
-function useHandleSuggestions(name: string, handle: string) {
-  const [state, setState] = useState<{ suggestions: string[]; available?: boolean; checking: boolean }>({ suggestions: [], checking: false });
-  useEffect(() => {
-    const n = name.trim();
-    const h = handle.trim();
-    if (!n && h.length < 3) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      setState((s) => ({ ...s, checking: true }));
-      api<{ suggestions: string[]; available?: boolean }>("/auth/handles", { skipAuth: true, params: { name: n || undefined, handle: h.length >= 3 ? h : undefined } })
-        .then((r) => live && setState((s) => ({ suggestions: r.suggestions.length ? r.suggestions : s.suggestions, available: r.available, checking: false })))
-        .catch(() => live && setState((s) => ({ ...s, checking: false })));
-    }, 350);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [name, handle]);
-  return state;
-}
 
 /** One quiet line under the username: free, taken, or the rules. */
 function HandleStatus({ handle, available, checking }: { handle: string; available?: boolean; checking: boolean }) {
