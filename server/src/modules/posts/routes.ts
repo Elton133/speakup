@@ -501,16 +501,29 @@ postsRouter.get(
   "/saved/mine",
   requireAuth,
   handler(async (req, res) => {
-    const { limit } = feedSchema.parse(req.query);
-    const saves = await SaveModel.find({ userId: req.userId }).sort({ createdAt: -1 }).limit(limit).lean();
+    // The cursor is a save's id: saves are listed newest saved first, and a
+    // save id is unique and time-ordered where createdAt can tie.
+    const { cursor, limit } = feedSchema.parse(req.query);
+    const saves = await SaveModel.find({
+      userId: req.userId,
+      ...(cursor ? { _id: trusted({ $lt: new Types.ObjectId(cursor) }) } : {}),
+    })
+      .sort({ _id: -1 })
+      .limit(limit + 1)
+      .lean();
+    const page = saves.slice(0, limit);
     const posts = await PostModel.find({
-      _id: trusted({ $in: saves.map((s) => s.postId) }),
+      _id: trusted({ $in: page.map((s) => s.postId) }),
       deletedAt: null,
     });
-    // Restore the save order; the $in query comes back in index order.
+    // Restore the save order; the $in query comes back in index order. A
+    // saved post since deleted just drops out, so a page can be short.
     const byId = new Map(posts.map((p) => [String(p._id), p]));
-    const ordered = saves.map((s) => byId.get(String(s.postId))).filter(Boolean) as PostDoc[];
-    res.json({ posts: await serializePosts(ordered, req.userId) });
+    const ordered = page.map((s) => byId.get(String(s.postId))).filter(Boolean) as PostDoc[];
+    res.json({
+      posts: await serializePosts(ordered, req.userId),
+      nextCursor: saves.length > limit ? String(page.at(-1)!._id) : null,
+    });
   }),
 );
 

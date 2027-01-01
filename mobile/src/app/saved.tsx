@@ -54,6 +54,10 @@ export default function SavedScreen() {
         bottomInset={insets.bottom + 32}
         refreshing={pull.refreshing}
         onRefresh={pull.onRefresh}
+        onEndReached={() => {
+          if (saved.hasNextPage && !saved.isFetchingNextPage && !saved.isFetchNextPageError) void saved.fetchNextPage();
+        }}
+        loadingMore={saved.isFetchingNextPage}
         header={
           <View>
             <PinHeader title="saved" />
