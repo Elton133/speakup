@@ -237,9 +237,15 @@ export async function signInWithProvider(provider: "google" | "apple", idToken: 
   return adopt(await raw(`/auth/web/${provider}`, { method: "POST", json: { idToken, ...(displayName ? { displayName } : {}) } }));
 }
 
-/** Social sign-ups arrive without a birth year; it is set once, here. */
-export async function setBirthYear(birthYear: number, parentEmail?: string) {
-  const { user } = await api<{ user: Me }>("/users/me/age", { method: "PUT", json: { birthYear, ...(parentEmail ? { parentEmail } : {}) } });
+/**
+ * Social sign-ups arrive without a birth year (and often without a name);
+ * the year is set once, here, with the name and username they choose.
+ */
+export async function setBirthYear(birthYear: number, parentEmail?: string, profile?: { displayName: string; handle: string }) {
+  const { user } = await api<{ user: Me }>("/users/me/age", {
+    method: "PUT",
+    json: { birthYear, ...(parentEmail ? { parentEmail } : {}), ...(profile ?? {}) },
+  });
   set({ status: "signedIn", user });
   return user;
 }
