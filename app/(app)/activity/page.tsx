@@ -7,14 +7,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { UserAdd01Icon } from "@hugeicons/core-free-icons";
 import { useSession } from "../../lib/forooms-api";
-import { useFollowers, useMarkRead, useNotificationPages } from "../../lib/account";
+import { useClearNotifications, useDeleteNotification, useFollowers, useMarkRead, useNotificationPages } from "../../lib/account";
 import type { Notification } from "../../lib/types";
 import { Avatar, ago } from "../_ui/post-bits";
 import { PushPrompt } from "../_ui/push-toggle";
 import { AuthButton } from "../_ui/auth-button";
 import { OfficialBadge } from "../_ui/official-badge";
-import { BellIcon, CommentIcon, HeartIcon, LiveIcon, SettingsIcon, UserAddIcon } from "../_ui/icons";
-import { softSpring } from "../_ui/motion";
+import { BellIcon, CloseIcon, CommentIcon, HeartIcon, LiveIcon, SettingsIcon, UserAddIcon } from "../_ui/icons";
+import { softSpring, useToast } from "../_ui/motion";
 import { FollowPill } from "../search/follow-pill";
 import "./activity.css";
 
@@ -56,16 +56,21 @@ const FILTERS: { label: string; kind: Kind | null }[] = [
  * the conversation, the follower's profile.
  */
 function destination(n: Notification): string | null {
+  if (n.type === "moderation") return "/settings/standing";
+  if (n.type === "daily") return "/today";
   // A circle going live, or a seat in a full room: straight into the room.
   if (n.liveId) return `/live/${n.liveId}`;
   if (n.postId) return `/post/${n.postId}`;
-  if (n.forumId && n.channelId) return `/forums/${n.forumId}?channel=${n.channelId}`;
-  if (n.forumId) return `/forums/${n.forumId}`;
+  // DMs and circle chats carry their channel; older rows fall back to the lists.
   if (n.type === "room_message") return n.channelId ? `/rooms/${n.channelId}` : "/rooms";
   if (n.type === "circle_message" || n.type === "circle_invite") return n.channelId ? `/circles/${n.channelId}` : "/circles";
-  if (n.type === "follow" && n.actors[0]) return `/@${n.actors[0].handle}`;
-  if (n.type === "moderation") return "/settings/standing";
-  if (n.type === "daily") return "/";
+  // A room that isn't in a foroom (/channels/[id]).
+  if (n.channelId && !n.forumId && (n.type === "channel_update" || n.type === "reply")) return `/channels/${n.channelId}`;
+  if (n.forumId && n.channelId) return `/forums/${n.forumId}?channel=${n.channelId}`;
+  if (n.forumId) return `/forums/${n.forumId}`;
+  if (n.type === "follow" && n.actors?.[0]) return `/@${n.actors[0].handle}`;
+  // A live that has ended (or an older row without its id): the lives around now.
+  if (n.type === "live_started" || n.type === "live_seat") return "/";
   return null;
 }
 
@@ -85,6 +90,9 @@ export default function ActivityPage() {
   const signedIn = session.status === "signedIn";
   const notes = useNotificationPages(signedIn);
   const read = useMarkRead();
+  const remove = useDeleteNotification();
+  const clear = useClearNotifications();
+  const toast = useToast();
   const followers = useFollowers(signedIn ? session.user?.handle : undefined);
   const [filter, setFilter] = useState<Kind | null>(null);
   // People followed back on this visit, so their rows flip to "friends" at once.
@@ -122,6 +130,11 @@ export default function ActivityPage() {
     if (to) router.push(to);
   }
   const markFollowed = (id: string, on: boolean) => setFollowedNow((c) => ({ ...c, [id]: on }));
+  const dismiss = (n: Notification) => remove.mutate(n.id, { onError: () => toast("Couldn't delete that. Try again.") });
+  const clearAll = () => {
+    if (!confirm("Clear all your notifications? This can't be undone.")) return;
+    clear.mutate(undefined, { onSuccess: () => toast("Notifications cleared"), onError: () => toast("Couldn't clear them. Try again.") });
+  };
 
   return (
     <div className="fx-page fx-page--narrow ac">
@@ -134,6 +147,11 @@ export default function ActivityPage() {
           {unread ? (
             <button className="ac-pill ac-pill--dark" onClick={() => read.mutate(undefined)} disabled={read.isPending}>
               mark all read
+            </button>
+          ) : null}
+          {all.length ? (
+            <button className="ac-pill ac-pill--dark" onClick={clearAll} disabled={clear.isPending}>
+              clear all
             </button>
           ) : null}
           <Link href="/settings/notifications" className="ac-round" aria-label="Notification settings" title="Notification settings">
@@ -227,9 +245,10 @@ export default function ActivityPage() {
                   following={iFollow.has(n.actors[0].id) || Boolean(followedNow[n.actors[0].id])}
                   onFollowed={(on) => markFollowed(n.actors[0]!.id, on)}
                   onOpen={() => !n.read && read.mutate([n.id])}
+                  onDelete={() => dismiss(n)}
                 />
               ) : (
-                <NoticeRow key={n.id} notice={n} onOpen={() => open(n)} />
+                <NoticeRow key={n.id} notice={n} onOpen={() => open(n)} onDelete={() => dismiss(n)} />
               ),
             )}
           </motion.section>
@@ -249,10 +268,19 @@ export default function ActivityPage() {
 
 const BADGE_ICON = { comment: CommentIcon, like: HeartIcon, community: BellIcon } as const;
 /** Some community kinds get a badge of their own: someone joining your foroom, a live. */
-const TYPE_ICON: Record<string, typeof BellIcon> = { forum_join: UserAddIcon, live_started: LiveIcon, live_seat: LiveIcon };
+const TYPE_ICON: Record<string, typeof BellIcon> = { forum_join: UserAddIcon, live_started: LiveIcon, live_seat: LiveIcon, mention: CommentIcon };
 
 /** Who did it (with a badge for what), the line, and when. */
-function NoticeRow({ notice, onOpen }: { notice: Notification; onOpen: () => void }) {
+/** The small × that deletes one notification. */
+function DeleteButton({ onDelete }: { onDelete: () => void }) {
+  return (
+    <button type="button" className="ac-del" aria-label="Delete notification" title="Delete" onClick={onDelete}>
+      <CloseIcon size={16} />
+    </button>
+  );
+}
+
+function NoticeRow({ notice, onOpen, onDelete }: { notice: Notification; onOpen: () => void; onDelete: () => void }) {
   const kind = kindOf(notice.type);
   const to = destination(notice);
   const Badge = TYPE_ICON[notice.type] ?? BADGE_ICON[kind];
@@ -275,29 +303,47 @@ function NoticeRow({ notice, onOpen }: { notice: Notification; onOpen: () => voi
   const cls = `ac-row ${notice.read ? "" : "is-unread"}`;
   if (!to) {
     return (
-      <div className={cls} onClick={onOpen} role="presentation">
-        {body}
+      <div className="ac-item">
+        <div className={cls} onClick={onOpen} role="presentation">
+          {body}
+        </div>
+        <DeleteButton onDelete={onDelete} />
       </div>
     );
   }
   return (
-    <Link
-      href={to}
-      className={cls}
-      onClick={(e) => {
-        // Let modified clicks open a new tab; a plain click marks it read and goes.
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-        e.preventDefault();
-        onOpen();
-      }}
-    >
-      {body}
-    </Link>
+    <div className="ac-item">
+      <Link
+        href={to}
+        className={cls}
+        onClick={(e) => {
+          // Let modified clicks open a new tab; a plain click marks it read and goes.
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+          e.preventDefault();
+          onOpen();
+        }}
+      >
+        {body}
+      </Link>
+      <DeleteButton onDelete={onDelete} />
+    </div>
   );
 }
 
 /** "Kim added you. 2m", then the person with a follow-back pill. */
-function FollowRow({ notice, following, onFollowed, onOpen }: { notice: Notification; following: boolean; onFollowed: (on: boolean) => void; onOpen: () => void }) {
+function FollowRow({
+  notice,
+  following,
+  onFollowed,
+  onOpen,
+  onDelete,
+}: {
+  notice: Notification;
+  following: boolean;
+  onFollowed: (on: boolean) => void;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
   const person = notice.actors[0]!;
   const first = person.displayName.split(" ")[0];
   return (
@@ -305,6 +351,7 @@ function FollowRow({ notice, following, onFollowed, onOpen }: { notice: Notifica
       <p className="ac-follow__line">
         <strong>{first}</strong>
         {notice.actorCount > 1 ? ` and ${notice.actorCount - 1} more` : ""} followed you. <span className="ac-time">{ago(notice.createdAt)}</span>
+        <DeleteButton onDelete={onDelete} />
       </p>
       <Link href={`/@${person.handle}`} className="ac-person ac-person--card" onClick={onOpen}>
         <span className="ac-who">
