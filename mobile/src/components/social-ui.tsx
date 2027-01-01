@@ -542,7 +542,7 @@ export function SocialPost({ post }: { post: ApiPost }) {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Icon icon={AudioWaveformIcon} size={16} color={s.onAccent} />
               <View>
-                <Text style={{ color: s.onAccent, fontSize: 12, fontWeight: "900" }}>Speak Up</Text>
+                <Text style={{ color: s.onAccent, fontSize: 12, fontWeight: "900" }}>Reply</Text>
                 <Text style={{ color: s.onAccent, opacity: 0.62, fontSize: 11 }}>
                   {post.counts.replies === 0
                     ? "Be the first to add your voice"

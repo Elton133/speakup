@@ -33,7 +33,7 @@ export default function BeyondWallsScreen() {
             Light must become useful.
           </Text>
           <Text style={styles.body}>
-            SpeakUp is preparing its first service outreach with an orphanage home. We begin
+            Forooms is preparing its first service outreach with an orphanage home. We begin
             quietly, serve responsibly, and let trust grow from the work.
           </Text>
         </View>
