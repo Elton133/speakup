@@ -8,7 +8,7 @@ import { handler } from "../../lib/async-handler.ts";
 import { optionalAuth, requireAuth } from "../../middleware/auth.ts";
 import { cardInput } from "../../models/post.ts";
 import { teamAccount } from "../../lib/welcome.ts";
-import { HANDLE_CHANGE_DAYS, UserModel, ageGroupOf, handleChangeAvailableAt, isMinor, privateUser, publicUser } from "../../models/user.ts";
+import { HANDLE_CHANGE_DAYS, PLACEHOLDER_NAME, UserModel, ageGroupOf, handleChangeAvailableAt, isMinor, privateUser, publicUser } from "../../models/user.ts";
 import { PassModel } from "../../models/pass.ts";
 import { ForumMemberModel } from "../../models/forum.ts";
 import { CircleMemberModel } from "../../models/circle.ts";
@@ -98,13 +98,18 @@ usersRouter.patch(
     let handleFields: { handle: string; handleDisplay: string; handleChangedAt?: Date } | null = null;
     // When the username really changes, the write only lands if nobody changed
     // it in between (two quick saves can't both skip the cooldown).
-    let handleGuard: { handleChangedAt: Date | null } | null = null;
+    let handleGuard: { handleChangedAt: Date | null; displayName?: string } | null = null;
     if (patch.handle !== undefined) {
-      const me = await UserModel.findOne({ _id: req.userId, deletedAt: null }).select("handle handleDisplay handleChangedAt").lean();
+      const me = await UserModel.findOne({ _id: req.userId, deletedAt: null }).select("handle handleDisplay handleChangedAt displayName").lean();
       if (!me) throw notFound("Account not found.");
       const lower = patch.handle.toLowerCase();
       if (lower !== me.handle) {
-        const next = handleChangeAvailableAt(me);
+        // Someone still called "Friend" never chose the username we made up
+        // for them: their first pick is free and doesn't start the cooldown.
+        // Only together with a real name, so it can't be repeated.
+        const firstPick =
+          me.displayName === PLACEHOLDER_NAME && !me.handleChangedAt && Boolean(patch.displayName?.trim()) && patch.displayName?.trim() !== PLACEHOLDER_NAME;
+        const next = firstPick ? null : handleChangeAvailableAt(me);
         if (next) {
           throw new HttpError(
             429,
@@ -116,8 +121,8 @@ usersRouter.patch(
         if (RESERVED_HANDLES.has(lower) || (await UserModel.exists({ handle: lower }))) {
           throw conflict("That username is taken. Try another.");
         }
-        handleFields = { handle: lower, handleDisplay: patch.handle, handleChangedAt: new Date() };
-        handleGuard = { handleChangedAt: me.handleChangedAt ?? null };
+        handleFields = { handle: lower, handleDisplay: patch.handle, ...(firstPick ? {} : { handleChangedAt: new Date() }) };
+        handleGuard = firstPick ? { handleChangedAt: null, displayName: PLACEHOLDER_NAME } : { handleChangedAt: me.handleChangedAt ?? null };
       } else if (patch.handle !== me.handleDisplay) {
         handleFields = { handle: lower, handleDisplay: patch.handle };
       }
