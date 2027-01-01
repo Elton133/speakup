@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { useAuth } from "@/auth/auth-context";
 import { Chat, SheetGrabber } from "@/components/chat";
+import { ChatLoadError, ChatLoadErrorBar } from "@/components/chat-load-error";
 import { CircleInviteSheet } from "@/components/invite-friends-sheet";
 import { PeopleGrid, StageNudge, StagePrompt } from "@/components/stage-people";
 import { Icon } from "@/components/icon";
@@ -92,42 +93,52 @@ export default function CircleScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: pin.sheet }}>
       <CircleTop circle={c} fallbackName={name} onShare={member && link.data ? () => setSharingCircle(true) : undefined} onMore={openSettings} />
-      {/* The main screen is the circle's people; the chat lives in the drawer. */}
-      <ScrollView contentContainerStyle={styles.stage}>
-        {member && c ? <CircleLive circleId={c.id} circleName={c.name} /> : null}
-        {canRun && !noteDismissed && c && !c.description && openSettings ? (
-          <StageNudge
-            person={me}
-            title="add a welcome note?"
-            detail="tell people what this circle is for"
-            onPress={openSettings}
-            onDismiss={() => setNoteDismissed(true)}
-          />
-        ) : null}
-        <PeopleGrid
-          people={members.map((m) => ({ ...m, runs: m.role === "owner" || m.role === "admin", tag: m.role === "owner" ? "host" : "admin", party: fresh && m.role === "owner" }))}
-          onPerson={(personId) => router.push({ pathname: "/person/[id]", params: { id: personId, layers: "1" } })}
-          onInvite={canInvite ? () => setInviting(true) : undefined}
-        />
-        {members.length < 3 ? <StagePrompt /> : null}
-      </ScrollView>
-      <Chat
-        reportKind="circle_message"
-        stage={{ hint: member ? "be the first to post in the chat" : "the chat is for members" }}
-        footer={joinBar}
-        lines={lines}
-        loading={member && messages.isPending}
-        showNames
-        sending={send.isPending}
-        placeholder={`Message ${c?.name ?? ""}`}
-        note={live.typing.length ? typingLabel(live.typing) : note}
-        onTyping={member ? live.notifyTyping : undefined}
-        onDelete={(line) => remove.mutate(line.id, { onError: (err) => setNote(errorText(err)) })}
-        onEndReached={() => messages.hasNextPage && !messages.isFetchingNextPage && messages.fetchNextPage()}
-        onSend={(body) => send.mutate(body, handlers)}
-        onSendMedia={(media) => send.mutate({ media }, handlers)}
-        onReact={(line, emoji) => react.mutate({ messageId: line.id, emoji })}
-      />
+      {circle.isError && !c ? (
+        <ChatLoadError error={circle.error} onRetry={() => void circle.refetch()} />
+      ) : (
+        <>
+          {/* The main screen is the circle's people; the chat lives in the drawer. */}
+          <ScrollView contentContainerStyle={styles.stage}>
+            {member && c ? <CircleLive circleId={c.id} circleName={c.name} /> : null}
+            {canRun && !noteDismissed && c && !c.description && openSettings ? (
+              <StageNudge
+                person={me}
+                title="add a welcome note?"
+                detail="tell people what this circle is for"
+                onPress={openSettings}
+                onDismiss={() => setNoteDismissed(true)}
+              />
+            ) : null}
+            <PeopleGrid
+              people={members.map((m) => ({ ...m, runs: m.role === "owner" || m.role === "admin", tag: m.role === "owner" ? "host" : "admin", party: fresh && m.role === "owner" }))}
+              onPerson={(personId) => router.push({ pathname: "/person/[id]", params: { id: personId, layers: "1" } })}
+              onInvite={canInvite ? () => setInviting(true) : undefined}
+            />
+            {members.length < 3 ? <StagePrompt /> : null}
+          </ScrollView>
+          {member && messages.isError && !messages.data ? (
+            <ChatLoadErrorBar error={messages.error} onRetry={() => void messages.refetch()} />
+          ) : (
+            <Chat
+              reportKind="circle_message"
+              stage={{ hint: member ? "be the first to post in the chat" : "the chat is for members" }}
+              footer={joinBar}
+              lines={lines}
+              loading={member && messages.isPending}
+              showNames
+              sending={send.isPending}
+              placeholder={`Message ${c?.name ?? ""}`}
+              note={live.typing.length ? typingLabel(live.typing) : note}
+              onTyping={member ? live.notifyTyping : undefined}
+              onDelete={(line) => remove.mutate(line.id, { onError: (err) => setNote(errorText(err)) })}
+              onEndReached={() => messages.hasNextPage && !messages.isFetchingNextPage && messages.fetchNextPage()}
+              onSend={(body) => send.mutate(body, handlers)}
+              onSendMedia={(media) => send.mutate({ media }, handlers)}
+              onReact={(line, emoji) => react.mutate({ messageId: line.id, emoji })}
+            />
+          )}
+        </>
+      )}
       <CircleInviteSheet circle={c} visible={inviting} onClose={() => setInviting(false)} />
       {c && link.data ? (
         <ArtShareSheet

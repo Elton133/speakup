@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, View } from "react-native";
 import { AppText as Text } from "@/components/app-text";
 import { Chat, ChatIntro, PrivateChatHeader } from "@/components/chat";
+import { ChatLoadError } from "@/components/chat-load-error";
 import { Icon } from "@/components/icon";
 import { PinAvatar } from "@/components/pin-ui";
 import { errorText, useToast } from "@/components/toast";
@@ -180,31 +181,35 @@ export default function RoomScreen() {
         onPressTitle={openProfile}
         onMore={them ? menu : undefined}
       />
-      <Chat
-        reportKind="room_message"
-        lines={lines}
-        loading={messages.isPending}
-        sending={send.isPending}
-        placeholder={`Message ${first}`}
-        note={live.typing.length ? `${first} is typing…` : room?.pending ? `${first} doesn't follow you yet, so your messages wait in their requests.` : note}
-        footer={requestBar}
-        empty={
-          <ChatIntro
-            avatar={them ? <PinAvatar name={them.displayName} color={them.avatarColor} url={them.avatarUrl} size={84} /> : null}
-            title={`Say hi to ${first}`}
-            detail="This is the start of your conversation. Only the two of you can see it."
-          />
-        }
-        starters={room?.request ? undefined : ["Hey 👋", "How's your week going?", "Loved your last post"]}
-        onEndReached={() => messages.hasNextPage && !messages.isFetchingNextPage && messages.fetchNextPage()}
-        onSend={(body) => send.mutate(body, handlers)}
-        onSendMedia={(media) => send.mutate({ media }, handlers)}
-        onReact={(line, emoji) => react.mutate({ messageId: line.id, emoji })}
-        onTyping={live.notifyTyping}
-        onDelete={(line) => unsend.mutate(line.id, { onError: (err) => toast({ title: "Couldn't unsend that", detail: errorText(err), tone: "error" }) })}
-        seenAt={messages.data?.pages[0]?.seenAt ?? null}
-        backgroundSeed={id}
-      />
+      {messages.isError && !messages.data ? (
+        <ChatLoadError error={messages.error} onRetry={() => void messages.refetch()} />
+      ) : (
+        <Chat
+          reportKind="room_message"
+          lines={lines}
+          loading={messages.isPending}
+          sending={send.isPending}
+          placeholder={`Message ${first}`}
+          note={live.typing.length ? `${first} is typing…` : room?.pending ? `${first} doesn't follow you yet, so your messages wait in their requests.` : note}
+          footer={requestBar}
+          empty={
+            <ChatIntro
+              avatar={them ? <PinAvatar name={them.displayName} color={them.avatarColor} url={them.avatarUrl} size={84} /> : null}
+              title={`Say hi to ${first}`}
+              detail="This is the start of your conversation. Only the two of you can see it."
+            />
+          }
+          starters={room?.request ? undefined : ["Hey 👋", "How's your week going?", "Loved your last post"]}
+          onEndReached={() => messages.hasNextPage && !messages.isFetchingNextPage && messages.fetchNextPage()}
+          onSend={(body) => send.mutate(body, handlers)}
+          onSendMedia={(media) => send.mutate({ media }, handlers)}
+          onReact={(line, emoji) => react.mutate({ messageId: line.id, emoji })}
+          onTyping={live.notifyTyping}
+          onDelete={(line) => unsend.mutate(line.id, { onError: (err) => toast({ title: "Couldn't unsend that", detail: errorText(err), tone: "error" }) })}
+          seenAt={messages.data?.pages[0]?.seenAt ?? null}
+          backgroundSeed={id}
+        />
+      )}
     </View>
   );
 }
