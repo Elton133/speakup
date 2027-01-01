@@ -11,6 +11,7 @@ import { badRequest, forbidden, notFound } from "../../lib/errors.ts";
 import { createPostSchema, editPostSchema, exploreSchema, feedSchema, objectIdSchema, voteSchema } from "./schemas.ts";
 import { findByHandle } from "../users/profile.ts";
 import { serializePost, serializePosts } from "./serialize.ts";
+import { resolveMentions } from "./mentions.ts";
 import { recordSignal } from "../feed/signals.ts";
 import { MEANINGFUL_REPLY_BONUS, isMeaningful } from "../feed/score.ts";
 import { screenAfterPublish } from "../../lib/safety.ts";
@@ -55,6 +56,19 @@ async function loadPost(id: Types.ObjectId, viewerId?: string): Promise<PostDoc>
   return post;
 }
 
+/**
+ * Tells each newly mentioned person, with the post's first line. An anonymous
+ * post tells them without naming its author. `skip` is someone already told
+ * another way (a reply's parent author gets the "reply" notice).
+ */
+function notifyMentions(post: PostDoc, ids: readonly Types.ObjectId[], skip: string | null = null) {
+  const text = post.body.split("\n")[0]!.slice(0, 120);
+  for (const id of ids) {
+    if (String(id) === skip) continue;
+    void notify({ userId: id, type: "mention", actorId: post.isAnonymous ? null : post.authorId, postId: post._id, text });
+  }
+}
+
 /* ------------------------------------------------------------- create ---- */
 
 postsRouter.post(
@@ -72,6 +86,7 @@ postsRouter.post(
 
     let parentId: Types.ObjectId | null = null;
     let rootId: Types.ObjectId | null = null;
+    let parentAuthorId: string | null = null;
 
     if (input.parentId) {
       const parent = await loadPost(new Types.ObjectId(input.parentId), viewerId);
@@ -94,11 +109,13 @@ postsRouter.post(
           });
           if (!follows) throw forbidden("Only people they follow can reply to this.");
         } else if (parent.replyAudience === "mentioned") {
-          throw forbidden("Only mentioned people can reply to this.");
+          const mentioned = (parent.mentionIds ?? []).some((id) => String(id) === viewerId);
+          if (!mentioned) throw forbidden("Only mentioned people can reply to this.");
         }
       }
 
       parentId = parent._id;
+      parentAuthorId = String(parent.authorId);
       // A reply to a reply belongs to the same thread as its parent.
       rootId = parent.rootId ?? parent._id;
     }
@@ -137,9 +154,14 @@ postsRouter.post(
       parentId,
       rootId,
       replyAudience: input.replyAudience,
+      mentionIds: await resolveMentions(input.body, viewerId),
     });
 
     await check.afterSave("post", post._id);
+
+    // Held posts stay unseen, so nobody is told about them.
+    // A reply's parent author already gets the "reply" notice, not a second one.
+    if (check.status === "live") notifyMentions(post, post.mentionIds, parentAuthorId);
 
     if (parentId && check.status === "live") {
       // Conversation health on the parent: thoughtful replies, and how many
@@ -336,7 +358,12 @@ postsRouter.patch(
     if (input.commentsOff !== undefined) post.commentsOff = input.commentsOff;
 
     let check: Awaited<ReturnType<typeof screenAfterPublish>> | null = null;
+    let newMentions: Types.ObjectId[] = [];
     if (input.body !== undefined && input.body !== post.body) {
+      const before = new Set((post.mentionIds ?? []).map(String));
+      const mentionIds = await resolveMentions(input.body, viewerId);
+      newMentions = mentionIds.filter((id) => !before.has(String(id)));
+      post.mentionIds = mentionIds;
       if (!input.body && !post.media.length && !post.poll) throw badRequest("Write something, or delete the post instead.");
       check = await screenAfterPublish([input.body, post.topic, ...(post.poll?.options.map((o) => o.text) ?? [])].filter(Boolean).join("\n"), {
         kind: post.parentId ? "reply" : "post",
@@ -367,6 +394,11 @@ postsRouter.patch(
     }
     await post.save();
     if (check) await check.afterSave("post", post._id);
+    // Only people added by this edit, and only while the post can be seen.
+    if (newMentions.length && post.status === "live") {
+      const parent = post.parentId ? await PostModel.findById(post.parentId).select("authorId").lean() : null;
+      notifyMentions(post, newMentions, parent ? String(parent.authorId) : null);
+    }
 
     res.json({ post: await serializePost(post, viewerId) });
   }),
