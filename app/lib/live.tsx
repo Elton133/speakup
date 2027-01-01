@@ -114,6 +114,8 @@ const liveApi = {
   hand: (id: string, up: boolean) => api(`/live/${id}/hand`, { method: "POST", json: { up } }),
   speaker: (id: string, userId: string, speaker: boolean) => api(`/live/${id}/speakers`, { method: "POST", json: { userId, speaker } }),
   remove: (id: string, userId: string) => api(`/live/${id}/remove`, { method: "POST", json: { userId } }),
+  /** Host or mods turn someone's mic off; they can turn it back on themselves. */
+  mute: (id: string, userId: string) => api(`/live/${id}/mute`, { method: "POST", json: { userId } }),
   end: (id: string) => api(`/live/${id}/end`, { method: "POST" }),
   chat: (id: string) => api<{ messages: LiveChat[] }>(`/live/${id}/chat`),
   say: (id: string, body: string) => api<{ message: LiveChat }>(`/live/${id}/chat`, { method: "POST", json: { body } }),
@@ -191,6 +193,8 @@ type LiveValue = {
   setHand: (up: boolean) => Promise<void>;
   setSpeaker: (userId: string, speaker: boolean) => Promise<void>;
   remove: (userId: string) => Promise<void>;
+  /** Host or mods: turn someone's mic off (they can turn it back on). */
+  muteMic: (userId: string) => Promise<void>;
   /** Forget an ended room (after its summary is dismissed). */
   reset: () => void;
 };
@@ -335,6 +339,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
             setWaiting(Number(data.waiting) || 0);
             if (!Number(data.waiting)) setLastAsker(null);
           }
+          // Someone running the room muted your mic. LiveKit has already
+          // turned it off (TrackMuted refreshes the button); this says why.
+          else if (topic === "muted") {
+            toast("Someone running the room muted your mic. Click the mic to speak again.");
+            refresh();
+          }
         } catch {
           // Not one of ours.
         }
@@ -388,7 +398,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         .then(({ messages }) => setChat((live) => [...messages, ...live.filter((m) => !messages.some((h) => h.id === m.id))]))
         .catch(() => undefined);
     },
-    [client, float, refresh],
+    [client, float, refresh, toast],
   );
 
   const disconnect = useCallback(async () => {
@@ -619,6 +629,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       setHand: (up) => guarded(() => liveApi.hand(card!.id, up), up ? "Couldn't raise your hand" : "Couldn't lower your hand"),
       setSpeaker: (userId, speaker) => guarded(() => liveApi.speaker(card!.id, userId, speaker), "Couldn't change that"),
       remove: (userId) => guarded(() => liveApi.remove(card!.id, userId), "Couldn't remove them"),
+      muteMic: (userId) => guarded(() => liveApi.mute(card!.id, userId), "Couldn't mute them"),
       reset: () => {
         setStatus("idle");
         setCard(null);
