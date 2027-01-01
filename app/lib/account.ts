@@ -41,14 +41,17 @@ export function useSearchAll(term: string) {
   });
 }
 
-export type SuggestedPerson = Author & { followedByYourFollows?: number; followers?: number; friends?: number };
+export type SuggestedPerson = Author & { followedByYourFollows?: number; followers?: number; friends?: number; reason?: string | null };
 
-/** GET /users/suggested: who to follow, the official account first until followed. */
-export function useSuggestedPeople(enabled: boolean) {
+/**
+ * GET /users/suggested?limit=: who to meet — people who follow you, friends of
+ * friends, people in your forooms and circles, active voices, new members.
+ */
+export function useSuggestedPeople(enabled: boolean, limit = 8) {
   return useQuery({
-    queryKey: ["suggested-people"],
+    queryKey: ["suggested-people", limit],
     enabled,
-    queryFn: () => api<{ people: SuggestedPerson[] }>("/users/suggested"),
+    queryFn: () => api<{ people: SuggestedPerson[] }>(`/users/suggested?limit=${limit}`),
     select: (d) => d.people,
     staleTime: 5 * 60_000,
   });
