@@ -213,7 +213,7 @@ export function linkFor(n: Target, actorHandle?: string | null) {
   if (n.type === "room_message") return n.channelId ? `/rooms/${n.channelId}` : "/rooms";
   if (n.type === "circle_message" || n.type === "circle_invite") return n.channelId ? `/circles/${n.channelId}` : "/circles";
   // No channel page on the website yet.
-  if (isBroadcast(n)) return "/activity";
+  if (isBroadcast(n)) return n.channelId ? `/channels/${n.channelId}` : "/activity";
   if (n.forumId) return `/forums/${n.forumId}`;
   if (n.type === "follow" && actorHandle) return `/@${actorHandle}`;
   if (n.type === "daily") return "/today";
