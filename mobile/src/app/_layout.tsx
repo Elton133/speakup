@@ -15,6 +15,7 @@ import { ScreenshotShare } from "@/components/screenshot-share";
 import { ThemePreferenceProvider, useTheme } from "@/theme";
 import { NotificationRouting } from "@/services/notification-routing";
 import { InAppSounds } from "@/services/in-app-sounds";
+import { NamePrompt } from "@/components/name-prompt";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -87,6 +88,8 @@ function RootNavigator() {
           <NotificationRouting />
           {/* A soft chime for messages, lives and replies while the app is open. */}
           <InAppSounds />
+          {/* Once, for accounts still called "Friend": pick your own name. */}
+          <NamePrompt />
         </>
       ) : null}
       <Stack screenOptions={{ headerShown: false }}>

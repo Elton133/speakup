@@ -43,6 +43,8 @@ export type Me = {
   /** True until a new member finishes (or skips) the first-run steps. */
   needsOnboarding?: boolean;
   needsAge?: boolean;
+  /** Still called "Friend" (a social sign-up that shared no name): asked once to pick one. */
+  needsName?: boolean;
   /** Which space the account lives in. Absent on servers that predate ages. */
   ageGroup?: AgeGroup;
   /** Kids only: whether a grown-up has approved the account yet. */
