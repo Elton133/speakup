@@ -8,7 +8,20 @@ import { useNotifications } from "../../lib/queries";
 import type { Author, Forum } from "../../lib/types";
 import { Avatar } from "./post-bits";
 import { FollowButton } from "./follow-button";
-import { BellIcon, BookmarkIcon, CircleIcon, CommentIcon, MenuIcon } from "./icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Compass01Icon, Megaphone01Icon } from "@hugeicons/core-free-icons";
+import { BellIcon, BookmarkIcon, CircleIcon, CommentIcon, HandIcon, MenuIcon, SparkIcon, UsersIcon } from "./icons";
+
+/** Ways into Forooms beyond the feed, as in the app's explore. */
+const ExploreIcon = ({ size = 19 }: { size?: number }) => <HugeiconsIcon icon={Compass01Icon} size={size} color="currentColor" strokeWidth={1.7} aria-hidden="true" />;
+const ChannelsIcon = ({ size = 19 }: { size?: number }) => <HugeiconsIcon icon={Megaphone01Icon} size={size} color="currentColor" strokeWidth={1.7} aria-hidden="true" />;
+const DISCOVER = [
+  { href: "/explore", label: "Explore", icon: ExploreIcon },
+  { href: "/channels", label: "Channels", icon: ChannelsIcon },
+  { href: "/creators", label: "Creators", icon: SparkIcon },
+  { href: "/make-friends", label: "Make friends", icon: UsersIcon },
+  { href: "/outreach", label: "Outreach", icon: HandIcon },
+];
 import { LiveStrip } from "./live/live-strip";
 
 type Suggested = Author & { followedByYourFollows: number };
@@ -38,7 +51,7 @@ export function SidebarExtras() {
     { href: "/rooms", label: "Rooms", icon: CommentIcon, count: roomsUnread },
     { href: "/circles", label: "Circles", icon: CircleIcon, count: circlesUnread },
     { href: "/activity", label: "Activity", icon: BellIcon, count: notes.data?.unread ?? 0 },
-    { href: `/@${me.handle}?tab=saved`, label: "Saved", icon: BookmarkIcon, count: 0 },
+    { href: "/saved", label: "Saved", icon: BookmarkIcon, count: 0 },
     { href: "/settings", label: "Settings", icon: MenuIcon, count: 0 },
   ];
 
@@ -46,10 +59,19 @@ export function SidebarExtras() {
     <div className="fx-extras">
       <section className="fx-extras__group" aria-label="Shortcuts">
         {shortcuts.map(({ href, label, icon: Icon, count }) => (
-          <Link key={label} href={href} className={`fx-extras__link ${pathname === href.split("?")[0] && label !== "Saved" ? "is-on" : ""}`}>
+          <Link key={label} href={href} className={`fx-extras__link ${pathname === href ? "is-on" : ""}`}>
             <Icon size={19} />
             <span>{label}</span>
             {count ? <span className="fx-extras__count">{count > 99 ? "99+" : count}</span> : null}
+          </Link>
+        ))}
+      </section>
+
+      <section className="fx-extras__group" aria-label="Discover">
+        {DISCOVER.map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href} className={`fx-extras__link ${pathname === href || pathname.startsWith(`${href}/`) ? "is-on" : ""}`}>
+            <Icon size={19} />
+            <span>{label}</span>
           </Link>
         ))}
       </section>
@@ -81,7 +103,7 @@ export function SidebarExtras() {
         <section className="fx-extras__group">
           <header className="fx-extras__head">
             <h2>People to follow</h2>
-            <Link href="/search">Search</Link>
+            <Link href="/make-friends">See more</Link>
           </header>
           {people.data.map((p) => (
             <div key={p.id} className="fx-extras__person">
