@@ -108,16 +108,33 @@ export function useToggleFollow() {
   });
 }
 
-export type SuggestedPerson = ApiAuthor & { followedByYourFollows: number; followers?: number; friends?: number };
+export type SuggestedPerson = ApiAuthor & {
+  followedByYourFollows: number;
+  followers?: number;
+  friends?: number;
+  /** Why they're suggested: "follows you", "2 friends in common", "new to forooms"… */
+  reason?: string | null;
+};
 
-/** Who to follow: friends of friends first, then active voices. */
-export function useSuggestedPeople(enabled = true) {
+/**
+ * Who to meet: people who follow you, friends of friends, people in your
+ * forooms and circles, active voices, then new members. `limit` (max 30):
+ * the rails take a few, Make friends a deck of 20.
+ */
+export function useSuggestedPeople(enabled = true, limit = 8) {
   return useQuery({
-    queryKey: ["users", "suggested"] as const,
-    queryFn: () => api<{ people: SuggestedPerson[] }>("/users/suggested"),
+    queryKey: ["users", "suggested", limit] as const,
+    queryFn: () => api<{ people: SuggestedPerson[] }>(`/users/suggested?limit=${limit}`),
     enabled,
     select: (data) => data.people,
     staleTime: 5 * 60_000,
+  });
+}
+
+/** "Not now" in Make friends: they're left out of your suggestions for 30 days. */
+export function usePassPerson() {
+  return useMutation({
+    mutationFn: (userId: string) => api(`/users/${userId}/pass`, { method: "POST" }),
   });
 }
 
