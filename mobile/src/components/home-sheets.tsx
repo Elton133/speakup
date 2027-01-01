@@ -309,9 +309,13 @@ export function PostActionsSheet({
                     icon={Bookmark02Icon}
                     label={saved ? "Remove from saved" : "Save"}
                     onPress={() => {
-                      save.mutate({ post, on: !saved });
                       onClose();
-                      toast({ title: saved ? "Removed from saved." : "Saved.", tone: "success" });
+                      // Said once the server answers, not before.
+                      save.mutateAsync({ post, on: !saved }).then(
+                        () => toast({ title: saved ? "Removed from saved." : "Saved.", tone: "success" }),
+                        (e: unknown) =>
+                          toast({ title: saved ? "Couldn't remove it from saved" : "Couldn't save it", detail: errorText(e), tone: "error" }),
+                      );
                     }}
                   />
                   <Row

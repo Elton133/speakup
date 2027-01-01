@@ -60,6 +60,18 @@ export default function PostActionsScreen() {
     goBack();
     toast({ title: message, tone: "success" });
   }
+  /**
+   * Closes the sheet now and says how it went once the server answers. A
+   * promise rather than mutate callbacks, which stop firing once this sheet
+   * has unmounted.
+   */
+  function closeThenReport(work: Promise<unknown>, success: string, failure: string) {
+    goBack();
+    work.then(
+      () => toast({ title: success, tone: "success" }),
+      (error: unknown) => toast({ title: failure, detail: errorText(error), tone: "error" }),
+    );
+  }
   if (query.isPending) {
     return (
       <View style={[styles.sheet, { paddingTop: 20 }]}>
@@ -168,8 +180,11 @@ export default function PostActionsScreen() {
                 detail={post.viewer?.saved ? "Take it out of your library" : "Keep it in your library"}
                 onPress={() => {
                   const on = !post.viewer?.saved;
-                  toggleSave.mutate({ post, on });
-                  done(on ? "Saved." : "Removed from saved.");
+                  closeThenReport(
+                    toggleSave.mutateAsync({ post, on }),
+                    on ? "Saved." : "Removed from saved.",
+                    on ? "Couldn't save it" : "Couldn't remove it from saved",
+                  );
                 }}
               />
               {post.topic ? (
@@ -179,11 +194,7 @@ export default function PostActionsScreen() {
                   detail="See fewer posts about it. Undo in Muted topics"
                   onPress={() => {
                     const topic = post.topic!;
-                    setMuted.mutate(
-                      { topic, muted: true },
-                      { onError: (error) => toast({ title: "Couldn't mute it", detail: errorText(error), tone: "error" }) },
-                    );
-                    done(`Muted ${topic}.`);
+                    closeThenReport(setMuted.mutateAsync({ topic, muted: true }), `Muted ${topic}.`, "Couldn't mute it");
                   }}
                 />
               ) : null}
@@ -250,8 +261,12 @@ export default function PostActionsScreen() {
                   onPress={() => {
                     // Sent in the background; retried once, as in the report sheet.
                     const send = () => report({ targetType: "post", targetId: post.id, reason: item.title });
-                    send().catch(() => setTimeout(() => send().catch(() => undefined), 3000));
-                    done("Thanks for telling us. Our team will look at it.");
+                    const retry = () => new Promise((resolve) => setTimeout(resolve, 3000)).then(send);
+                    closeThenReport(
+                      send().catch(retry),
+                      "Thanks for telling us. Our team will look at it.",
+                      "Couldn't send your report",
+                    );
                   }}
                   style={({ pressed }) => [styles.reason, pressed && { opacity: 0.6 }]}
                 >
