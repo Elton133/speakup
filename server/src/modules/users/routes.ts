@@ -8,16 +8,28 @@ import { handler } from "../../lib/async-handler.ts";
 import { optionalAuth, requireAuth } from "../../middleware/auth.ts";
 import { POST_CARDS } from "../../models/post.ts";
 import { teamAccount } from "../../lib/welcome.ts";
-import { UserModel, isMinor, privateUser, publicUser } from "../../models/user.ts";
+import { HANDLE_CHANGE_DAYS, UserModel, handleChangeAvailableAt, isMinor, privateUser, publicUser } from "../../models/user.ts";
+import { RESERVED_HANDLES } from "../../lib/handles.ts";
 import { PostModel } from "../../models/post.ts";
 import { FollowModel } from "../../models/follow.ts";
 import { BlockModel, isBlockedEitherWay } from "../../models/block.ts";
-import { badRequest, forbidden, notFound } from "../../lib/errors.ts";
+import { HttpError, badRequest, conflict, forbidden, notFound } from "../../lib/errors.ts";
 import { buildProfile, findByHandle } from "./profile.ts";
 
 export const usersRouter = Router();
 
+// The sign-up rules (auth/schemas.ts): letters, numbers, underscore; no
+// leading/trailing or double underscores.
+const handleSchema = z
+  .string()
+  .trim()
+  .min(3, "At least 3 characters.")
+  .max(24, "At most 24 characters.")
+  .regex(/^[A-Za-z0-9](?:[A-Za-z0-9_]*[A-Za-z0-9])?$/, "Letters, numbers and underscores only.")
+  .refine((v) => !v.includes("__"), "No double underscores.");
+
 const patchSchema = z.object({
+  handle: handleSchema.optional(),
   displayName: z.string().trim().min(1).max(40).optional(),
   bio: z.string().trim().max(160).optional(),
   avatarColor: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
@@ -78,9 +90,38 @@ usersRouter.patch(
     if (patch.coverUrl && !isOwnImageUpload(patch.coverUrl, req.userId!, "cover")) {
       throw badRequest("Upload the cover through Forooms.");
     }
+    // A new username: free, not reserved, and at most once per HANDLE_CHANGE_DAYS.
+    // Changing only its capitals is always allowed and doesn't count.
+    let handleFields: { handle: string; handleDisplay: string; handleChangedAt?: Date } | null = null;
+    // When the username really changes, the write only lands if nobody changed
+    // it in between (two quick saves can't both skip the cooldown).
+    let handleGuard: { handleChangedAt: Date | null } | null = null;
+    if (patch.handle !== undefined) {
+      const me = await UserModel.findOne({ _id: req.userId, deletedAt: null }).select("handle handleDisplay handleChangedAt").lean();
+      if (!me) throw notFound("Account not found.");
+      const lower = patch.handle.toLowerCase();
+      if (lower !== me.handle) {
+        const next = handleChangeAvailableAt(me);
+        if (next) {
+          throw new HttpError(
+            429,
+            `You can change your username once every ${HANDLE_CHANGE_DAYS} days. Try again on ${next.toDateString().slice(4)}.`,
+            "handle_cooldown",
+            { availableAt: next.toISOString() },
+          );
+        }
+        if (RESERVED_HANDLES.has(lower) || (await UserModel.exists({ handle: lower }))) {
+          throw conflict("That username is taken. Try another.");
+        }
+        handleFields = { handle: lower, handleDisplay: patch.handle, handleChangedAt: new Date() };
+        handleGuard = { handleChangedAt: me.handleChangedAt ?? null };
+      } else if (patch.handle !== me.handleDisplay) {
+        handleFields = { handle: lower, handleDisplay: patch.handle };
+      }
+    }
     // Names, bios and photos are public: screened like posts. A hold here just refuses.
-    if (patch.displayName !== undefined || patch.bio !== undefined || patch.avatarUrl || patch.coverUrl || patch.pronouns || patch.location || patch.link) {
-      const check = await screen([patch.displayName, patch.bio, patch.pronouns, patch.location, patch.link].filter(Boolean).join("\n"), {
+    if (handleFields || patch.displayName !== undefined || patch.bio !== undefined || patch.avatarUrl || patch.coverUrl || patch.pronouns || patch.location || patch.link) {
+      const check = await screen([handleFields?.handleDisplay, patch.displayName, patch.bio, patch.pronouns, patch.location, patch.link].filter(Boolean).join("\n"), {
         kind: "profile",
         authorId: req.userId!,
         youthAudience: true,
@@ -88,12 +129,20 @@ usersRouter.patch(
       });
       if (check.status === "held") throw badRequest("Please choose a different name, bio or photo.");
     }
-    const { onboarded, ...fields } = patch;
-    const before = await UserModel.findOneAndUpdate(
-      { _id: req.userId, deletedAt: null },
-      { $set: { ...fields, ...(onboarded ? { onboardedAt: new Date() } : {}) } },
-      { returnDocument: "before", runValidators: true },
-    );
+    const { onboarded, handle: _handle, ...fields } = patch;
+    let before;
+    try {
+      before = await UserModel.findOneAndUpdate(
+        { _id: req.userId, deletedAt: null, ...(handleGuard ?? {}) },
+        { $set: { ...fields, ...(handleFields ?? {}), ...(onboarded ? { onboardedAt: new Date() } : {}) } },
+        { returnDocument: "before", runValidators: true },
+      );
+    } catch (err) {
+      // The unique index settles two people racing for the same username.
+      if ((err as { code?: number }).code === 11000) throw conflict("That username is taken. Try another.");
+      throw err;
+    }
+    if (!before && handleGuard) throw conflict("Your username just changed. Refresh and try again.");
     if (!before) throw notFound("Account not found.");
     // A replaced profile photo is removed from storage.
     if (patch.avatarUrl !== undefined && before.avatarUrl && before.avatarUrl !== patch.avatarUrl) {

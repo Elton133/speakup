@@ -5,10 +5,14 @@ import { env } from "../config/env.ts";
 import { NotificationModel, PushTokenModel, WebPushModel, type NotificationType } from "../models/notification.ts";
 import { UserModel, isMinor } from "../models/user.ts";
 import { isBlockedEitherWay } from "../models/block.ts";
+import { RoomModel } from "../models/room.ts";
+import { CircleMemberModel } from "../models/circle.ts";
+import { ForumMemberModel } from "../models/forum.ts";
 import { emitTo } from "./realtime.ts";
 import { enqueue, registerJob } from "./jobs.ts";
 import { logger } from "./logger.ts";
 import { bump } from "./activity.ts";
+import { inQuietHours } from "./quiet-hours.ts";
 
 /**
  * The one way anything tells a person something. Decides, in order:
@@ -17,7 +21,8 @@ import { bump } from "./activity.ts";
  *      blocked either way, not for a kind you turned off.
  *   2. Group or add? Likes, reactions and follows on the same thing fold into
  *      one unread row instead of piling up.
- *   3. Push or not? Only for kinds that merit interrupting someone, only the
+ *   3. Push or not? Never for a DM, circle or foroom you muted (no chime either),
+ *      never during your quiet hours. Only for kinds that merit interrupting someone, only the
  *      first of a group (then at 5, 25, 100), and for under-18s only direct
  *      replies, mentions and invites — never likes. No streak nagging, no
  *      "you're missing out". The app should be worth opening, not hard to put
@@ -49,6 +54,20 @@ const PUSHABLE = new Set<NotificationType>(["like", "reply", "mention", "follow"
 /** For under-18s, only these. */
 const MINOR_PUSHABLE = new Set<NotificationType>(["reply", "mention", "forum_invite", "circle_invite", "room_message", "moderation"]);
 const MILESTONES = new Set([1, 5, 25, 100, 500]);
+
+/** Kinds aimed at you personally: they get through a muted foroom. */
+const PERSONAL = new Set<NotificationType>(["reply", "mention", "moderation", "forum_role"]);
+
+/** Did this person mute the DM, circle or foroom this is about? */
+async function mutedFor(userId: string, type: NotificationType, conversationId: string | null, forumId: string | null) {
+  if (forumId && Types.ObjectId.isValid(forumId) && !PERSONAL.has(type)) {
+    if (await ForumMemberModel.exists({ forumId, userId, muted: true })) return true;
+  }
+  if (!conversationId || !Types.ObjectId.isValid(conversationId)) return false;
+  if (type === "room_message") return Boolean(await RoomModel.exists({ _id: conversationId, mutedBy: new Types.ObjectId(userId) }));
+  if (type === "circle_message") return Boolean(await CircleMemberModel.exists({ circleId: conversationId, userId, muted: true }));
+  return false;
+}
 
 export type NotifyInput = {
   userId: string | Types.ObjectId;
@@ -112,16 +131,23 @@ export async function notify(input: NotifyInput): Promise<void> {
       });
     }
 
+    // A muted DM, circle or foroom still counts as unread, but never buzzes or chimes.
+    const muted = await mutedFor(userId, input.type, input.channelId ? String(input.channelId) : null, input.forumId ? String(input.forumId) : null);
+
     // The app plays its in-app chime from this, and stays quiet for the chat
-    // you already have open (channelId) or the live you're in (liveId).
+    // you already have open (channelId), the live you're in (liveId), or a
+    // conversation you muted (quiet).
     emitTo(`user:${userId}`, "notification", {
       id: String(row._id),
       type: input.type,
       channelId: input.channelId ? String(input.channelId) : null,
       liveId: input.liveId ? String(input.liveId) : null,
+      quiet: muted,
     });
 
     const mayPush =
+      !muted &&
+      !inQuietHours(user.notify?.quietHours) &&
       user.notify?.push !== false &&
       PUSHABLE.has(input.type) &&
       (!minor || MINOR_PUSHABLE.has(input.type)) &&

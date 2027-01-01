@@ -18,6 +18,14 @@ const roomSchema = new Schema(
     readAt: { type: Map, of: Date, default: () => new Map() },
     /** People who hid the room from their list; it returns on a new message. */
     hiddenFor: { type: [Schema.Types.ObjectId], default: [] },
+    /** People who muted it: no push or chime for it, unread still shows. */
+    mutedBy: { type: [Schema.Types.ObjectId], default: [] },
+    /**
+     * People who declined it as a message request. It stays out of their list
+     * (new messages don't bring it back, and they aren't told) until they open
+     * a chat with that person themselves.
+     */
+    declinedBy: { type: [Schema.Types.ObjectId], default: [] },
   },
   { timestamps: true },
 );

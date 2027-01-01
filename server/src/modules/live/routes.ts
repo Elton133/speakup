@@ -11,7 +11,7 @@ import { joinToken, liveConfigured, liveUrl, permissionFor, rooms, type LiveRole
 import { BlockModel, isBlockedEitherWay } from "../../models/block.ts";
 import { LiveMessageModel, LiveRoomModel, type LiveRoomDoc } from "../../models/live.ts";
 import { registerTarget } from "../reports/targets.ts";
-import { DataPacket_Kind } from "livekit-server-sdk";
+import { DataPacket_Kind, TrackSource } from "livekit-server-sdk";
 import { UserModel, isMinor, publicUser, type UserDoc } from "../../models/user.ts";
 import { ForumChannelModel, ForumMemberModel, ForumModel } from "../../models/forum.ts";
 import { CIRCLE_MAX, CircleMemberModel, CircleModel } from "../../models/circle.ts";
@@ -32,6 +32,7 @@ import { notify } from "../../lib/notify.ts";
  *   POST /live/:id/hand { up }      → 204   raise or lower your hand
  *   POST /live/:id/speakers { userId, speaker } → 204   host invites up / moves down (anyone can step down)
  *   POST /live/:id/remove { userId } → 204  host removes someone for good
+ *   POST /live/:id/mute { userId }  → 204   host or mods mute someone's mic (they can unmute it again)
  *   POST /live/:id/end              → 204   host ends it for everyone
  *   GET  /live/:id/chat             → { messages }   the last 50, oldest first
  *   POST /live/:id/chat { body }    → { message }    screened, then sent to the room
@@ -168,6 +169,11 @@ async function counts(ids: string[]) {
     logger.warn({ err: e }, "livekit listRooms failed");
     return null;
   }
+}
+
+/** Ends every live in a foroom (when the foroom is deleted). */
+export async function endForumLives(forumId: Types.ObjectId) {
+  for (const room of await LiveRoomModel.find({ forumId, status: "live" })) await endRoom(room);
 }
 
 /** Ends a room here and in LiveKit (which disconnects everyone). */
@@ -510,6 +516,33 @@ liveRouter.post(
   }),
 );
 
+/**
+ * POST /live/:id/mute { userId } → 204: the people running the room turn
+ * someone's mic off (a cough, a dog, a noisy street). Like muting on a call:
+ * they can turn it back on themselves; to stop them speaking, move them to
+ * listeners. They get a "muted" data message so the app can say who did it.
+ */
+liveRouter.post(
+  "/:id/mute",
+  requireAuth,
+  handler(async (req, res) => {
+    assertConfigured();
+    const { userId } = z.object({ userId: z.string() }).parse(req.body);
+    const target = String(oid(userId, "user"));
+    const room = await visibleRoom(req);
+    if (!(await runs(room, req.userId!))) throw forbidden("Only the host can do that.");
+    if (target === req.userId) throw badRequest("Use your own mic button.");
+    const participant = await rooms()
+      .getParticipant(String(room._id), target)
+      .catch(() => null);
+    if (!participant) throw notFound("They're not in the room right now.");
+    const mics = participant.tracks.filter((t) => t.source === TrackSource.MICROPHONE && !t.muted);
+    await Promise.all(mics.map((t) => rooms().mutePublishedTrack(String(room._id), target, t.sid, true)));
+    if (mics.length) await broadcast(room, "muted", { by: req.userId }, [target]);
+    res.status(204).end();
+  }),
+);
+
 liveRouter.post(
   "/:id/end",
   requireAuth,
@@ -574,7 +607,7 @@ liveRouter.post(
 /* ---------------------------------------------------- chat and reacts ---- */
 
 /** Sends a data message to everyone in the room. Best effort: a dropped reaction is fine. */
-async function broadcast(room: LiveRoomDoc, topic: "chat" | "react" | "chat_removed" | "seat" | "capacity", payload: unknown, to?: string[]) {
+async function broadcast(room: LiveRoomDoc, topic: "chat" | "react" | "chat_removed" | "seat" | "capacity" | "muted", payload: unknown, to?: string[]) {
   await rooms()
     .sendData(String(room._id), new TextEncoder().encode(JSON.stringify(payload)), DataPacket_Kind.RELIABLE, { topic, ...(to ? { destinationIdentities: to } : {}) })
     .catch((e) => logger.warn({ err: e }, "livekit sendData failed"));

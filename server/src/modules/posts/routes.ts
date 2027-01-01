@@ -8,7 +8,7 @@ import { LikeModel, SaveModel, PollVoteModel } from "../../models/like.ts";
 import { FollowModel } from "../../models/follow.ts";
 import { BlockModel, isBlockedEitherWay } from "../../models/block.ts";
 import { badRequest, forbidden, notFound } from "../../lib/errors.ts";
-import { createPostSchema, exploreSchema, feedSchema, objectIdSchema, voteSchema } from "./schemas.ts";
+import { createPostSchema, editPostSchema, exploreSchema, feedSchema, objectIdSchema, voteSchema } from "./schemas.ts";
 import { findByHandle } from "../users/profile.ts";
 import { serializePost, serializePosts } from "./serialize.ts";
 import { recordSignal } from "../feed/signals.ts";
@@ -75,6 +75,14 @@ postsRouter.post(
 
     if (input.parentId) {
       const parent = await loadPost(new Types.ObjectId(input.parentId), viewerId);
+
+      // Turned off by the author: nobody replies, the author included. That
+      // covers the whole thread, so replies to replies are checked against
+      // the post at the top too.
+      if (parent.commentsOff) throw forbidden("Comments are turned off for this post.");
+      if (parent.rootId && (await PostModel.exists({ _id: parent.rootId, commentsOff: true }))) {
+        throw forbidden("Comments are turned off for this post.");
+      }
 
       // Reply permissions are the parent author's choice, so they are checked
       // against the parent, not the reply.
@@ -306,17 +314,88 @@ postsRouter.get(
   }),
 );
 
+/* ----------------------------------------------------------------- edit ---- */
+
+/**
+ * PATCH /posts/:id { body?, commentsOff? } → { post }
+ * The author only. New text is checked against the guidelines the same way a
+ * new post is (and marks the post edited); media, poll and topic stay as they
+ * were. `commentsOff` stops new replies; the ones already there stay.
+ */
+postsRouter.patch(
+  "/:id",
+  requireAuth,
+  handler(async (req, res) => {
+    const id = oid(req.params.id, "post id");
+    const input = editPostSchema.parse(req.body);
+    const viewerId = req.userId!;
+    const post = await PostModel.findOne({ _id: id, authorId: viewerId, deletedAt: null });
+    if (!post) throw notFound("That post does not exist.");
+    if (post.status === "removed") throw forbidden("This post was taken down, so it can't be edited.");
+
+    if (input.commentsOff !== undefined) post.commentsOff = input.commentsOff;
+
+    let check: Awaited<ReturnType<typeof screenAfterPublish>> | null = null;
+    if (input.body !== undefined && input.body !== post.body) {
+      if (!input.body && !post.media.length && !post.poll) throw badRequest("Write something, or delete the post instead.");
+      check = await screenAfterPublish([input.body, post.topic, ...(post.poll?.options.map((o) => o.text) ?? [])].filter(Boolean).join("\n"), {
+        kind: post.parentId ? "reply" : "post",
+        authorId: viewerId,
+        youthAudience: true,
+        imageUrls: [],
+      });
+      const wasLive = post.status === "live";
+      // What the parent counted for this reply, before the text changes.
+      const wasMeaningful = isMeaningful(post.body);
+      post.body = input.body;
+      post.editedAt = new Date();
+      if (check.status === "held" && wasLive) {
+        post.status = "held";
+        // A reply only counts on its parent while it is live.
+        if (post.parentId) {
+          await PostModel.updateOne(
+            { _id: post.parentId },
+            { $inc: { replyCount: -1, ...(wasMeaningful ? { "stats.meaningfulReplies": -1 } : {}) } },
+          );
+        }
+      } else if (wasLive && post.parentId) {
+        // Still live: keep the parent's count of meaningful replies in step
+        // with the new text (delete later reads the body it counted).
+        const delta = Number(isMeaningful(input.body)) - Number(wasMeaningful);
+        if (delta) await PostModel.updateOne({ _id: post.parentId }, { $inc: { "stats.meaningfulReplies": delta } });
+      }
+    }
+    await post.save();
+    if (check) await check.afterSave("post", post._id);
+
+    res.json({ post: await serializePost(post, viewerId) });
+  }),
+);
+
 /* --------------------------------------------------------------- delete ---- */
 
+/**
+ * The author deletes their own post or reply; the author of a post may also
+ * remove replies to it (their comments section, their call).
+ */
 postsRouter.delete(
   "/:id",
   requireAuth,
   handler(async (req, res) => {
     const id = oid(req.params.id, "post id");
-    // Soft delete, and scoped to the author in the query itself so there is no
-    // window between the ownership check and the write.
+    const viewerId = req.userId!;
+    const target = await PostModel.findOne({ _id: id, deletedAt: null }).select("authorId parentId").lean();
+    if (!target) throw notFound("That post does not exist.");
+    let allowed = String(target.authorId) === viewerId;
+    if (!allowed && target.parentId) {
+      const parent = await PostModel.findOne({ _id: target.parentId }).select("authorId").lean();
+      allowed = Boolean(parent) && String(parent!.authorId) === viewerId;
+    }
+    if (!allowed) throw notFound("That post does not exist.");
+    // Soft delete. `deletedAt: null` in the write means two deletes racing
+    // cannot both move the parent's counter.
     const post = await PostModel.findOneAndUpdate(
-      { _id: id, authorId: req.userId, deletedAt: null },
+      { _id: id, deletedAt: null },
       { $set: { deletedAt: new Date() } },
     );
     if (!post) throw notFound("That post does not exist.");

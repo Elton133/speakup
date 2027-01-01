@@ -41,6 +41,10 @@ export function createApp() {
   app.disable("x-powered-by");
 
   app.use(helmet());
+  // Uptime pingers (the external cron that keeps the instance awake) hit
+  // this every few minutes: answered before logging and rate limiting, so
+  // they don't fill the logs. HEAD works too.
+  app.get("/health", (_req, res) => res.json({ ok: true }));
   app.use(
     cors({
       origin: env.CORS_ORIGINS.length ? env.CORS_ORIGINS : false,
@@ -64,7 +68,6 @@ export function createApp() {
   );
   app.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: "draft-7", legacyHeaders: false }));
 
-  app.get("/health", (_req, res) => res.json({ ok: true }));
   // Before every route: kids reach only their own space, others stay out of
   // it, and accounts without an age cannot write socially. See kids-guard.ts.
   app.use(kidsGuard);

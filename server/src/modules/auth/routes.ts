@@ -1,6 +1,7 @@
 import { Router } from "express";
 import rateLimit from "../../lib/rate-limit.ts";
-import { trusted } from "mongoose";
+import { Types, trusted } from "mongoose";
+import { SessionModel } from "../../models/session.ts";
 import { deviceSubjectOf } from "../feed/subject.ts";
 import { assertKidsSignupOpen, requestParentConsent } from "../kids/consent.ts";
 import { mergeGuestTaste } from "../feed/signals.ts";
@@ -20,11 +21,12 @@ import {
   createResetToken,
   hashResetToken,
 } from "../../models/password-reset.ts";
-import { badRequest, conflict, unauthorized } from "../../lib/errors.ts";
+import { HttpError, badRequest, conflict, unauthorized } from "../../lib/errors.ts";
 import { env, isProd } from "../../config/env.ts";
 import { logger } from "../../lib/logger.ts";
 import { passwordResetMail, sendMail } from "../../lib/mailer.ts";
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
   oauthSchema,
@@ -462,11 +464,107 @@ authRouter.post(
   }),
 );
 
+/** POST /auth/logout-all → 204: every session, this one included. */
 authRouter.post(
   "/logout-all",
   requireAuth,
   handler(async (req, res) => {
     await revokeAllSessions(req.userId!);
+    res.status(204).end();
+  }),
+);
+
+/** Revokes every session of this person except the one making the request. */
+async function revokeOtherSessions(userId: string, keepSessionId: string | undefined) {
+  await SessionModel.updateMany(
+    { userId, revokedAt: null, ...(keepSessionId && Types.ObjectId.isValid(keepSessionId) ? { _id: trusted({ $ne: new Types.ObjectId(keepSessionId) }) } : {}) },
+    { $set: { revokedAt: new Date() } },
+  );
+}
+
+/** POST /auth/logout-others → { revoked }: signs out every other device; this one stays in. */
+authRouter.post(
+  "/logout-others",
+  requireAuth,
+  handler(async (req, res) => {
+    const before = await SessionModel.countDocuments({ userId: req.userId, revokedAt: null, expiresAt: trusted({ $gt: new Date() }) });
+    await revokeOtherSessions(req.userId!, req.sessionId);
+    res.json({ revoked: Math.max(0, before - 1) });
+  }),
+);
+
+// Per IP and then per account: guessing the current password from a stolen
+// session is the thing to slow down.
+const passwordLimit = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: { code: "rate_limited", message: "Too many attempts. Try again shortly." } },
+});
+const passwordTries = new Map<string, { n: number; until: number }>();
+
+/**
+ * POST /auth/password { current?, next } → 204. Changes the password while
+ * signed in; `current` is required when the account has one (accounts made
+ * with Apple, Google or a code can set their first one without it). Same
+ * strength rules as sign-up. Every other device is signed out; this one stays.
+ */
+/**
+ * POST /auth/password/code → { sent, to }. An account with no password yet
+ * (Apple, Google or code sign-in) proves its inbox before setting one, so a
+ * borrowed or stolen session can't quietly add a lasting way in.
+ */
+authRouter.post(
+  "/password/code",
+  passwordLimit,
+  requireAuth,
+  handler(async (req, res) => {
+    const user = await UserModel.findOne({ _id: req.userId, deletedAt: null }).select("email passwordHash");
+    if (!user) throw unauthorized();
+    if (user.passwordHash) throw badRequest("You already have a password. Change it with your current one.");
+    if (isProd && !mailerConfigured()) throw badRequest("We can't send email codes right now. Try again later.");
+    const { code, expiresIn, resendIn } = await issueOtp("email", user.email, req.ip ?? null);
+    try {
+      await sendMail(otpMail(user.email, code));
+    } catch (err) {
+      logger.error({ err: (err as Error).message }, "password code email not sent");
+      throw badRequest("We couldn't send the email right now. Try again in a minute.");
+    }
+    const [name, domain] = user.email.split("@");
+    res.json({ sent: true, to: `${name!.slice(0, 2)}•••@${domain}`, expiresIn, resendIn });
+  }),
+);
+
+authRouter.post(
+  "/password",
+  passwordLimit,
+  requireAuth,
+  handler(async (req, res) => {
+    const { current, next, code } = changePasswordSchema.parse(req.body);
+    const user = await UserModel.findOne({ _id: req.userId, deletedAt: null });
+    if (!user) throw unauthorized();
+    const key = String(user._id);
+    const now = Date.now();
+    const tries = passwordTries.get(key);
+    if (tries && tries.until > now && tries.n >= 5) throw new HttpError(429, "Too many attempts. Try again shortly.", "rate_limited");
+    if (user.passwordHash) {
+      const ok = Boolean(current) && (await verifyPassword(current!, user.passwordHash));
+      if (!ok) {
+        passwordTries.set(key, { n: (tries && tries.until > now ? tries.n : 0) + 1, until: now + 15 * 60_000 });
+        throw badRequest("Your current password isn't right.");
+      }
+      if (current === next) throw badRequest("Pick a password you're not using now.");
+    } else {
+      // A first password needs the emailed code (POST /auth/password/code).
+      if (!code) throw new HttpError(400, "Enter the code we emailed you.", "code_required");
+      await verifyOtp("email", user.email, code);
+    }
+    passwordTries.delete(key);
+    user.passwordHash = await hashPassword(next);
+    await user.save();
+    await PasswordResetModel.updateMany({ userId: user.id, usedAt: null }, { $set: { usedAt: new Date() } });
+    await revokeOtherSessions(key, req.sessionId);
     res.status(204).end();
   }),
 );

@@ -69,6 +69,14 @@ export const createPostSchema = z
     path: ["pollOptions"],
   });
 
+/** PATCH /posts/:id: the author changes the text, or turns comments off or on. */
+export const editPostSchema = z
+  .object({
+    body: z.string().trim().max(600).optional(),
+    commentsOff: z.boolean().optional(),
+  })
+  .refine((v) => v.body !== undefined || v.commentsOff !== undefined, { message: "Nothing to change." });
+
 export const exploreSchema = z.object({
   cursor: objectIdSchema.optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
