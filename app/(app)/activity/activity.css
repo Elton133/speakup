@@ -73,3 +73,16 @@ a.ac-row.is-unread:hover { background: rgba(236,88,0,.12); }
 @media (max-width: 720px) {
   .fx-page .ac-title, .ac-title { font-size: 28px; }
 }
+
+/* One row with its delete button beside it (the button can't sit inside the link). */
+.ac-item { position: relative; display: flex; align-items: center; gap: 4px; }
+.ac-item > .ac-row { flex: 1; min-width: 0; }
+.ac-del { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; display: grid; place-items: center; background: none; color: #8b8b8b; cursor: pointer; opacity: .55; transition: opacity .15s, background .15s; }
+.ac-del:hover, .ac-del:focus-visible { opacity: 1; background: #1a1a1a; color: #fff; }
+.ac-follow__line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ac-follow__line .ac-del { margin-left: auto; }
+@media (hover: hover) {
+  .ac-item .ac-del { opacity: 0; }
+  .ac-item:hover .ac-del, .ac-follow:hover .ac-del, .ac-del:focus-visible { opacity: 1; }
+  .ac-follow .ac-del { opacity: 0; }
+}

@@ -3,6 +3,7 @@ import {
   ArrowRight01Icon,
   ArrowUpRight01Icon,
   BookOpen01Icon,
+  Bookmark02Icon,
   CheckmarkBadge01Icon,
   Globe02Icon,
   LaptopPhoneSyncIcon,
@@ -200,6 +201,7 @@ export default function SettingsScreen() {
         <Text style={styles.section}>settings</Text>
         <Group>
           <Row icon={PencilEdit02Icon} label="edit profile" onPress={() => router.push("/edit-profile")} />
+          <Row icon={Bookmark02Icon} label="saved posts" onPress={() => router.push("/saved")} />
           <Row icon={Notification01Icon} label="notifications" onPress={() => router.push("/notification-settings")} />
           <Row icon={Shield01Icon} label="privacy and safety" onPress={() => router.push("/safety")} />
           <Row icon={UserBlock01Icon} label="blocked people" onPress={() => router.push("/blocked-members")} />

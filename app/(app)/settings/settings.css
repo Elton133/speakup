@@ -92,3 +92,20 @@
 @media (max-width: 720px) {
   .fx-page .st-title, .st-title { font-size: 26px; }
 }
+
+/* ------------------------------------------------------- pickers, forms ---- */
+.st-select { flex: none; height: 38px; padding: 0 12px; border-radius: 12px; border: 1px solid #262626; background: #1a1a1a; color: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+.st-select:focus { outline: 2px solid #EC5800; outline-offset: 1px; }
+.st-form { display: grid; gap: 10px; padding: 16px; }
+.st-form + .st-form { border-top: 1px solid #1f1f1f; }
+.st-form label { display: grid; gap: 6px; color: #8b8b8b; font-size: 13px; font-weight: 600; }
+.st-input { height: 46px; padding: 0 16px; border-radius: 14px; border: 1px solid #262626; background: #0c0c0c; color: #fff; font: inherit; font-size: 16px; outline: none; }
+.st-input:focus { border-color: #EC5800; }
+.st-form__hint { margin: 0; color: #8b8b8b; font-size: 13px; line-height: 1.45; }
+.st-form__error { margin: 0; color: #FF5A5A; font-size: 14px; }
+.st-form__ok { margin: 0; color: #7DDB9A; font-size: 14px; }
+.st-form__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.st-prefix { display: flex; align-items: center; height: 46px; border-radius: 14px; border: 1px solid #262626; background: #0c0c0c; }
+.st-prefix:focus-within { border-color: #EC5800; }
+.st-prefix > span { padding-left: 16px; color: #8b8b8b; font-size: 16px; }
+.st-prefix input { flex: 1; min-width: 0; height: 100%; padding: 0 16px 0 2px; border: 0; background: none; color: #fff; font: inherit; font-size: 16px; outline: none; }

@@ -18,11 +18,12 @@ import { inQuietHours } from "./quiet-hours.ts";
  * The one way anything tells a person something. Decides, in order:
  *
  *   1. Should it exist at all? Not for your own actions, not from someone
- *      blocked either way, not for a kind you turned off.
+ *      blocked either way. (A kind you switched off still lands in the
+ *      activity list and the bell; the switches only stop the push.)
  *   2. Group or add? Likes, reactions and follows on the same thing fold into
  *      one unread row instead of piling up.
- *   3. Push or not? Never for a DM, circle or foroom you muted (no chime either),
- *      never during your quiet hours. Only for kinds that merit interrupting someone, only the
+ *   3. Push or not? Never for a kind you switched off, never for a DM, circle
+ *      or foroom you muted (no chime either), never during your quiet hours. Only for kinds that merit interrupting someone, only the
  *      first of a group (then at 5, 25, 100), and for under-18s only direct
  *      replies, mentions and invites — never likes. No streak nagging, no
  *      "you're missing out". The app should be worth opening, not hard to put
@@ -32,7 +33,8 @@ import { inQuietHours } from "./quiet-hours.ts";
  */
 
 const GROUPED = new Set<NotificationType>(["like", "reaction", "follow", "circle_message", "room_message", "forum_join"]);
-const PREF: Partial<Record<NotificationType, "likes" | "replies" | "follows" | "community" | "daily">> = {
+/** Which of the person's switches decides whether a kind may push. */
+const PREF: Partial<Record<NotificationType, "likes" | "replies" | "follows" | "community" | "messages" | "daily">> = {
   like: "likes",
   reaction: "likes",
   reply: "replies",
@@ -40,8 +42,8 @@ const PREF: Partial<Record<NotificationType, "likes" | "replies" | "follows" | "
   follow: "follows",
   forum_invite: "community",
   circle_invite: "community",
-  circle_message: "community",
-  room_message: "replies",
+  circle_message: "messages",
+  room_message: "messages",
   forum_role: "community",
   channel_update: "community",
   forum_join: "community",
@@ -52,7 +54,7 @@ const PREF: Partial<Record<NotificationType, "likes" | "replies" | "follows" | "
 /** Kinds that may push at all. */
 const PUSHABLE = new Set<NotificationType>(["like", "reply", "mention", "follow", "forum_invite", "circle_invite", "circle_message", "room_message", "forum_role", "channel_update", "daily", "moderation", "forum_join", "live_started", "live_seat"]);
 /** For under-18s, only these. */
-const MINOR_PUSHABLE = new Set<NotificationType>(["reply", "mention", "forum_invite", "circle_invite", "room_message", "moderation"]);
+const MINOR_PUSHABLE = new Set<NotificationType>(["reply", "mention", "forum_invite", "circle_invite", "room_message", "moderation", "daily"]);
 const MILESTONES = new Set([1, 5, 25, 100, 500]);
 
 /** Kinds aimed at you personally: they get through a muted foroom. */
@@ -91,7 +93,7 @@ export async function notify(input: NotifyInput): Promise<void> {
     const user = await UserModel.findOne({ _id: userId, deletedAt: null }).select("notify birthYear").lean();
     if (!user) return;
     const pref = PREF[input.type];
-    if (pref && user.notify?.[pref] === false) return;
+    const switchedOff = Boolean(pref && (user.notify as Record<string, unknown> | undefined)?.[pref] === false);
     // Lives are for adults: under-18s never hear about one.
     const minor = isMinor(user);
     if (minor && (input.type === "live_started" || input.type === "live_seat")) return;
@@ -109,7 +111,12 @@ export async function notify(input: NotifyInput): Promise<void> {
       row = await NotificationModel.findOneAndUpdate(
         { userId, type: input.type, subjectKey, readAt: null },
         {
+          // Everything that says where it leads: a DM or circle row without
+          // its channelId can't open the conversation. channelId and liveId
+          // are $set, not only set on insert, so an unread row made before
+          // they were stored picks them up with its next message.
           $setOnInsert: { postId: input.postId ?? null, forumId: input.forumId ?? null, text: input.text ?? "" },
+          $set: { channelId: input.channelId ?? null, liveId: input.liveId ?? null },
           ...(actorId ? { $push: { actorIds: { $each: [new Types.ObjectId(actorId)], $position: 0, $slice: 3 } } } : {}),
           $inc: { actorCount: 1 },
           $currentDate: { updatedAt: true },
@@ -146,6 +153,7 @@ export async function notify(input: NotifyInput): Promise<void> {
     });
 
     const mayPush =
+      !switchedOff &&
       !muted &&
       !inQuietHours(user.notify?.quietHours) &&
       user.notify?.push !== false &&
@@ -177,14 +185,38 @@ export const webPushOn = (() => {
   }
 })();
 
-/** Where tapping a notification takes you on the website. */
-export function linkFor(n: { type: string; postId?: Types.ObjectId | null; forumId?: Types.ObjectId | null; liveId?: Types.ObjectId | null }) {
+type Target = {
+  type: string;
+  postId?: Types.ObjectId | null;
+  forumId?: Types.ObjectId | null;
+  channelId?: Types.ObjectId | null;
+  liveId?: Types.ObjectId | null;
+};
+
+/**
+ * A broadcast channel's update or a comment on one. Those rows carry the
+ * channel in channelId and neither a post nor a foroom (a foroom room's reply
+ * carries its forumId too).
+ */
+export function isBroadcast(n: Target) {
+  return Boolean(n.channelId) && !n.postId && !n.forumId && (n.type === "channel_update" || n.type === "reply");
+}
+
+/**
+ * Where tapping a notification takes you on the website. The app has its own
+ * copy of these rules (services/notification-routing.tsx).
+ */
+export function linkFor(n: Target, actorHandle?: string | null) {
+  if (n.type === "moderation") return "/settings/standing";
   if (n.liveId) return `/live/${n.liveId}`;
   if (n.postId) return `/post/${n.postId}`;
-  if (n.type === "room_message") return "/rooms";
-  if (n.type === "circle_message" || n.type === "circle_invite") return "/circles";
+  if (n.type === "room_message") return n.channelId ? `/rooms/${n.channelId}` : "/rooms";
+  if (n.type === "circle_message" || n.type === "circle_invite") return n.channelId ? `/circles/${n.channelId}` : "/circles";
+  // No channel page on the website yet.
+  if (isBroadcast(n)) return n.channelId ? `/channels/${n.channelId}` : "/activity";
   if (n.forumId) return `/forums/${n.forumId}`;
-  if (n.type === "daily") return "/";
+  if (n.type === "follow" && actorHandle) return `/@${actorHandle}`;
+  if (n.type === "daily") return "/today";
   return "/activity";
 }
 
@@ -205,7 +237,7 @@ export async function describe(n: { type: string; actorIds: Types.ObjectId[]; ac
     case "reply":
       return n.text ? `${who} replied: ${n.text}` : `${who} replied to you`;
     case "mention":
-      return `${who} mentioned you`;
+      return n.text ? `${who} mentioned you: ${n.text}` : `${who} mentioned you`;
     case "forum_invite":
       return n.text || `${who} invited you to a forum`;
     case "circle_invite":
@@ -222,6 +254,8 @@ export async function describe(n: { type: string; actorIds: Types.ObjectId[]; ac
       return `${who}${others} joined ${n.text || "your foroom"}`;
     case "live_started":
       return n.text || `${who} is live`;
+    case "daily":
+      return n.text ? `Today's question: ${n.text}` : "Today's question is up";
     default:
       return n.text || "You have a new notification";
   }
@@ -235,6 +269,10 @@ registerJob<{ userId: string; notificationId: string }>("push", async ({ userId,
   ]);
   if (!n || (tokens.length === 0 && browsers.length === 0)) return;
   const body = await describe(n);
+  // The first actor: a follow opens their profile.
+  const actorId = n.actorIds[0] ? String(n.actorIds[0]) : null;
+  const actorHandle =
+    n.type === "follow" && actorId ? ((await UserModel.findById(actorId).select("handleDisplay").lean())?.handleDisplay ?? null) : null;
   const unread = await NotificationModel.countDocuments({ userId, readAt: null });
 
   // Browsers. The tag makes a grouped notification ("Ada and 3 others liked
@@ -244,7 +282,7 @@ registerJob<{ userId: string; notificationId: string }>("push", async ({ userId,
       title: "Forooms",
       body: body.slice(0, 180),
       // Tagged so the website can count opens (see modules/metrics).
-      url: `${linkFor(n)}?via=push`,
+      url: `${linkFor(n, actorHandle)}?via=push`,
       tag: n.subjectKey ? `${n.type}:${n.subjectKey}` : `n:${notificationId}`,
       unread,
     });
@@ -278,6 +316,7 @@ registerJob<{ userId: string; notificationId: string }>("push", async ({ userId,
         forumId: n.forumId ? String(n.forumId) : null,
         channelId: n.channelId ? String(n.channelId) : null,
         liveId: n.liveId ? String(n.liveId) : null,
+        actorId,
       },
     }));
 

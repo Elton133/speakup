@@ -30,7 +30,9 @@ export function CommentsPanel({ post, onClose, inline = false }: { post: Post; o
       </header>
       <div className="fx-comments__list">
         {replies.isPending ? <div className="fx-spinner" /> : null}
-        {!replies.isPending && !list.length ? <p className="fx-muted fx-pad">No replies yet. Be the first to add something thoughtful.</p> : null}
+        {!replies.isPending && !list.length ? (
+          <p className="fx-muted fx-pad">{post.commentsOff ? "Comments are off for this post." : "No replies yet. Be the first to add something thoughtful."}</p>
+        ) : null}
         {list.map((r) => (
           <div key={r.id} className="fx-comment">
             {r.author ? (
@@ -40,7 +42,7 @@ export function CommentsPanel({ post, onClose, inline = false }: { post: Post; o
             )}
             <div>
               <p className="fx-comment__who">
-                {r.author ? r.author.displayName : "Anonymous"} <span className="fx-muted">· {ago(r.createdAt)}</span>
+                {r.author ? r.author.displayName : "Anonymous"} <span className="fx-muted">· {ago(r.createdAt)}{r.editedAt ? " · edited" : ""}</span>
               </p>
               <p className="fx-comment__body">{r.body}</p>
             </div>
@@ -65,6 +67,17 @@ function Composer({ post }: { post: Post }) {
   const create = useCreatePost();
   const [body, setBody] = useState("");
   const [note, setNote] = useState<string | null>(null);
+
+  // The author turned comments off: no reply box, just the note (as in the app).
+  if (post.commentsOff) {
+    return (
+      <div className="fx-composer">
+        <p className="fx-composer__note fp-commentsoff">
+          {post.viewer?.isAuthor ? "You turned comments off. Turn them back on from the post's ••• menu." : "Comments are off for this post."}
+        </p>
+      </div>
+    );
+  }
 
   if (session.status !== "signedIn") {
     return (

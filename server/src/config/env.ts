@@ -34,6 +34,16 @@ const Env = z.object({
     .string()
     .default("")
     .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+  /**
+   * Sign in with Apple key (developer portal → Keys, with "Sign in with
+   * Apple" enabled). Used to keep each Apple sign-in's refresh token so that
+   * deleting the account can revoke it, which the App Store requires. Unset,
+   * Apple sign-in still verifies but the app keeps its Apple button hidden.
+   * APPLE_PRIVATE_KEY is the .p8 file's PEM; "\n"-escaped on one line is fine.
+   */
+  APPLE_TEAM_ID: z.string().default(""),
+  APPLE_KEY_ID: z.string().default(""),
+  APPLE_PRIVATE_KEY: z.string().default(""),
 
   /* ------------------------------------------------------------- mail ---- */
 

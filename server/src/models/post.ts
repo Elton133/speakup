@@ -89,6 +89,11 @@ const postSchema = new Schema(
     rootId: { type: Schema.Types.ObjectId, ref: "Post", default: null },
 
     replyAudience: { type: String, enum: REPLY_AUDIENCES, default: "everyone" },
+    /**
+     * People @mentioned in the body (posts/mentions.ts), kept in step on edit.
+     * They are told, and may reply when replyAudience is "mentioned".
+     */
+    mentionIds: { type: [Schema.Types.ObjectId], ref: "User", default: [] },
     /** The author turned comments off: no new replies (existing ones stay). */
     commentsOff: { type: Boolean, default: false },
     /** When the author last changed the text (PATCH /posts/:id). */

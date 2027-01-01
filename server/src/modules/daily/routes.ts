@@ -18,10 +18,10 @@ import { STARTER_QUESTIONS } from "./questions.ts";
  */
 export const dailyRouter = Router();
 
-const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => new Date().toISOString().slice(0, 10);
 
 /** The question for a day, created from the starter bank on first request. */
-async function questionFor(date: string) {
+export async function questionFor(date: string) {
   const existing = await DailyQuestionModel.findOne({ date });
   if (existing) return existing;
   const index = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000) % STARTER_QUESTIONS.length;

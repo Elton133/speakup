@@ -76,6 +76,10 @@ export type Post = {
   counts: { likes: number; replies: number; reposts: number };
   reactions?: Partial<Record<ReactionType, number>>;
   createdAt: string;
+  /** The author turned replies off; the ones already there stay. */
+  commentsOff?: boolean;
+  /** Set once the author has edited the text (ISO). */
+  editedAt?: string | null;
   viewer: { liked: boolean; saved: boolean; isAuthor: boolean; votedOptionId: string | null; reaction?: ReactionType | null } | null;
   /** Ranked feeds only. */
   reason?: string | null;

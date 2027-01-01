@@ -25,6 +25,7 @@ import { pin } from "@/theme/pin";
 import { usePullRefresh } from "@/hooks/use-pull-refresh";
 import { useClearNotifications, useDeleteNotification } from "@/api/controls";
 import { errorText, useToast } from "@/components/toast";
+import { notificationDestination } from "@/services/notification-routing";
 
 const ORANGE = "#EC5800";
 
@@ -88,21 +89,9 @@ const FILTERS = [
   { label: "community", kind: "community" },
 ] as const;
 
-/** Where tapping a notification goes. */
+/** Where tapping a notification goes (shared with push taps). */
 function destination(n: ApiNotification): Href | null {
-  if (n.liveId) return { pathname: "/live/[id]", params: { id: n.liveId } } as Href;
-  if (n.postId) return `/post/${n.postId}` as Href;
-  if (n.forumId && n.channelId) return { pathname: "/forum/[id]/channel/[channelId]", params: { id: n.forumId, channelId: n.channelId } } as Href;
-  if (n.forumId) return `/forum/${n.forumId}` as Href;
-  // DMs and circles carry their own id in channelId.
-  if (n.type === "room_message" && n.channelId) return { pathname: "/rooms/[id]", params: { id: n.channelId } } as Href;
-  if (n.type === "circle_message" && n.channelId) return { pathname: "/circles/[id]", params: { id: n.channelId } } as Href;
-  if (n.type === "circle_invite") return "/circles";
-  if (n.channelId) return `/channel/${n.channelId}` as Href;
-  if (n.type === "follow" && n.actors[0]) return `/member/${n.actors[0].id}` as Href;
-  if (n.type === "room_message") return "/rooms";
-  if (n.type === "circle_message") return "/circles";
-  return null;
+  return notificationDestination({ ...n, actorId: n.actors[0]?.id ?? null });
 }
 
 /** One thing that happened: who did it (with a badge for what), the line, and when. */

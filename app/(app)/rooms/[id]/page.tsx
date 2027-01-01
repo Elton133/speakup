@@ -28,6 +28,8 @@ type RoomSummary = {
   pending?: boolean;
   youFollow?: boolean;
   followsYou?: boolean;
+  /** You muted it: no push or chime; unread still shows. */
+  muted?: boolean;
 };
 type Page = { room: RoomSummary; seenAt: string | null; messages: Message[]; nextCursor: string | null };
 
@@ -116,6 +118,37 @@ export default function RoomPage() {
     },
     onError: (e) => toast(e instanceof Error ? e.message : "Couldn't delete the chat."),
   });
+  const mute = useMutation({
+    mutationFn: (muted: boolean) => api<{ muted: boolean }>(`/rooms/${id}/mute`, { method: "POST", json: { muted } }),
+    onSuccess: ({ muted }) => {
+      toast(muted ? `Muted. No notifications from ${name}'s messages.` : "Unmuted");
+      client.setQueryData<{ pages: Page[]; pageParams: unknown[] }>(key, (d) =>
+        d ? { ...d, pages: d.pages.map((p) => ({ ...p, room: { ...p.room, muted } })) } : d,
+      );
+      void client.invalidateQueries({ queryKey: ["rooms"] });
+    },
+    onError: (e) => toast(e instanceof Error ? e.message : "That didn't work."),
+  });
+  // A request you don't want: it leaves your requests for good, and they aren't told.
+  const decline = useMutation({
+    mutationFn: async ({ andBlock }: { andBlock: boolean }) => {
+      await api(`/rooms/${id}/decline`, { method: "POST", json: {} });
+      if (andBlock && them) await api(`/users/${them.id}/block`, { method: "POST" });
+      return andBlock;
+    },
+    onSuccess: (andBlock) => {
+      toast(andBlock ? `Declined and blocked ${name}` : "Request declined");
+      void client.invalidateQueries({ queryKey: ["rooms"] });
+      router.push("/rooms/requests");
+    },
+    onError: (e) => toast(e instanceof Error ? e.message : "Couldn't decline it."),
+  });
+  const confirmDecline = (andBlock: boolean) =>
+    confirm(
+      andBlock
+        ? `Decline and block ${them?.displayName ?? "them"}? The request goes away and they can't message you again. They aren't told.`
+        : `Decline this request? It goes away and more messages from ${name} here won't notify you. They aren't told.`,
+    ) && decline.mutate({ andBlock });
   const confirmBlock = () => them && confirm(`Block ${them.displayName}? They won't be able to message you or see your posts.`) && block.mutate(them.id);
   const confirmDelete = () => confirm("Delete this chat? It leaves your list until someone sends a new message.") && remove.mutate();
 
@@ -148,8 +181,8 @@ export default function RoomPage() {
           <button type="button" className="ck-pillbtn ck-pillbtn--orange" disabled={follow.isPending} onClick={() => follow.mutate(them.id)}>
             <UserAddIcon size={16} strokeWidth={2} /> follow back
           </button>
-          <button type="button" className="ck-pillbtn ck-pillbtn--dark" disabled={block.isPending} onClick={confirmBlock}>block</button>
-          <button type="button" className="ck-pillbtn ck-pillbtn--dark" disabled={remove.isPending} onClick={confirmDelete}>delete</button>
+          <button type="button" className="ck-pillbtn ck-pillbtn--dark" disabled={decline.isPending} onClick={() => confirmDecline(false)}>decline</button>
+          <button type="button" className="ck-pillbtn ck-pillbtn--dark" disabled={decline.isPending} onClick={() => confirmDecline(true)}>decline and block</button>
         </div>
       </div>
     ) : null;
@@ -170,7 +203,7 @@ export default function RoomPage() {
                   <LockGlyph size={11} strokeWidth={2} /> private · they don&apos;t follow you back
                 </>
               ) : (
-                `@${them.handle}`
+                `@${them.handle}${room?.muted ? " · muted" : ""}`
               )
             ) : null
           }
@@ -179,6 +212,12 @@ export default function RoomPage() {
               <MoreMenu
                 items={[
                   { label: "View profile", href: `/@${them.handle}`, onClick: () => undefined },
+                  ...(room?.request
+                    ? [
+                        { label: "Decline request", onClick: () => void confirmDecline(false) },
+                        { label: "Decline and block", danger: true, onClick: () => void confirmDecline(true) },
+                      ]
+                    : [{ label: room?.muted ? "Unmute chat" : "Mute chat", onClick: () => mute.mutate(!room?.muted) }]),
                   { label: `Block ${name}`, danger: true, onClick: confirmBlock },
                   { label: "Delete chat", danger: true, onClick: confirmDelete },
                 ]}

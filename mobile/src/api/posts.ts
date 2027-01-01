@@ -139,12 +139,19 @@ export function useTopicPosts(topic: string | undefined) {
   });
 }
 
+/**
+ * Your saves, newest saved first, a page at a time. `data` is the flat list
+ * of what has loaded so far; call `fetchNextPage` (while `hasNextPage`) for more.
+ */
 export function useSavedPosts(enabled = true) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: qk.saved(),
-    queryFn: () => api<{ posts: ApiPost[] }>("/posts/saved/mine", { params: { limit: 50 } }),
+    queryFn: ({ pageParam }: { pageParam?: string }) =>
+      api<PostPage>("/posts/saved/mine", { params: { limit: 30, cursor: pageParam } }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: PostPage) => last.nextCursor ?? undefined,
     enabled,
-    select: (data) => data.posts,
+    select: (data) => data.pages.flatMap((page) => page.posts),
   });
 }
 

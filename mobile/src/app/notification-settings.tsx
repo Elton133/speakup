@@ -16,6 +16,7 @@ const ORANGE = "#EC5800";
 
 const options: { key: keyof NotificationPrefs; title: string; detail: string }[] = [
   { key: "push", title: "Allow push notifications", detail: "Turn off to keep everything inside the app" },
+  { key: "messages", title: "New messages", detail: "DMs and circle chats" },
   { key: "replies", title: "Replies and mentions", detail: "When someone joins your conversation" },
   { key: "likes", title: "Likes and reactions", detail: "Grouped, never one buzz per like" },
   { key: "follows", title: "New followers", detail: "When someone starts listening" },
@@ -133,6 +134,7 @@ export default function NotificationSettingsScreen() {
         </View>
 
         <SectionTitle>Push notifications</SectionTitle>
+        <Text style={styles.sectionNote}>These only decide what buzzes your phone. Everything still shows in your activity.</Text>
         {options.map((option) => (
           <View key={option.key} style={styles.row}>
             <View style={{ flex: 1, gap: 2 }}>
@@ -230,5 +232,6 @@ const styles = StyleSheet.create({
   },
   deviceButton: { height: 38, paddingHorizontal: 16, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: ORANGE },
   deviceButtonLabel: { color: "#FFFFFF", fontFamily: "TitanOne", fontSize: 14, lineHeight: 18 },
+  sectionNote: { color: pin.muted, fontSize: 13, lineHeight: 18, paddingHorizontal: 16, paddingBottom: 4 },
   footnote: { color: pin.muted, fontSize: 13, lineHeight: 18, paddingHorizontal: 16, paddingTop: 24 },
 });

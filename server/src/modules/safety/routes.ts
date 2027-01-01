@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { revokeAppleToken } from "../../lib/apple.ts";
 import { Types, trusted } from "mongoose";
 import { z } from "zod";
 import { handler } from "../../lib/async-handler.ts";
@@ -189,6 +190,10 @@ safetyRouter.delete(
   handler(async (req, res) => {
     const id = new Types.ObjectId(req.userId);
     const now = new Date();
+    // Revoke a Sign in with Apple first, while the token is still on record
+    // (App Store rule). It never blocks the deletion itself.
+    const apple = await UserModel.findById(id).select("+appleRefreshToken").lean();
+    if (apple?.appleRefreshToken) await revokeAppleToken(apple.appleRefreshToken);
     await Promise.all([
       UserModel.updateOne(
         { _id: id },
@@ -212,6 +217,7 @@ safetyRouter.delete(
             parentEmail: null,
             "parentConsent.tokenHash": null,
             interests: [],
+            appleRefreshToken: null,
           },
         },
       ),

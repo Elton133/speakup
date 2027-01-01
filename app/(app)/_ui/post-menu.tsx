@@ -5,10 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import { spring } from "./motion";
 import type { Post } from "../../lib/types";
 import { api, useSession } from "../../lib/forooms-api";
-import { useBlock, useDeletePost, useFeedback } from "../../lib/queries";
-import { EyeOffIcon, FlagIcon, ImageIcon, InfoIcon, ShareIcon, SparkIcon, TrashIcon } from "./icons";
+import { useBlock, useDeletePost, useEditPost, useFeedback } from "../../lib/queries";
+import { CommentIcon, EyeOffIcon, FlagIcon, ImageIcon, InfoIcon, ShareIcon, SparkIcon, TrashIcon } from "./icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { UserBlock01Icon } from "@hugeicons/core-free-icons";
+import { CommentRemove01Icon, PencilEdit02Icon, UserBlock01Icon } from "@hugeicons/core-free-icons";
 import { usePathname, useRouter } from "next/navigation";
 import { shareStoryCard } from "../../lib/share";
 import { useAuthPrompt } from "./providers";
@@ -18,17 +18,20 @@ const REASONS = ["Spam", "Scam", "Sexual content", "Self-harm", "Bullying or har
 /**
  * The "•••" menu: steer the feed ("More like this" / "Not interested"),
  * share it as a Stories image or a link, see why it's here, or report it.
- * Your own post can be deleted; someone else's author can be blocked. Both
- * ask first.
+ * Your own post can be edited, have its comments turned off or on, or be
+ * deleted; someone else's author can be blocked. Deleting and blocking ask
+ * first.
  */
 export function PostMenu({ post, onClose }: { post: Post; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const feedback = useFeedback();
   const session = useSession();
   const prompt = useAuthPrompt();
-  const [view, setView] = useState<"menu" | "why" | "report" | "delete" | "block" | "done">("menu");
+  const [view, setView] = useState<"menu" | "why" | "report" | "delete" | "block" | "edit" | "done">("menu");
   const [done, setDone] = useState("");
   const remove = useDeletePost();
+  const edit = useEditPost();
+  const [draft, setDraft] = useState(post.body);
   const block = useBlock();
   const router = useRouter();
   const pathname = usePathname();
@@ -98,9 +101,38 @@ export function PostMenu({ post, onClose }: { post: Post; onClose: () => void })
             </button>
           ) : null}
           {mine ? (
-            <button role="menuitem" className="is-danger" onClick={() => setView("delete")}>
-              <TrashIcon size={20} /> Delete post
-            </button>
+            <>
+              <button role="menuitem" onClick={() => (setDraft(post.body), edit.reset(), setView("edit"))}>
+                <HugeiconsIcon icon={PencilEdit02Icon} size={20} color="currentColor" strokeWidth={1.7} aria-hidden="true" /> Edit post
+              </button>
+              <button
+                role="menuitem"
+                disabled={edit.isPending}
+                onClick={() => {
+                  const off = !post.commentsOff;
+                  edit.mutate(
+                    { post, commentsOff: off },
+                    {
+                      onSuccess: () => finish(off ? "Comments turned off." : "Comments turned on."),
+                      onError: (e) => finish(e instanceof Error ? e.message : "Couldn't change comments."),
+                    },
+                  );
+                }}
+              >
+                {post.commentsOff ? (
+                  <>
+                    <CommentIcon size={20} /> Turn on comments
+                  </>
+                ) : (
+                  <>
+                    <HugeiconsIcon icon={CommentRemove01Icon} size={20} color="currentColor" strokeWidth={1.7} aria-hidden="true" /> Turn off comments
+                  </>
+                )}
+              </button>
+              <button role="menuitem" className="is-danger" onClick={() => setView("delete")}>
+                <TrashIcon size={20} /> Delete post
+              </button>
+            </>
           ) : (
             <>
               {author ? (
@@ -189,7 +221,58 @@ export function PostMenu({ post, onClose }: { post: Post; onClose: () => void })
           <button role="menuitem" onClick={() => setView("menu")}>Cancel</button>
         </>
       ) : null}
+      {view === "edit" ? <EditForm post={post} draft={draft} setDraft={setDraft} edit={edit} onCancel={() => setView("menu")} onSaved={() => finish("Post updated.")} /> : null}
       {view === "done" ? <p className="fx-menu__text">{done}</p> : null}
     </motion.div>
+  );
+}
+
+/**
+ * Change a post's text (or a photo's caption). Media, poll and topic stay as
+ * they are; the server checks the new text like a new post and marks it edited.
+ */
+function EditForm({
+  post,
+  draft,
+  setDraft,
+  edit,
+  onCancel,
+  onSaved,
+}: {
+  post: Post;
+  draft: string;
+  setDraft: (v: string) => void;
+  edit: ReturnType<typeof useEditPost>;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const body = draft.trim();
+  const hasOther = post.media.length > 0 || Boolean(post.poll);
+  const canSave = body !== post.body && (body.length > 0 || hasOther) && !edit.isPending;
+  return (
+    <form
+      className="fp-edit"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (canSave) edit.mutate({ post, body }, { onSuccess: onSaved });
+      }}
+    >
+      <p className="fx-menu__title" style={{ padding: "4px 2px" }}>Edit post</p>
+      <textarea
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        maxLength={600}
+        autoFocus
+        placeholder={hasOther ? "Add a caption" : "Say something"}
+        aria-label="Post text"
+        onKeyDown={(e) => e.stopPropagation()}
+      />
+      <p className="fp-edit__hint">{draft.length}/600 · people will see it was edited</p>
+      {edit.error ? <p className="fx-error" style={{ margin: 0, fontSize: 13 }}>{edit.error instanceof Error ? edit.error.message : "Couldn't save."}</p> : null}
+      <div className="fp-edit__actions">
+        <button type="button" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="fp-edit__save" disabled={!canSave}>{edit.isPending ? "Saving…" : "Save"}</button>
+      </div>
+    </form>
   );
 }

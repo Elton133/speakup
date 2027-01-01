@@ -132,6 +132,7 @@ export default function SettingsPage() {
           <SectionTitle>settings</SectionTitle>
           <Group>
             <LinkRow href="/settings/profile" icon={PencilEdit02Icon} tint={ORANGE} label="edit profile" />
+            <LinkRow href="/settings/account" icon={SecurityLockIcon} tint="#3B82F6" label="account and security" detail="Username, password, devices" />
             <LinkRow href="/settings/notifications" icon={Notification01Icon} tint="#E5484D" label="notifications" />
             <LinkRow href="/settings/safety" icon={Shield01Icon} tint="#2E9E6A" label="privacy and safety" />
             <LinkRow href="/settings/blocked" icon={UserBlock01Icon} tint="#6E6E6E" label="blocked people" />

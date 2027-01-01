@@ -45,6 +45,7 @@ import type { Request, Response } from "express";
 import type { UserDoc } from "../../models/user.ts";
 import { verifyAppleIdToken, verifyGoogleIdToken } from "./oauth.ts";
 import { resolveProviderUser } from "./link-identity.ts";
+import { appleRevocationConfigured, exchangeAppleCode } from "../../lib/apple.ts";
 import { RESERVED_HANDLES, handleAvailable, suggestHandles } from "../../lib/handles.ts";
 import { welcomeNewMember } from "../../lib/welcome.ts";
 
@@ -583,6 +584,15 @@ authRouter.post(
 );
 
 /**
+ * Which sign-in providers the server can take. Apple counts only when its
+ * key is set too, since without it deleting an account can't revoke the
+ * Apple sign-in (an App Store rule); the app hides its button until then.
+ */
+authRouter.get("/providers", (_req, res) => {
+  res.json({ google: env.GOOGLE_CLIENT_IDS.length > 0, apple: appleRevocationConfigured() });
+});
+
+/**
  * The client does the interactive part with the native SDK and sends us the
  * resulting ID token. We verify it against the provider's JWKS and mint OUR
  * tokens — the provider's token never becomes the session.
@@ -592,13 +602,20 @@ for (const provider of ["google", "apple"] as const) {
     `/${provider}`,
     strict,
     handler(async (req, res) => {
-      const { idToken, displayName } = oauthSchema.parse(req.body);
+      const { idToken, displayName, authorizationCode } = oauthSchema.parse(req.body);
       const profile =
         provider === "google"
           ? await verifyGoogleIdToken(idToken)
           : await verifyAppleIdToken(idToken);
 
       const { user, created } = await resolveProviderUser(profile, displayName);
+      // Kept for revoking on account deletion; off the request path, and a
+      // failed exchange never fails the sign-in.
+      if (provider === "apple" && authorizationCode) {
+        void exchangeAppleCode(authorizationCode, idToken).then((sealed) =>
+          sealed ? UserModel.updateOne({ _id: user._id }, { $set: { appleRefreshToken: sealed } }) : null,
+        ).catch((err) => logger.warn({ err }, "Apple refresh token not stored"));
+      }
       const { token: refreshToken, sessionId } = await issueRefreshToken(
         user.id as string,
         req.get("user-agent") ?? undefined,

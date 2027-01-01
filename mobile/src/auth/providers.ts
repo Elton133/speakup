@@ -7,7 +7,10 @@
  * today and OAuth lights up when the credentials land.
  */
 
-export type ProviderResult = { idToken: string; displayName?: string };
+import { api } from "@/lib/api-client";
+
+/** `authorizationCode` is Apple's one-time code; the server keeps a revocable token from it. */
+export type ProviderResult = { idToken: string; displayName?: string; authorizationCode?: string };
 
 export const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? "";
 export const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? "";
@@ -23,6 +26,26 @@ export async function isAppleAvailable(): Promise<boolean> {
     return await AppleAuthentication.isAvailableAsync();
   } catch {
     // Module not installed yet — treat as unavailable rather than crashing.
+    return false;
+  }
+}
+
+let serverProviders: Promise<{ apple: boolean; google: boolean }> | null = null;
+
+/**
+ * Sign in with Apple is offered only when the device supports it AND the
+ * server can revoke it on account deletion (an App Store rule) — the server
+ * says so at GET /auth/providers. A failed check is retried next time.
+ */
+export async function isAppleSignInReady(): Promise<boolean> {
+  if (!(await isAppleAvailable())) return false;
+  serverProviders ??= api<{ apple: boolean; google: boolean }>("/auth/providers", { skipAuth: true }).catch((e) => {
+    serverProviders = null;
+    throw e;
+  });
+  try {
+    return Boolean((await serverProviders).apple);
+  } catch {
     return false;
   }
 }
@@ -66,7 +89,11 @@ export async function appleSignIn(): Promise<ProviderResult | null> {
       .filter(Boolean)
       .join(" ")
       .trim();
-    return { idToken: credential.identityToken, displayName: name || undefined };
+    return {
+      idToken: credential.identityToken,
+      displayName: name || undefined,
+      authorizationCode: credential.authorizationCode ?? undefined,
+    };
   } catch (e) {
     if ((e as { code?: string }).code === "ERR_REQUEST_CANCELED") return null;
     throw e;

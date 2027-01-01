@@ -7,10 +7,13 @@ import { TOPICS } from "../../lib/topics";
 import { useSession } from "../../lib/forooms-api";
 import { useAuthPrompt } from "./providers";
 import { softSpring } from "./motion";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Compass01Icon } from "@hugeicons/core-free-icons";
 import { SearchIcon } from "./icons";
 
 /**
- * The row over the Topics feed: For you (ranked), Following, then every topic.
+ * The row over the Topics feed: search, Explore (channels, creators, make
+ * friends, outreach), For you (ranked), Following, then every topic.
  * The selected chip scrolls itself into view; a pill slides between choices.
  */
 export function TopicBar({ current }: { current: string }) {
@@ -32,6 +35,9 @@ export function TopicBar({ current }: { current: string }) {
     <div className="fx-topicbar" ref={row} role="tablist" aria-label="Topics">
       <button className="fx-topicbar__chip fx-topicbar__search" aria-label="Search people, topics and posts" onClick={() => router.push("/search")}>
         <SearchIcon size={18} />
+      </button>
+      <button className="fx-topicbar__chip fx-topicbar__search" aria-label="Explore topics, channels, creators and people" title="Explore" onClick={() => router.push("/explore")}>
+        <HugeiconsIcon icon={Compass01Icon} size={18} color="currentColor" strokeWidth={1.8} aria-hidden="true" />
       </button>
       {chips.map((c) => {
         const on = c.key === current;

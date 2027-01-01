@@ -8,7 +8,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-q
 import { api, useSession } from "../../../lib/forooms-api";
 import { useLiveCircle, type CircleMessage } from "../../../lib/realtime";
 import { cardFor } from "../../../lib/cards";
-import { circleLink, shareLink, useCircle, useCircleLink, useLeaveCircle, useRespondToCircle } from "../../../lib/circles";
+import { circleLink, shareLink, useCircle, useCircleLink, useLeaveCircle, useMuteCircle, useRespondToCircle } from "../../../lib/circles";
 import { Avatar } from "../../_ui/post-bits";
 import { OfficialBadge } from "../../_ui/official-badge";
 import { useToast } from "../../_ui/motion";
@@ -95,6 +95,7 @@ export default function CirclePage() {
 
   const respond = useRespondToCircle();
   const leave = useLeaveCircle(id, role === "owner");
+  const mute = useMuteCircle(id);
 
   if (session.status === "signedOut") {
     return (
@@ -163,6 +164,14 @@ export default function CirclePage() {
         { label: canInvite ? "Invite people" : "Invite link", onClick: () => setInviting(true) },
         ...(canLive && !circleLive.data ? [{ label: "Go live", onClick: () => setGoingLive(true) }] : []),
         ...(link.data ? [{ label: "Share invite link", onClick: share }] : []),
+        {
+          label: c.muted ? "Unmute circle" : "Mute circle",
+          onClick: () =>
+            mute.mutate(!c.muted, {
+              onSuccess: ({ muted }) => toast(muted ? "Muted. No notifications from this circle." : "Unmuted"),
+              onError: (e) => toast(e instanceof Error ? e.message : "That didn't work."),
+            }),
+        },
         { label: owner ? "Delete circle" : "Leave circle", danger: true, onClick: confirmLeave },
       ]
     : [];
@@ -229,6 +238,7 @@ export default function CirclePage() {
             <>
               {isPublic ? <GlobeGlyph size={11} strokeWidth={2} /> : <LockGlyph size={11} strokeWidth={2} />}
               {isPublic ? "public" : "private"} · {active.length} member{active.length === 1 ? "" : "s"}
+              {c.muted ? " · muted" : ""}
             </>
           }
           right={

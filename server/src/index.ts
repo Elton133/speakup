@@ -6,6 +6,7 @@ import { rebaseHeat } from "./modules/feed/build.ts";
 import { seedKidsContent } from "./modules/kids/routes.ts";
 import { startJobs, stopJobs } from "./lib/jobs.ts";
 import { closeRedis } from "./lib/redis.ts";
+import { startSchedule } from "./lib/schedule.ts";
 
 const conn = await connectMongo();
 console.log(`mongo connected: ${conn.name}`);
@@ -25,6 +26,9 @@ const heatTimer = setInterval(() => {
   rebaseHeat().catch((err) => console.error("heat rebase failed", err));
 }, 5 * 60_000);
 heatTimer.unref();
+
+// Once-a-day work, like the "Today's question" nudge at 09:00 local time.
+startSchedule();
 
 // Finish in-flight requests before dying, or a deploy drops them.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

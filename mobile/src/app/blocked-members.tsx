@@ -2,6 +2,8 @@ import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "@/components/app-text";
 import { PinAvatar, PinHeader, SectionTitle } from "@/components/pin-ui";
+import { ErrorState, SkeletonList } from "@/components/screen-state";
+import { errorText, useToast } from "@/components/toast";
 import { useBlockedMembers, useSetBlocked } from "@/api/account";
 import { pin } from "@/theme/pin";
 
@@ -9,6 +11,7 @@ export default function BlockedMembersScreen() {
   const insets = useSafeAreaInsets();
   const members = useBlockedMembers();
   const setBlocked = useSetBlocked();
+  const toast = useToast();
   const blocked = members.data ?? [];
   return (
     <View style={{ flex: 1, backgroundColor: pin.bg }}>
@@ -17,7 +20,11 @@ export default function BlockedMembersScreen() {
         <Text style={styles.intro}>
           Blocked people cannot see your posts, reply to you, or find you in forums.
         </Text>
-        {blocked.length ? (
+        {members.isPending ? (
+          <SkeletonList rows={3} />
+        ) : members.isError && !members.data ? (
+          <ErrorState error={members.error} onRetry={() => void members.refetch()} title="Your blocked list didn't load." />
+        ) : blocked.length ? (
           <>
             <SectionTitle>{`${blocked.length} blocked`}</SectionTitle>
             {blocked.map((person) => (
@@ -43,7 +50,14 @@ export default function BlockedMembersScreen() {
                         { text: "Cancel", style: "cancel" },
                         {
                           text: "Unblock",
-                          onPress: () => setBlocked.mutate({ userId: person.id, blocked: false }),
+                          onPress: () =>
+                            setBlocked.mutate(
+                              { userId: person.id, blocked: false },
+                              {
+                                onError: (e) =>
+                                  toast({ title: `Couldn't unblock ${person.displayName}`, detail: errorText(e), tone: "error" }),
+                              },
+                            ),
                         },
                       ],
                     )

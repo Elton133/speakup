@@ -169,3 +169,16 @@
   .fp-more h2 { font-size: 20px; }
   .fp-reactbar__btn { height: 34px; padding: 0 12px 0 10px; font-size: 13px; }
 }
+
+/* Comments turned off by the author: a quiet line where the reply box was. */
+.fp-commentsoff { padding: 6px 4px; text-align: center; font-size: 14px; }
+
+/* Editing a post from its ••• menu. */
+.fp-edit { display: grid; gap: 8px; padding: 6px; }
+.fp-edit textarea { width: 100%; min-height: 110px; max-height: 260px; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid #3a3a38; background: rgba(0,0,0,.35); color: #fff; font: inherit; font-size: 15px; line-height: 1.45; outline: none; box-sizing: border-box; }
+.fp-edit textarea:focus { border-color: #EC5800; }
+.fp-edit__hint { margin: 0; color: var(--muted); font-size: 12px; }
+.fp-edit__actions { display: flex; gap: 6px; justify-content: flex-end; }
+.fx-menu .fp-edit__actions button { justify-content: center; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+.fx-menu .fp-edit__actions .fp-edit__save { background: #EC5800; color: #fff; }
+.fx-menu .fp-edit__actions .fp-edit__save:disabled { opacity: .45; cursor: default; }

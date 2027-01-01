@@ -22,6 +22,8 @@ export type Circle = {
   memberCount: number;
   lastMessageAt: string | null;
   viewerRole: CircleRole | null;
+  /** You muted it: no push or chime; unread still shows. */
+  muted?: boolean;
   unread: boolean;
   /** GET /circles/:id and the join calls. */
   members?: CircleMember[];
@@ -139,6 +141,27 @@ export function useRemoveCircleMember(id: string) {
   const refresh = useRefresh(id);
   return useMutation({
     mutationFn: (userId: string) => api(`/circles/${id}/members/${userId}`, { method: "DELETE" }),
+    onSuccess: refresh,
+  });
+}
+
+/** Mute or unmute a circle, for you only (POST /circles/:id/mute { muted }). */
+export function useMuteCircle(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (muted: boolean) => api<{ muted: boolean }>(`/circles/${id}/mute`, { method: "POST", json: { muted } }),
+    onSuccess: ({ muted }) => {
+      client.setQueryData<{ circle: Circle }>(circleKeys.one(id), (d) => (d ? { circle: { ...d.circle, muted } } : d));
+      void client.invalidateQueries({ queryKey: circleKeys.list });
+    },
+  });
+}
+
+/** The owner hands the circle to someone in it; they stay on as an admin (POST /circles/:id/owner). */
+export function useHandOverCircle(id: string) {
+  const refresh = useRefresh(id);
+  return useMutation({
+    mutationFn: (userId: string) => api(`/circles/${id}/owner`, { method: "POST", json: { userId } }),
     onSuccess: refresh,
   });
 }

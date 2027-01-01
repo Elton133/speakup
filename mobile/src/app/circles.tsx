@@ -10,7 +10,7 @@ import { AppText as Text } from "@/components/app-text";
 import { Icon } from "@/components/icon";
 import { UnionCircleIcon } from "@/components/custom-icons";
 import { PinAvatar } from "@/components/pin-ui";
-import { SkeletonList } from "@/components/screen-state";
+import { ErrorState, SkeletonList } from "@/components/screen-state";
 import { StartCircleSheet } from "@/components/start-circle-sheet";
 import { useToast } from "@/components/toast";
 import { useAuth } from "@/auth/auth-context";
@@ -79,6 +79,8 @@ export default function CirclesScreen() {
 
         {circles.isLoading ? (
           <SkeletonList rows={3} />
+        ) : circles.isError && !circles.data ? (
+          <ErrorState error={circles.error} onRetry={() => void circles.refetch()} title="Your circles didn't load." />
         ) : mine.length === 0 ? (
           <Empty onStart={start} />
         ) : (

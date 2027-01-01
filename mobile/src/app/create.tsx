@@ -8,6 +8,7 @@ import {
   Camera01Icon,
   Cancel01Icon,
   Comment01Icon,
+  Delete02Icon,
   GlobeIcon,
   HashtagIcon,
   Image01Icon,
@@ -20,6 +21,7 @@ import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import {
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
@@ -61,7 +63,11 @@ import type { PostKind, PostMediaInput, ReplyAudience } from "@/api/types";
 import { TOPICS, type Topic } from "@/data/topics";
 import { CSS_EASE_OUT, EASE_OUT } from "@/theme/motion";
 import { pin } from "@/theme/pin";
-import { POST_CARDS, randomCard, type PostCard } from "@/theme/cards";
+import { POST_CARDS, cardById, randomCard, type PostCard } from "@/theme/cards";
+import { PinSheet } from "@/components/pin-sheet";
+import { isEmptyDraft, useDrafts, type PostDraft } from "@/hooks/use-drafts";
+import { relativeTime } from "@/lib/format";
+import { rowDetail, rowTitle, hint } from "@/theme/type";
 import { CardBackdrop } from "@/components/card-backdrop";
 import { goBack } from "@/lib/navigation";
 
@@ -211,6 +217,106 @@ export default function CreateScreen() {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const pager = useRef<ScrollView>(null);
   const inputs = useRef<(TextInput | null)[]>([]);
+
+  /* ------------------------------------------------------ drafts ---- */
+
+  // Everything typed is kept on the phone as a draft (words and choices; not
+  // photos, videos or voice notes), so closing the composer loses nothing.
+  const drafts = useDrafts(user?.id);
+  const [showDrafts, setShowDrafts] = useState(false);
+  // The draft this composer is writing to; made on the first save.
+  const draftId = useRef<string | null>(null);
+  // The same id, for drawing "open now" in the list.
+  const [openDraftId, setOpenDraftId] = useState<string | null>(null);
+  function setDraftId(id: string | null) {
+    draftId.current = id;
+    setOpenDraftId(id);
+  }
+  // The latest unsaved snapshot, written after a pause or when the screen closes.
+  const pendingDraft = useRef<Omit<PostDraft, "id" | "updatedAt"> | null>(null);
+  // Set once the post is sent, so its words don't come back as a draft.
+  const sent = useRef(false);
+  const saveDraft = drafts.save;
+  const removeDraft = drafts.remove;
+
+  function flushDraft() {
+    const snapshot = pendingDraft.current;
+    pendingDraft.current = null;
+    if (!snapshot || sent.current) return;
+    if (isEmptyDraft(snapshot)) {
+      if (draftId.current) removeDraft(draftId.current);
+      setDraftId(null);
+      return;
+    }
+    const now = Date.now();
+    const id = draftId.current ?? `${now}-${Math.round(Math.random() * 1e6)}`;
+    if (id !== draftId.current) setDraftId(id);
+    saveDraft({ ...snapshot, id, updatedAt: now });
+  }
+  // Read by the effects below, which must always call the latest one.
+  const flushRef = useRef(flushDraft);
+  useEffect(() => {
+    flushRef.current = flushDraft;
+  });
+
+  useEffect(() => {
+    if (sent.current) return;
+    pendingDraft.current = {
+      cards: cards.map((c) => c.text),
+      topic,
+      card: tile.id,
+      format,
+      audience,
+      anonymous,
+      pollOptions,
+      pollDays,
+    };
+    const timer = setTimeout(() => flushRef.current(), 800);
+    return () => clearTimeout(timer);
+  }, [cards, topic, tile, format, audience, anonymous, pollOptions, pollDays]);
+
+  // Closing the screen saves whatever the last pause didn't.
+  useEffect(() => () => flushRef.current(), []);
+
+  function openDraft(draft: PostDraft) {
+    setShowDrafts(false);
+    if (draft.id === draftId.current) return;
+    flushDraft();
+    Haptics.selectionAsync().catch(() => undefined);
+    setDraftId(draft.id);
+    const texts = draft.cards.length ? draft.cards : [""];
+    setCards(texts.map((text) => ({ id: nextId.current++, text })));
+    inputs.current = [];
+    setTopic(TOPICS.find((t) => t === draft.topic) ?? null);
+    const card = cardById(draft.card);
+    if (card) setTile(card);
+    setFormat(formats.find((f) => f === draft.format) ?? "Thought");
+    setAudience(AUDIENCE_OPTIONS.find((o) => o.key === draft.audience)?.key ?? "Everyone");
+    setAnonymous(Boolean(draft.anonymous));
+    setPollOptions(draft.pollOptions.length >= 2 ? draft.pollOptions : ["", ""]);
+    setPollDays(draft.pollDays);
+    setScripture(null);
+    // Media belonged to what was open before; drafts don't keep it.
+    setAttachments([]);
+    setVoiceNote(null);
+    setError(null);
+    goToPage(0);
+  }
+
+  function confirmDeleteDraft(draft: PostDraft) {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+    Alert.alert("Delete this draft?", "It can't be brought back.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          if (draft.id === draftId.current) setDraftId(null);
+          removeDraft(draft.id);
+        },
+      },
+    ]);
+  }
 
   const body = cards
     .map((card) => card.text.trim())
@@ -433,6 +539,11 @@ export default function CreateScreen() {
       },
       {
         onSuccess: () => {
+          // A posted draft is done with.
+          sent.current = true;
+          pendingDraft.current = null;
+          if (draftId.current) removeDraft(draftId.current);
+          setDraftId(null);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           Keyboard.dismiss();
           if (reduced) {
@@ -488,14 +599,18 @@ export default function CreateScreen() {
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Drafts"
+            accessibilityLabel={drafts.drafts.length ? `Drafts, ${drafts.drafts.length}` : "Drafts"}
             hitSlop={10}
-            onPress={() =>
-              toast(body.trim() ? { title: "Draft saved", tone: "success" } : { title: "No drafts yet" })
-            }
+            onPress={() => {
+              Keyboard.dismiss();
+              flushDraft();
+              setShowDrafts(true);
+            }}
             style={({ pressed }) => [styles.drafts, pressed && { opacity: 0.6 }]}
           >
-            <Text style={styles.draftsLabel}>Drafts</Text>
+            <Text style={styles.draftsLabel}>
+              Drafts{drafts.drafts.length ? ` ${drafts.drafts.length}` : ""}
+            </Text>
           </Pressable>
         </View>
 
@@ -802,6 +917,33 @@ export default function CreateScreen() {
           )
         }
       />
+      <PinSheet
+        visible={showDrafts}
+        onClose={() => setShowDrafts(false)}
+        title="Drafts"
+        heightRatio={0.7}
+      >
+        <ScrollView contentContainerStyle={styles.draftList}>
+          {drafts.drafts.length ? (
+            drafts.drafts.map((draft) => (
+              <DraftRow
+                key={draft.id}
+                draft={draft}
+                current={draft.id === openDraftId}
+                onOpen={() => openDraft(draft)}
+                onDelete={() => confirmDeleteDraft(draft)}
+              />
+            ))
+          ) : (
+            <Text style={styles.draftEmpty}>
+              Nothing saved yet. What you write here is kept as a draft, even if you close this screen.
+            </Text>
+          )}
+          <Text style={styles.draftNote}>
+            Drafts are kept on this phone. They keep your words and choices, not photos, videos or voice notes.
+          </Text>
+        </ScrollView>
+      </PinSheet>
       <OptionSheet
         visible={showAudience}
         onClose={() => setShowAudience(false)}
@@ -1101,6 +1243,53 @@ function CanvasCard({
 
 /* ------------------------------------------------------------- chrome ---- */
 
+function DraftRow({
+  draft,
+  current,
+  onOpen,
+  onDelete,
+}: {
+  draft: PostDraft;
+  current: boolean;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
+  const text = draft.cards.find((c) => c.trim()) ?? draft.pollOptions.find((o) => o.trim()) ?? "";
+  const firstLine = text.trim().split("\n")[0] ?? "";
+  const when = relativeTime(new Date(draft.updatedAt).toISOString());
+  const detail = [current ? "open now" : null, draft.topic, when === "now" ? "just now" : `${when} ago`]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <View style={styles.draftRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open draft: ${firstLine}`}
+        accessibilityHint="Long-press to delete"
+        onPress={onOpen}
+        onLongPress={onDelete}
+        style={({ pressed }) => [{ flex: 1, gap: 2 }, pressed && { opacity: 0.6 }]}
+      >
+        <Text numberOfLines={1} style={rowTitle}>
+          {firstLine || "Untitled draft"}
+        </Text>
+        <Text numberOfLines={1} style={rowDetail}>
+          {detail}
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Delete draft"
+        hitSlop={10}
+        onPress={onDelete}
+        style={({ pressed }) => [styles.draftDelete, pressed && { opacity: 0.6 }]}
+      >
+        <Icon icon={Delete02Icon} size={18} color={pin.muted} strokeWidth={1.8} />
+      </Pressable>
+    </View>
+  );
+}
+
 function FormatPill({
   label,
   active,
@@ -1243,6 +1432,18 @@ const styles = StyleSheet.create({
   drafts: { minWidth: 44, height: 44, alignItems: "flex-end", justifyContent: "center" },
   draftsLabel: { color: pin.text, fontSize: 15, fontWeight: "500", paddingRight: 4 },
   formats: { gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
+  draftList: { paddingHorizontal: 20, paddingBottom: 32 },
+  draftRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 64,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: pin.hairline,
+  },
+  draftDelete: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  draftEmpty: { ...hint, paddingVertical: 24, textAlign: "center" },
+  draftNote: { ...hint, paddingTop: 16, fontSize: 12 },
   pill: {
     height: 36,
     paddingHorizontal: 16,

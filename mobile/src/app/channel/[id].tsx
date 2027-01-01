@@ -603,6 +603,18 @@ export default function ChannelScreen() {
           ) : (
             <FollowButton following={c.viewerFollowing} name={c.name} onPress={toggleFollow} />
           )}
+          {c.owner.id === user?.id ? (
+            // Anyone may run up to three channels (server/src/modules/channels/routes.ts);
+            // the server says so if this would be a fourth.
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Start another channel"
+              onPress={() => router.push("/channel/new")}
+              style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.75 }]}
+            >
+              <Text style={styles.secondaryText}>New channel</Text>
+            </Pressable>
+          ) : null}
           {c.creatorId ? (
             <Pressable
               accessibilityRole="button"

@@ -491,6 +491,11 @@ function Room({ id }: { id: string }) {
                 view profile
               </button>
             ) : null}
+            {person.role !== "listener" && person.micOn ? (
+              <button type="button" className="lv-row" onClick={() => (setPerson(null), void live.muteMic(person.id))}>
+                mute mic
+              </button>
+            ) : null}
             {person.role === "speaker" ? (
               <button type="button" className="lv-row" onClick={() => (setPerson(null), void live.setSpeaker(person.id, false))}>
                 move to listeners

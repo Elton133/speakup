@@ -25,6 +25,7 @@ import { ChevronRightIcon, CircleIcon, CloseIcon, SearchIcon } from "../_ui/icon
 import { softSpring } from "../_ui/motion";
 import { useAuthPrompt } from "../_ui/providers";
 import { useToast } from "../_ui/motion";
+import { topicSlug } from "../../lib/explore";
 import { FollowPill } from "./follow-pill";
 import "./search.css";
 
@@ -207,7 +208,7 @@ function Search() {
               <Section key="topics" title="topics">
                 <div className="sr-ideas">
                   {r.topics.map((t) => (
-                    <Link key={t.topic} className="sr-idea" href={`/?topic=${encodeURIComponent(t.topic)}`} onClick={remember}>
+                    <Link key={t.topic} className="sr-idea" href={`/topic/${topicSlug(t.topic)}`} onClick={remember}>
                       #{t.topic} <span className="sr-idea__count">{t.count}</span>
                     </Link>
                   ))}

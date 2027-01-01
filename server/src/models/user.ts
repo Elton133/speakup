@@ -17,6 +17,9 @@ const userSchema = new Schema(
     // Absent for accounts created purely through an OAuth provider, or with a
     // phone or email code and no password.
     passwordHash: { type: String, default: null },
+    // Sign in with Apple's refresh token, sealed (lib/apple.ts), kept only so
+    // deleting the account can revoke it. Never selected or serialized.
+    appleRefreshToken: { type: String, default: null, select: false },
     bio: { type: String, default: "", maxlength: 160 },
     avatarUrl: { type: String, default: null },
     avatarColor: { type: String, default: "#BCE7E1" },
@@ -64,6 +67,8 @@ const userSchema = new Schema(
       replies: { type: Boolean, default: true },
       follows: { type: Boolean, default: true },
       community: { type: Boolean, default: true },
+      // DMs and circle chats.
+      messages: { type: Boolean, default: true },
       daily: { type: Boolean, default: true },
       // No pushes between start and end (local "HH:MM" in tz); rows and the
       // in-app bell still update.

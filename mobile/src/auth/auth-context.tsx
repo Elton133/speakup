@@ -87,7 +87,8 @@ type AuthContextValue = {
     /** Required by the server when birthYear puts the person under 13. */
     parentEmail?: string;
   }) => Promise<void>;
-  signInWithProvider: (provider: "google" | "apple", idToken: string, displayName?: string) => Promise<void>;
+  /** `authorizationCode`: Apple only, so the server can revoke the sign-in when the account is deleted. */
+  signInWithProvider: (provider: "google" | "apple", idToken: string, displayName?: string, authorizationCode?: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
   /**
@@ -217,12 +218,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   const signInWithProvider = useCallback<AuthContextValue["signInWithProvider"]>(
-    async (provider, idToken, displayName) => {
+    async (provider, idToken, displayName, authorizationCode) => {
       adopt(
         await api<AuthResponse>(`/auth/${provider}`, {
           method: "POST",
           skipAuth: true,
-          data: { idToken, displayName },
+          data: { idToken, displayName, authorizationCode },
         }),
       );
     },

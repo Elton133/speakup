@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useState } from "react";
+import { topicSlug } from "../../lib/explore";
 import { completeToday, useLightStreak, useTodaysPrompt, useTodaysTake } from "../../lib/home";
 import { ChevronLeftIcon, ShareIcon } from "../_ui/icons";
 import { softSpring, useToast } from "../_ui/motion";
@@ -38,7 +39,8 @@ export default function TodayPage() {
       </div>
     );
   }
-  const topicHref = `/?topic=${encodeURIComponent(today.topic)}`;
+  // As in the app, the topic opens its own page.
+  const topicHref = `/topic/${topicSlug(today.topic)}`;
 
   function finish(andPost: boolean) {
     const text = take.trim();
