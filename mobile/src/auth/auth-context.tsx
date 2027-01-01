@@ -1,4 +1,5 @@
 import { closeSocket } from "@/lib/realtime";
+import { queryClient } from "@/lib/query-client";
 import { unregisterPushNotificationsAsync } from "@/services/notifications";
 import {
   createContext,
@@ -114,12 +115,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const adopt = useCallback(async (res: AuthResponse) => {
     await writeTokens({ accessToken: res.accessToken, refreshToken: res.refreshToken });
+    // A new session starts with nothing cached from whoever was here before.
+    queryClient.clear();
     setUser(res.user);
   }, []);
 
   // A refresh that fails deep inside a query still has to clear the UI.
   useEffect(() => {
-    setSignedOutHandler(() => setUser(null));
+    setSignedOutHandler(() => {
+      queryClient.clear();
+      setUser(null);
+    });
     return () => setSignedOutHandler(null);
   }, []);
 
@@ -239,6 +245,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
     await unregisterPushNotificationsAsync().catch(() => undefined);
     closeSocket();
     await clearTokens();
+    // Nothing of this account's (feeds, chats, notifications, suggestions)
+    // may show to the next one that signs in on this phone.
+    queryClient.clear();
     setUser(null);
     if (tokens) {
       await api("/auth/logout", {
