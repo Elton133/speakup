@@ -3,6 +3,7 @@ import { Providers } from "./_ui/providers";
 import { Sidebar } from "./_ui/sidebar";
 import { TopBar } from "./_ui/topbar";
 import { LiveMiniBar } from "./_ui/live/live-mini-bar";
+import { ReferralReport } from "./_ui/referral-report";
 import "./app.css";
 
 export const metadata: Metadata = {
@@ -23,6 +24,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </main>
         {/* Back into the live room you're in, from any other page. */}
         <LiveMiniBar />
+        {/* A friend's invite link gets its credit, wherever the sign-up happened. */}
+        <ReferralReport />
       </Providers>
     </div>
   );
