@@ -5,7 +5,8 @@ import { notFound, useParams, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { signOut } from "../../lib/forooms-api";
-import { useAuthorPosts, useNotifications, useProfile, useSaved } from "../../lib/queries";
+import { useAuthorPosts, useNotifications, useProfile } from "../../lib/queries";
+import { useSavedPages } from "../../lib/saved";
 import { prettyLink, shareProfile } from "../../lib/profile";
 import { coverOf } from "../../lib/cards";
 import type { Profile } from "../../lib/types";
@@ -43,7 +44,9 @@ function ProfileView({ handle, initialTab }: { handle: string; initialTab: Tab }
   const isMe = Boolean(profile.data?.viewer?.isMe);
   const [tab, setTab] = useState<Tab>(initialTab);
   const posts = useAuthorPosts(handle);
-  const saved = useSaved(isMe && tab === "saved");
+  // The newest page here; the full list (load more) is on /saved.
+  const saved = useSavedPages(isMe && tab === "saved");
+  const savedPosts = saved.data?.pages.flatMap((p) => p.posts) ?? [];
   const list = useMemo(() => posts.data?.pages.flatMap((p) => p.posts) ?? [], [posts.data]);
 
   if (profile.isPending) return <div className="fx-spinner" />;
@@ -89,8 +92,13 @@ function ProfileView({ handle, initialTab }: { handle: string; initialTab: Tab }
       ) : (
         <>
           {saved.isPending ? <div className="fx-spinner" /> : null}
-          {saved.data && !saved.data.length ? <p className="pf-empty">Nothing saved yet. Only you can see this.</p> : null}
-          <PostGrid posts={saved.data ?? []} />
+          {saved.data && !savedPosts.length ? <p className="pf-empty">Nothing saved yet. Only you can see this.</p> : null}
+          <PostGrid posts={savedPosts} />
+          {saved.hasNextPage ? (
+            <Link href="/saved" className="pf-empty">
+              See everything you&apos;ve saved
+            </Link>
+          ) : null}
         </>
       )}
     </div>
