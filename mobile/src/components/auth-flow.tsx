@@ -32,7 +32,7 @@ import { ListSheet } from "@/components/option-sheet";
 import { errorText } from "@/components/toast";
 import { useAuth, type CodeChannel } from "@/auth/auth-context";
 import * as AppleAuthentication from "expo-apple-authentication";
-import { appleSignIn, googleSignIn, isAppleAvailable, isGoogleConfigured } from "@/auth/providers";
+import { appleSignIn, googleSignIn, isAppleSignInReady, isGoogleConfigured } from "@/auth/providers";
 import { api } from "@/lib/api-client";
 import { EASE_OUT } from "@/theme/motion";
 import { pin } from "@/theme/pin";
@@ -518,12 +518,6 @@ function Option({ icon, label, onPress, busy }: { icon: IconType; label: string;
 }
 
 /**
- * Off until account deletion also revokes the Apple sign-in (an App Store
- * rule). Flip to true once that's built; everything else is in place.
- */
-const APPLE_SIGN_IN = false;
-
-/**
  * Apple and Google, shown only where they work: Apple on iPhones that support
  * it, Google once its client ids are configured. Nothing half-ready is shown.
  */
@@ -533,8 +527,8 @@ function Providers({ onDone, onError }: { onDone: () => void; onError: (m: strin
   const [busy, setBusy] = useState<"google" | "apple" | null>(null);
   const google = isGoogleConfigured();
   useEffect(() => {
-    if (!APPLE_SIGN_IN) return;
-    isAppleAvailable().then(setApple).catch(() => setApple(false));
+    // Device support, and the server able to revoke it when the account is deleted.
+    isAppleSignInReady().then(setApple).catch(() => setApple(false));
   }, []);
   async function run(provider: "google" | "apple") {
     if (busy) return;
@@ -542,7 +536,7 @@ function Providers({ onDone, onError }: { onDone: () => void; onError: (m: strin
     try {
       const result = provider === "google" ? await googleSignIn() : await appleSignIn();
       if (!result) return;
-      await signInWithProvider(provider, result.idToken, result.displayName);
+      await signInWithProvider(provider, result.idToken, result.displayName, result.authorizationCode);
       onDone();
     } catch (e) {
       onError(errorText(e));

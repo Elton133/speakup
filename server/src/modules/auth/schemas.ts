@@ -134,6 +134,11 @@ export const oauthSchema = z.object({
    * so a first sign-in does not create an account called "Friend".
    */
   displayName: z.string().trim().max(40).optional(),
+  /**
+   * Apple only: the one-time authorization code. The server exchanges it for
+   * a refresh token so deleting the account can revoke the Apple sign-in.
+   */
+  authorizationCode: z.string().min(1).max(2000).optional(),
 });
 
 /** Changing the password while signed in. `current` is left out by accounts that don't have one yet. */
