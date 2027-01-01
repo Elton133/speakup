@@ -8,7 +8,9 @@ import { useSession } from "../../../../lib/forooms-api";
 import { cardFor } from "../../../../lib/cards";
 import {
   useCircle,
+  useHandOverCircle,
   useLeaveCircle,
+  useMuteCircle,
   useRemoveCircleMember,
   useSetCircleRole,
   useUpdateCircle,
@@ -21,6 +23,7 @@ import { useToast } from "../../../_ui/motion";
 import { AuthButton } from "../../../_ui/auth-button";
 import { ChevronLeftIcon, MoreIcon, UserAddIcon } from "../../../_ui/icons";
 import { InviteModal, KindChip, LinkCard, VisibilityPicker } from "../../circle-bits";
+import { Switch } from "../../../settings/settings-ui";
 
 /**
  * Circle settings, like the app's (mobile/src/app/circles/[id]/settings.tsx):
@@ -65,6 +68,8 @@ function Settings({ circle: c, meId }: { circle: Circle; meId?: string }) {
   const setRole = useSetCircleRole(c.id);
   const remove = useRemoveCircleMember(c.id);
   const leave = useLeaveCircle(c.id, owner);
+  const handOver = useHandOverCircle(c.id);
+  const mute = useMuteCircle(c.id);
   const [name, setName] = useState(c.name);
   const [about, setAbout] = useState(c.description);
   const [inviting, setInviting] = useState(false);
@@ -90,6 +95,15 @@ function Settings({ circle: c, meId }: { circle: Circle; meId?: string }) {
           ? { label: "Remove as admin", run: () => setRole.mutate({ userId: m.id, role: "member" }, { onSuccess: () => toast(`${m.displayName} is a member now`), onError: fail("Couldn't change that.") }) }
           : { label: "Make admin", run: () => setRole.mutate({ userId: m.id, role: "admin" }, { onSuccess: () => toast(`${m.displayName} is an admin now`), onError: fail("Couldn't change that.") }) },
       );
+      if (m.status === "active") {
+        out.push({
+          label: "Make owner",
+          run: () => {
+            if (!confirm(`Hand “${c.name}” over to ${m.displayName}? They become the owner and you stay on as an admin. You can't undo this yourself.`)) return;
+            handOver.mutate(m.id, { onSuccess: () => toast(`${m.displayName} owns “${c.name}” now`), onError: fail("Couldn't hand it over.") });
+          },
+        });
+      }
     }
     if (owner || (role === "admin" && m.role === "member")) {
       out.push({
@@ -237,11 +251,28 @@ function Settings({ circle: c, meId }: { circle: Circle; meId?: string }) {
           <div className="cr-box cr-box--list">{invited.map(person)}</div>
         </>
       ) : null}
-      {staff ? <p className="cr-hint">Use ••• next to someone to {owner ? "make them an admin or " : ""}remove them.</p> : null}
+      {staff ? <p className="cr-hint">Use ••• next to someone to {owner ? "make them an admin, hand the circle over, or " : ""}remove them.</p> : null}
+
+      <h2 className="cr-section">notifications</h2>
+      <div className="cr-box">
+        <label className="cr-toggle">
+          <span>
+            <strong>mute this circle</strong>
+            <small>No pushes or chimes from it. New messages still show as unread.</small>
+          </span>
+          <Switch
+            label="Mute this circle"
+            checked={Boolean(c.muted)}
+            disabled={mute.isPending}
+            onChange={(on) => mute.mutate(on, { onSuccess: ({ muted }) => toast(muted ? "Circle muted" : "Circle unmuted"), onError: fail("Couldn't change that.") })}
+          />
+        </label>
+      </div>
 
       <button type="button" className="cr-danger" disabled={leave.isPending} onClick={leaveOrDelete}>
         {owner ? "delete circle" : "leave circle"}
       </button>
+      {owner && members.length > 1 ? <p className="cr-hint">Want to leave but keep it going? Make someone else the owner first (••• next to them).</p> : null}
 
       <InviteModal circle={c} open={inviting} onClose={() => setInviting(false)} canInvite={canInvite} />
     </div>

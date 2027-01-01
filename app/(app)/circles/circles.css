@@ -178,3 +178,9 @@
 
 /* Going live in a circle carries the live orange. */
 .cr-golive { color: #EC5800; }
+
+/* A row with a switch in a settings box (mute this circle). */
+.cr-toggle { display: flex; align-items: center; gap: 14px; padding: 14px 16px; cursor: pointer; }
+.cr-toggle > span:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cr-toggle strong { font-size: 16px; font-weight: 600; }
+.cr-toggle small { color: #8b8b8b; font-size: 13px; line-height: 1.4; }
