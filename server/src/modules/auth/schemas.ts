@@ -50,8 +50,17 @@ export const registerSchema = withAgeRules(
 );
 
 /** For accounts made without one (social sign-in). Settable once. */
+/**
+ * The one-time setup after Apple or Google sign-up: the birth year, and the
+ * name and username they choose (Apple often shares no name at all).
+ */
 export const setAgeSchema = withAgeRules(
-  z.object({ birthYear: birthYearSchema, parentEmail: z.email("Enter a valid email.").nullish() }),
+  z.object({
+    birthYear: birthYearSchema,
+    parentEmail: z.email("Enter a valid email.").nullish(),
+    displayName: z.string().trim().min(1, "Add your name.").max(40, "At most 40 characters.").optional(),
+    handle: handle.optional(),
+  }),
 );
 
 /**

@@ -4,7 +4,9 @@ import { Types, trusted } from "mongoose";
 import { z } from "zod";
 import { handler } from "../../lib/async-handler.ts";
 import { requireAuth } from "../../middleware/auth.ts";
-import { badRequest } from "../../lib/errors.ts";
+import { badRequest, conflict } from "../../lib/errors.ts";
+import { RESERVED_HANDLES } from "../../lib/handles.ts";
+import { screen } from "../../lib/safety.ts";
 import { BlockModel } from "../../models/block.ts";
 import { FollowModel } from "../../models/follow.ts";
 import { UserModel, ageGroupOf, isMinor, privateUser, publicUser } from "../../models/user.ts";
@@ -145,10 +147,36 @@ safetyRouter.put(
       throw badRequest("Use a grown-up's email, not your own.");
     }
     if (ageGroupOf({ birthYear: input.birthYear }) === "kids") assertKidsSignupOpen();
+    // Their own name and username, chosen here (the first pick isn't a
+    // "change", so it doesn't start the username cooldown).
+    const lower = input.handle?.toLowerCase();
+    if (lower && lower !== user.handle) {
+      if (RESERVED_HANDLES.has(lower) || (await UserModel.exists({ handle: lower }))) throw conflict("That username is taken. Try another.");
+    }
+    if (input.displayName !== undefined || input.handle !== undefined) {
+      const check = await screen([input.displayName, input.handle].filter(Boolean).join("\n"), {
+        kind: "profile",
+        authorId: String(user._id),
+        youthAudience: true,
+        imageUrls: [],
+      });
+      if (check.status === "held") throw badRequest("Please choose a different name or username.");
+    }
+    if (input.displayName !== undefined) user.displayName = input.displayName;
+    if (input.handle !== undefined) {
+      user.handle = lower!;
+      user.handleDisplay = input.handle;
+    }
     user.birthYear = input.birthYear;
     user.parentEmail = input.parentEmail?.toLowerCase() ?? null;
     if (isMinor(user)) user.isDiscoverable = false;
-    await user.save();
+    try {
+      await user.save();
+    } catch (err) {
+      // The unique index settles two people racing for the same username.
+      if ((err as { code?: number }).code === 11000) throw conflict("That username is taken. Try another.");
+      throw err;
+    }
     forgetAgeCache(String(user._id));
     forgetLearnCache(`u:${user._id}`);
     if (ageGroupOf(user) === "kids") await requestParentConsent(user);
