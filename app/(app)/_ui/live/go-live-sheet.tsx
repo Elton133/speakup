@@ -2,6 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../../../lib/forooms-api";
+import type { Forum } from "../../../lib/types";
 import { DEFAULT_CAPACITY, LIVE_CAPACITIES, useLive, type LivePlace } from "../../../lib/live";
 import { TOPICS } from "../../../lib/topics";
 import { Sheet } from "./live-bits";
@@ -11,14 +14,26 @@ import { Sheet } from "./live-bits";
  * room as its host, muted until you tap the mic. With a `place` the live
  * starts in that foroom's room; with a `circle` it's the circle's private
  * live (only its members can get in, and it always fits all of them).
- * Anywhere else you pick how many can listen.
+ * Anywhere else you pick how many can listen; in a foroom it starts at the
+ * room size the foroom set.
  */
 export function GoLiveSheet({ open, onClose, place, circle }: { open: boolean; onClose: () => void; place?: LivePlace; circle?: { id: string; name: string } }) {
   const live = useLive();
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [topic, setTopic] = useState<string | null>(null);
-  const [capacity, setCapacity] = useState<number>(DEFAULT_CAPACITY);
+  // The foroom's room size, as the starting pick, until you pick another.
+  const roomSize = useQuery({
+    queryKey: ["go-live-room-size", place?.forumId ?? ""],
+    enabled: open && Boolean(place) && !circle,
+    queryFn: () => api<{ forum: Forum }>(`/forums/${place!.forumId}`),
+    select: (d) => d.forum.settings?.roomSize,
+    staleTime: 60_000,
+  });
+  const [picked, setPicked] = useState<number | null>(null);
+  const fromForum = roomSize.data;
+  const capacity = picked ?? (fromForum && (LIVE_CAPACITIES as readonly number[]).includes(fromForum) ? fromForum : DEFAULT_CAPACITY);
+  const setCapacity = (n: number) => setPicked(n);
   const [busy, setBusy] = useState(false);
   const ready = title.trim().length >= 3 && !busy;
 
@@ -37,7 +52,7 @@ export function GoLiveSheet({ open, onClose, place, circle }: { open: boolean; o
     onClose();
     setTitle("");
     setTopic(null);
-    setCapacity(DEFAULT_CAPACITY);
+    setPicked(null);
     router.push(`/live/${id}`);
   }
 

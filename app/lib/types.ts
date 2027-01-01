@@ -146,6 +146,17 @@ export type Forum = {
   viewerMuted?: boolean;
   activeNow: number;
   liveChannelId: string | null;
+  /** Set by the owner and moderators. Missing on older servers. */
+  settings?: ForumSettings;
+};
+
+export type ForumSettings = {
+  /** How many can listen in a live started here, unless the host picks. */
+  roomSize: number;
+  /** Who can start a live in its rooms. */
+  goLive: "members" | "moderators";
+  /** Who can open a new room. */
+  openRooms: "members" | "moderators";
 };
 
 export type ChannelMessage = {

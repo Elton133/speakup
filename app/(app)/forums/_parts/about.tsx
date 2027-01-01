@@ -25,6 +25,7 @@ export function AboutPanel({
   onLeave,
   joining,
   onManage,
+  onSettings,
 }: {
   forum: ForumFull;
   open: boolean;
@@ -34,6 +35,8 @@ export function AboutPanel({
   onLeave: () => void;
   joining: boolean;
   onManage: () => void;
+  /** Owners and moderators: open the foroom's settings. */
+  onSettings: () => void;
 }) {
   const toast = useToast();
   const categories = useForumCategories();
@@ -204,6 +207,11 @@ export function AboutPanel({
                 join
               </button>
             )}
+            {staff ? (
+              <button type="button" className="ck-pillbtn ck-pillbtn--dark ck-pillbtn--sm" onClick={onSettings}>
+                settings
+              </button>
+            ) : null}
             {staff && f.coverUrl ? (
               <button type="button" className="ck-pillbtn ck-pillbtn--dark ck-pillbtn--sm" disabled={busy !== null} onClick={() => void removePhoto("cover")}>
                 remove cover
@@ -230,7 +238,7 @@ export function AboutPanel({
                 <ShareOutIcon size={15} /> share
               </button>
             </div>
-            <p className="fr-hint">The link works for two weeks.</p>
+            <p className="fr-hint">The link works for two weeks{staff ? ", until a moderator resets it in settings" : ""}.</p>
           </section>
         ) : signedIn ? null : (
           <section className="fr-about__block">
