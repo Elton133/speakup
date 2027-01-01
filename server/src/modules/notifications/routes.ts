@@ -13,8 +13,10 @@ import { UserModel, publicUser } from "../../models/user.ts";
  *   POST   /notifications/read { ids? }      → 204   (no ids: mark all read)
  *   DELETE /notifications/:id                → 204   (one of yours)
  *   DELETE /notifications                    → 204   (clear all of yours)
- *   GET    /notifications/preferences        → { push, likes, replies, follows, community, daily,
+ *   GET    /notifications/preferences        → { push, likes, replies, follows, community, messages, daily,
  *                                                 quietHours: { on, start, end, tz } }
+ *     Each switch only decides whether that kind may push; every kind still
+ *     lands in the list and the bell. `messages` covers DMs and circle chats.
  *   PATCH  /notifications/preferences {...}  → { ...preferences }
  *   POST   /notifications/push-token { token, platform } → 204
  *   DELETE /notifications/push-token { token }           → 204   (sign-out on this device)
@@ -23,7 +25,7 @@ import { UserModel, publicUser } from "../../models/user.ts";
  *   DELETE /notifications/web-push { endpoint }          → 204
  *
  * Each notification: { id, type, text, actors: ApiAuthor[], actorCount,
- *   postId, forumId, channelId, read, createdAt }. `text` is the ready-made
+ *   postId, forumId, channelId, liveId, read, createdAt }. `text` is the ready-made
  *   line ("Ada and 3 others liked your post") so app and web agree on wording.
  */
 export const notificationsRouter = Router();
@@ -115,6 +117,7 @@ const prefsSchema = z
     replies: z.boolean(),
     follows: z.boolean(),
     community: z.boolean(),
+    messages: z.boolean(),
     daily: z.boolean(),
     quietHours: z.object({ on: z.boolean(), start: hhmm, end: hhmm, tz: timeZone }).partial(),
   })
@@ -130,6 +133,7 @@ function prefsOf(u: { notify?: Record<string, unknown> | null } | null) {
     replies: n.replies !== false,
     follows: n.follows !== false,
     community: n.community !== false,
+    messages: n.messages !== false,
     daily: n.daily !== false,
   };
 }

@@ -95,6 +95,8 @@ export type NotificationPrefs = {
   replies: boolean;
   follows: boolean;
   community: boolean;
+  /** DMs and circle chats. */
+  messages: boolean;
   daily: boolean;
 };
 

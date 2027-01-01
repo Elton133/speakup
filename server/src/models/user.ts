@@ -67,6 +67,8 @@ const userSchema = new Schema(
       replies: { type: Boolean, default: true },
       follows: { type: Boolean, default: true },
       community: { type: Boolean, default: true },
+      // DMs and circle chats.
+      messages: { type: Boolean, default: true },
       daily: { type: Boolean, default: true },
       // No pushes between start and end (local "HH:MM" in tz); rows and the
       // in-app bell still update.
