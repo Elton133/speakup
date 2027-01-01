@@ -12,7 +12,6 @@ export const POST_CARDS: Card[] = [
   { id: "red-3", name: "glow", image: "/cards/red-3.jpg", bg: "#42211D", fg: "#FFFFFF" },
   { id: "red-4", name: "wave", image: "/cards/red-4.jpg", bg: "#3E1F1D", fg: "#FFFFFF" },
   { id: "lagoon", name: "lagoon", image: "/cards/lagoon.jpg", bg: "#226F5B", fg: "#FFFFFF" },
-  { id: "kente", name: "kente", image: "/cards/kente.jpg", bg: "#7D661E", fg: "#FFFFFF" },
 ];
 
 const byId = new Map(POST_CARDS.map((c) => [c.id, c]));

@@ -6,7 +6,7 @@ import { Types, trusted } from "mongoose";
 import { z } from "zod";
 import { handler } from "../../lib/async-handler.ts";
 import { optionalAuth, requireAuth } from "../../middleware/auth.ts";
-import { POST_CARDS } from "../../models/post.ts";
+import { cardInput } from "../../models/post.ts";
 import { teamAccount } from "../../lib/welcome.ts";
 import { HANDLE_CHANGE_DAYS, UserModel, handleChangeAvailableAt, isMinor, privateUser, publicUser } from "../../models/user.ts";
 import { RESERVED_HANDLES } from "../../lib/handles.ts";
@@ -49,7 +49,7 @@ const patchSchema = z.object({
     .refine((v) => !v || /^https?:\/\/[^\s.]+\.[^\s]+$/i.test(v), "That doesn't look like a web address.")
     .optional(),
   vibe: z.string().trim().max(16).optional(),
-  profileCard: z.enum(POST_CARDS).nullable().optional(),
+  profileCard: cardInput.nullable().optional(),
   // A photo uploaded through /media/uploads (purpose "cover"), or null to go back to the card.
   coverUrl: z.url({ protocol: /^https$/ }).max(2048).nullable().optional(),
 });

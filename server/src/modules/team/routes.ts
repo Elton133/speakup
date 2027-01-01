@@ -10,7 +10,7 @@ import { requireAuth } from "../../middleware/auth.ts";
 import { RoomMessageModel, RoomModel } from "../../models/room.ts";
 import { UserModel, publicUser } from "../../models/user.ts";
 import { FollowModel } from "../../models/follow.ts";
-import { POST_CARDS, PostModel } from "../../models/post.ts";
+import { cardInput, PostModel } from "../../models/post.ts";
 
 /**
  * The team inbox: conversations with the official @forooms account (the
@@ -165,7 +165,7 @@ officialRouter.post(
       .object({
         body: z.string().trim().min(1).max(600),
         topic: z.string().trim().max(40).nullish(),
-        card: z.enum(POST_CARDS).nullish(),
+        card: cardInput.nullish(),
         kind: z.enum(["thought", "question", "poll"]).default("thought"),
         pollOptions: z.array(z.string().trim().min(1).max(80)).min(2).max(4).optional(),
       })

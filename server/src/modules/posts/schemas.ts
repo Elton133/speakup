@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Types } from "mongoose";
-import { MEDIA_KINDS, POST_CARDS, POST_FORMATS, POST_KINDS, REPLY_AUDIENCES } from "../../models/post.ts";
+import { MEDIA_KINDS, cardInput, POST_FORMATS, POST_KINDS, REPLY_AUDIENCES } from "../../models/post.ts";
 
 export const objectIdSchema = z
   .string()
@@ -37,7 +37,7 @@ export const createPostSchema = z
     replyAudience: z.enum(REPLY_AUDIENCES).default("everyone"),
     media: z.array(mediaSchema).max(10).default([]),
     format: z.enum(POST_FORMATS).nullish(),
-    card: z.enum(POST_CARDS).nullish(),
+    card: cardInput.nullish(),
     premiereAt: z.string().datetime().nullish(),
     pollOptions: z.array(z.string().trim().min(1).max(80)).min(2).max(4).optional(),
     pollEndsAt: z.string().datetime().nullish(),

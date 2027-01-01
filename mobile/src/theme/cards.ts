@@ -2,7 +2,7 @@ import type { ImageSourcePropType } from "react-native";
 
 /**
  * The cards text posts wear: grainy liquid gradients (the RED CARD set, the
- * first artboard, and two more made to match: lagoon and kente). The person picks one when
+ * first artboard, and lagoon, made to match). The person picks one when
  * posting; the post keeps it. Older posts get one from their id.
  *
  * Shaped like the old tile colours ({ bg, fg }) so everything that drew a
@@ -21,7 +21,6 @@ export const POST_CARDS: PostCard[] = [
   { id: "red-3", name: "glow", image: require("@/assets/images/cards/red-3.jpg"), bg: "#42211D", fg: "#FFFFFF" },
   { id: "red-4", name: "wave", image: require("@/assets/images/cards/red-4.jpg"), bg: "#3E1F1D", fg: "#FFFFFF" },
   { id: "lagoon", name: "lagoon", image: require("@/assets/images/cards/lagoon.jpg"), bg: "#226F5B", fg: "#FFFFFF" },
-  { id: "kente", name: "kente", image: require("@/assets/images/cards/kente.jpg"), bg: "#7D661E", fg: "#FFFFFF" },
 ];
 /* eslint-enable @typescript-eslint/no-require-imports */
 
