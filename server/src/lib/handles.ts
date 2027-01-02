@@ -4,7 +4,7 @@ import { UserModel } from "../models/user.ts";
 /** Names nobody may take: they'd read as the team speaking. */
 export const RESERVED_HANDLES = new Set([
   "forooms", "foroomsteam", "forooms_team", "speakup", "admin", "administrator", "support", "help",
-  "team", "staff", "moderator", "mod", "official", "security", "root", "system", "null", "undefined",
+  "appreview", "team", "staff", "moderator", "mod", "official", "security", "root", "system", "null", "undefined",
 ]);
 
 const VALID = /^[a-z0-9](?:[a-z0-9_]*[a-z0-9])?$/;
