@@ -99,6 +99,7 @@
               "displayName": "Today on forooms",
               "description": "Today's question and your streak.",
               "ios": {
+                "contentMarginsDisabled": true,
                 "supportedFamilies": [
                   "systemSmall",
                   "systemMedium"
